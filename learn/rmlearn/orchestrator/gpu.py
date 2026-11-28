@@ -192,6 +192,7 @@ class Worker:
         torch.manual_seed(c["run"]["seed"])
         if resume:
             model = M.load_checkpoint(resume, self.tables)
+            require_run_model(model.cfg, c, resume)
             model.cfg.id_dropout = float(c["model"]["id_dropout"])
         else:
             model = M.RMNet(M.ModelConfig.from_dict(c["model"]), self.tables)
@@ -264,11 +265,12 @@ class Worker:
                                           "finetune_discretization", "stale_reg", "forward_tokens", "attention_budget",
                                           "checkpoint_tokens", "value_after_every")})
             saved_window = data.get("window")
+            require_run_model(learner.model.cfg, c, resume)
             learner.model.cfg.id_dropout = float(c["model"]["id_dropout"])
         else:
-            # The run's critic settings and id-dropout: a start_from checkpoint's config would otherwise
-            # decide them.
-            run_cfg = {k: c["model"][k] for k in ("omniscient_critic", "critic_layers", "id_dropout")}
+            # The run's critic settings, id-dropout and pointer links: a start_from checkpoint's config
+            # would otherwise decide them (pointer links on over a checkpoint without them widen it).
+            run_cfg = {k: c["model"][k] for k in RUN_MODEL_KEYS}
             learner = RNaDLearner.from_bc_checkpoint(bc_checkpoint, self.tables, self.rnad_config(), device=self.device,
                                                      model_cfg=run_cfg)
         self.link = ServerLink(self.server, push_every=int(c["rnad"]["push_every"]))
@@ -682,6 +684,21 @@ def prune(directory, keep):
                 os.unlink(os.path.join(directory, f + ext))
             except FileNotFoundError:
                 pass
+
+
+# The run's model settings that apply to the network R-NaD is seeded from (rnad_init's BC checkpoint
+# or run.start_from), over that checkpoint's own config.
+RUN_MODEL_KEYS = ("omniscient_critic", "critic_layers", "id_dropout", "pointer_links")
+
+
+def require_run_model(model_cfg, cfg, what):
+    """ValueError when a resumed network's ``pointer_links`` (`model_cfg`, its ModelConfig) is not the
+    run's ``model.pointer_links`` (`cfg`): part of the network's shape, never changed on a resume."""
+    held, run = bool(model_cfg.pointer_links), bool(cfg["model"]["pointer_links"])
+    if held != run:
+        raise ValueError("%s: its network has model.pointer_links %s, the run %s; a resume keeps the network's "
+                         "shape (start a new run with run.start_from for the other)"
+                         % (what, json.dumps(held), json.dumps(run)))
 
 
 def episode_files(dirs):

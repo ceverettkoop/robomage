@@ -30,7 +30,9 @@ and the evaluators (sprt groups and an SPRT evaluation stopping its actors when
 the test decides, the exploiter's spec, the split of a request into separate evaluations, the
 ladder record and ratings), the end-of-run benchmark (its policy set, summary, sideboarding report
 and ``--opponent``), ``run.feature_history`` (not live, fixed at creation, its flags, the start
-check against the tables' history, the actors' argv, the benchmark's default), and ``runs/latest``
+check against the tables' history, the actors' argv, the benchmark's default), ``model.pointer_links``
+(not live, fixed at creation, the GPU process seeding R-NaD widened from a checkpoint without the
+links, a resumed learner or BC model of the other setting refused), and ``runs/latest``
 (the writer, the export jobs under ``run.latest``, the rebuild after a retable, the reserved name).
 
 **The smoke** (``--smoke``; needs ``bin/release/robomage_nn`` and ``rmfeat``, the learner's venv and
@@ -2269,6 +2271,64 @@ def check_feature_history(tmp):
           flush=True)
 
 
+def check_pointer_links(tmp):
+    """model.pointer_links: off by default, not live, fixed at creation (a resume refusing a change); the
+    GPU process seeding R-NaD from a checkpoint without the links with the run's flag on (the widened
+    network, the same policy), and refusing a resumed learner or BC model whose flag is not the run's."""
+    import torch
+    import check_rnad as CR
+    from rmlearn import model as M
+    d = C.defaults()
+    on = C.resolve(None, ["model.pointer_links=true"])
+    check(d["model"]["pointer_links"] is False and on["model"]["pointer_links"] is True,
+          "model.pointer_links: off by default, set by --set")
+    check("model.pointer_links" not in C.LIVE and raises(lambda: C.parse_live("model.pointer_links", "true"),
+                                                         "not settable"), "set refuses model.pointer_links")
+    check(C.fixed_changes(d, on) == [("model.pointer_links", False, True)], "fixed_changes names model.pointer_links")
+    run, cfg = fake_run(tmp, "links")
+    try:
+        RT.prepare(run, types.SimpleNamespace(config=None, set=["model.pointer_links=true"]))
+        refused = False
+    except SystemExit:
+        refused = True
+    check(refused and RD.read_json(run.config)["model"]["pointer_links"] is False,
+          "a resume refuses to change model.pointer_links (config.json unchanged)")
+    # The GPU process: R-NaD seeded from a checkpoint without the links, the run's flag on.
+    tables = CR.fake_tables(links=True)
+    narrow = CR.tiny_model(tables, seed=5)
+    narrow.cards.set_seen(range(narrow.cards.n_cards - 1))
+    ck = os.path.join(tmp, "narrow.pt")
+    M.save_checkpoint(narrow, ck)
+    calls = []
+    w = G.Worker(run.path, None)
+    w.cfg = C.resolve(None, ["model.pointer_links=true", "rnad.chunk_len=4"])
+    w.tables, w.device = tables, "cpu"
+    w.server = types.SimpleNamespace(set_policy=lambda pid, model, version: calls.append(pid))
+    w.event = lambda name, **kw: None
+    try:
+        w.rnad_init(bc_checkpoint=ck)
+        rng = np.random.RandomState(5)
+        toks = [CR.step_tokens(1 + rng.randint(7), int(m), rng) for m in rng.randint(1, 7, size=10)]
+        diff = max(float(np.abs(p - q).max()) for p, q in zip(CR.policy_of(narrow, toks),
+                                                               CR.policy_of(w.learner.model, toks)))
+        check(w.learner.model.cfg.pointer_links and w.learner.regs[0].model.cfg.pointer_links and diff <= 1e-6
+              and calls, "the GPU process seeds R-NaD with the run's pointer links over a checkpoint without them "
+              "(the same policy: %.3g)" % diff)
+        state = os.path.join(tmp, "rnad-links.pt")
+        torch.save({"learner": w.learner.state_dict()}, state)
+    finally:
+        if w.window is not None:
+            w.window.stop()
+    w.window = None
+    w.cfg = C.resolve(None, ["rnad.chunk_len=4"])
+    check(raises(lambda: w.rnad_init(resume=state), "pointer_links"),
+          "a resumed learner whose pointer links are not the run's is refused")
+    wide = os.path.join(tmp, "wide.pt")
+    M.save_checkpoint(w.learner.model, wide)
+    check(raises(lambda: w.bc_init([os.path.join(tmp, "none")], resume=wide), "pointer_links"),
+          "a resumed BC model whose pointer links are not the run's is refused")
+
+
 def check_benchmark(tmp):
     """The end-of-run benchmark's policy set and summary: the default policies from a run's exports,
     per-deck win rates playing and facing a deck, the difference from the baseline, the tables."""
@@ -2964,6 +3024,7 @@ def main():
             check_retable(tmp)
             check_latest(tmp)
             check_feature_history(tmp)
+            check_pointer_links(tmp)
             check_benchmark_sideboarding(tmp)
             check_local(tmp)
             check_sb_explore(tmp)

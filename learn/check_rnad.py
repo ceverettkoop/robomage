@@ -19,7 +19,9 @@ Checks:
   with a dominant action (learnt);
 - **bookkeeping**: iteration boundaries (α, the regularisation policies, versions), the server
   pushes, the stale-regularisation drop / recompute counts, missing μ refused, a resume from
-  ``state_dict`` bit-identical to an uninterrupted run, BC seeding; the value diagnostic
+  ``state_dict`` bit-identical to an uninterrupted run, BC seeding; the pointer links (B3 widening over
+  a checkpoint without them, the links' columns trained, the flag through resume and fixed points, the
+  narrowing refused); the value diagnostic
   (first-sight and after-update value MSE against the networks' values, its cadence, and training
   unchanged by it);
 - **projection**: ``threshold_policy`` / ``discretize_policy`` against the engine's
@@ -511,14 +513,19 @@ def check_projection(work):
 
 # ── fabricated tables, tokens and games through a real RMNet ─────────────────────────────────
 
-def fake_tables(n_cards=12, seed=0):
+def fake_tables(n_cards=12, seed=0, links=False):
+    """The fabricated tables; with `links` the relation type 0 (each menu row to the player token,
+    ``step_tokens``) is ``menu.source`` and a type 1 ``pending.source`` exists (the pointer links' types)."""
+    rels = [{"id": 0, "table": "menu", "column": "player", "target": "of"}] if not links else \
+        [{"id": 0, "table": "menu", "column": "source", "target": "handle"},
+         {"id": 1, "table": "pending", "column": "source", "target": "handle"}]
     doc = {"vocab_hash": "00000000000000aa", "layout_hash": "00000000000000bb", "F": 2, "C": 2, "K": 1, "Q": 1,
-           "G": 3, "categorical_size": 24, "type_capacity": 2, "relation_capacity": 1,
+           "G": 3, "categorical_size": 24, "type_capacity": 2, "relation_capacity": len(rels),
            "token_types": [{"name": "player", "id": 0, "num_at": 0, "num_capacity": 2,
                             "numeric": [{"name": "x", "at": 0}, {"name": "y", "at": 1}]},
                            {"name": "menu", "id": 1, "num_at": 2, "num_capacity": 1,
                             "numeric": [{"name": "z", "at": 0}]}],
-           "relation_types": [{"id": 0, "table": "menu", "column": "player", "target": "of"}], "menu": "menu",
+           "relation_types": rels, "menu": "menu",
            "library_depth": 2, "card_tables": {"card": {"rows": n_cards + 1}}}
     spec = S.Spec(json.dumps(doc).encode())
     rng = np.random.RandomState(seed)
@@ -1108,6 +1115,56 @@ def check_seen_cards(tables):
          "mask they were frozen with; the masks through the learner state" % want)
 
 
+def check_pointer_links(work):
+    """``ModelConfig.pointer_links`` through the learner: B3 seeding with the links on over a checkpoint
+    without them starts from the widened network (the same policy and value; the target and both
+    regularisation policies wide too), a step moves the link columns, ``state_dict`` /
+    ``from_state_dict`` and a saved fixed point keep the flag, the links off over a checkpoint with
+    them refused."""
+    print("pointer links: B3 widening, steps, resume, fixed points", flush=True)
+    lt = fake_tables(links=True)
+    narrow = tiny_model(lt, seed=9)
+    narrow.cards.set_seen(range(narrow.cards.n_cards - 1))
+    path = os.path.join(work, "narrow.pt")
+    M.save_checkpoint(narrow, path)
+    rng = np.random.RandomState(9)
+    eps = random_episodes(lt, rng, 6)
+    batch = RP.TrajectoryBatch(eps, chunk_len=4, policies=(1, 2))
+    cfg = RL.RNaDConfig(chunk_len=4, learning_rate=1e-3)
+    s = RL.RNaDLearner.from_bc_checkpoint(path, lt, cfg, model_cfg={"pointer_links": True})
+    d = s.model.cfg.d
+    toks = [step_tokens(1 + rng.randint(7), int(m), rng) for m in rng.randint(1, 7, size=12)]
+    same = max(float(np.abs(p - q).max()) for p, q in zip(policy_of(narrow, toks), policy_of(s.model, toks)))
+    wide = [m.cfg.pointer_links and m.pointer.fc1.weight.shape == (d, 6 * d) for m in (s.model, s.target,
+                                                                                       s.regs[0].model)]
+    ok(all(wide) and same <= 1e-6 and float(s.model.pointer.fc1.weight.detach()[:, 3 * d:].abs().max()) == 0.0,
+       "pointer links: B3 from a checkpoint without them (%s, policy max diff %.3g)" % (wide, same))
+    s.step(batch)
+    moved = float(s.model.pointer.fc1.weight.detach()[:, 3 * d:4 * d].abs().max())
+    ok(moved > 0, "pointer links: a learner step leaves the src columns at zero")
+    buf = io.BytesIO()
+    torch.save(s.state_dict(), buf)
+    back = RL.RNaDLearner.from_state_dict(torch.load(io.BytesIO(buf.getvalue()), weights_only=False), lt)
+    ok(back.model.cfg.pointer_links and back.regs[0].model.cfg.pointer_links and
+       torch.equal(params_of(back.model), params_of(s.model)) and torch.equal(params_of(back.target),
+                                                                              params_of(s.target)),
+       "pointer links: from_state_dict keeps the flag and the networks")
+    fixed = os.path.join(work, "fixed.pt")
+    M.save_checkpoint(s.regs[0].model, fixed)
+    ok(M.load_checkpoint(fixed, lt).cfg.pointer_links and
+       RL.RNaDLearner.from_bc_checkpoint(fixed, lt, cfg, model_cfg={"id_dropout": 0.0}).model.cfg.pointer_links,
+       "pointer links: a fixed point keeps the flag (and a start from it without the key)")
+    try:
+        RL.RNaDLearner.from_bc_checkpoint(fixed, lt, cfg, model_cfg={"pointer_links": False})
+        refused = False
+    except ValueError as err:
+        refused = "pointer_links" in str(err)
+    ok(refused, "pointer links: a start without them from a checkpoint with them is not refused")
+    info("B3 with the links over a checkpoint without them: network, target and π_reg widened, the policy unchanged "
+         "(max %.3g); a step moves the src columns (max %.3g); from_state_dict and a fixed point keep the flag; "
+         "links off over a checkpoint with them refused" % (same, moved))
+
+
 def check_value_diagnostic(tables):
     print("value diagnostic: first-sight and after-update value MSE", flush=True)
     eps = random_episodes(tables, np.random.RandomState(21), 6)
@@ -1213,6 +1270,7 @@ def main():
         if "bookkeeping" in parts:
             check_bookkeeping(tables, work)
             check_seen_cards(tables)
+            check_pointer_links(work)
             check_value_diagnostic(tables)
         if "games" in parts:
             check_games(tables, args.quick)

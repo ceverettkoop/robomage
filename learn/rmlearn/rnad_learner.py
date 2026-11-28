@@ -64,6 +64,11 @@ inputs feed the critic, whose value (the target network's, for v-trace; the curr
 the critic loss) replaces the seat value head's; the seat value head is still regressed to the same
 v-trace targets (``critic_trains_value_head``) so the exported policy's value stays meaningful.
 
+**Pointer links** (``ModelConfig.pointer_links``) are part of the network's shape: ``from_bc_checkpoint``
+with ``model_cfg`` turning them on starts from the widened network (``model.widen_pointer_links``), and
+the target and regularisation networks, ``state_dict`` / ``from_state_dict`` and the saved fixed
+points carry the flag with the network.
+
 **Steps without μ** cannot be trained on (v-trace's importance ratios divide by μ(a)):
 ``trainable_episodes`` raises or drops them, and ``step`` raises if one reaches it.
 
@@ -112,7 +117,7 @@ from . import spec as S
 from .replay import spec_accepted
 from .batch import INPUTS, attention_cells, forward_groups, padded
 from .model import (ModelConfig, RMNet, appended_positions, checkpoint_state, inherit_values, load_checkpoint,
-                    smoothed_log_policy)
+                    smoothed_log_policy, widen_pointer_links)
 
 
 @dataclass
@@ -322,7 +327,9 @@ class RNaDLearner:
         """B3: the network = the behaviour-cloned policy (and its value head); π_0,reg = π_−1,reg =
         that policy smoothed (``reg_eps``, ``reg_eps_sideboarding``). `model_cfg` overrides the
         checkpoint's config fields that do not change the parameters' shapes (e.g. id_dropout); a
-        critic absent from the checkpoint starts from its initialisation."""
+        critic absent from the checkpoint starts from its initialisation; ``pointer_links`` on over a
+        checkpoint without it widens the pointer head with zero link columns (model.widen_pointer_links:
+        the same function to start from), off over a checkpoint with it is refused."""
         model = load_checkpoint(path, tables) if model_cfg is None else _load_with_config(path, tables, model_cfg)
         return cls(model, cfg, device)
 
@@ -875,6 +882,7 @@ def _load_with_config(path, tables, model_cfg):
     sd = checkpoint_state(data["hashes"], data["state_dict"], tables, path)
     cfg = ModelConfig.from_dict({**data["config"], **(model_cfg if isinstance(model_cfg, dict) else
                                                       model_cfg.to_dict())})
+    sd = widen_pointer_links(sd, data["config"], cfg, path)
     model = RMNet(cfg, tables)
     missing, unexpected = model.load_state_dict(sd, strict=False)
     bad = [k for k in missing if not k.startswith("critic.")] + list(unexpected)

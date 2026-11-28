@@ -29,6 +29,17 @@ attention pool of the real tokens, mixed by an MLP) conditions a pointer head ov
 tokens (an MLP of the row's token, ``g`` and their product; padded rows -1e9) and the value head
 (an MLP of ``g``, tanh).
 
+**Pointer links** (``pointer_links``): the pointer head also reads, per menu row, the final state of
+the token its ``menu.source`` relation points to (``src``: the object the row acts with) and of the
+token the decision's ``pending.source`` relation points to (``ctx``: the object the decision is
+for, the same for every row), each zero when the relation is absent, and their product: its first
+layer reads ``[row, g, row·g, src, ctx, src·ctx]``. The link tokens come from ``rel`` /
+``rel_mask`` inside the model (``link_tokens``: one scatter and one reduction over the relations,
+then two gathers), with the two relation type ids resolved by name from the spec when the model is
+built, so the contract's ten inputs are unchanged. ``widen_pointer_links`` turns a network without
+the links into one with them computing the same logits and value (the link columns of the head's
+first layer zero), the path a run with the flag takes from a checkpoint without it.
+
 **Auxiliary heads** (training only, never exported) predict the learner targets from ``g``: the
 opponent's hand as a distribution over card ids and each seat's library tops (``library_depth``
 positions) as card ids. The card-id heads score
@@ -49,7 +60,9 @@ scores are one GEMM onto the additive bias (key mask + relation biases), without
 R-NaD target network) the key mask rides an extra q·k column (padded to a width of 16) and the
 relation biases are added in place; the softmax stays in the scores' precision; the token-wise
 linear maps (``Linear``) compute their weight gradient in the orientation rocBLAS tiles well and the
-width-1 maps are products and sums. All of it is the same function as the plain formulation.
+width-1 maps are products and sums; the pointer links add no pass over the scores, only the relation
+scatter, two gathers of the final states and a wider first layer in the head. All of it is the same
+function as the plain formulation.
 
 Export-friendly: no control flow that depends on the data; gathers, scatter-adds and masks only.
 ``InferencePolicy`` holds the card and ability rows folded into a buffer (constants of the weights;
@@ -59,7 +72,7 @@ each row once, the slot vectors added at lookup) and the four metadata strings; 
 import copy
 import math
 from dataclasses import asdict, dataclass
-from typing import List
+from typing import List, Tuple
 
 import torch
 import torch.nn as nn
@@ -81,6 +94,8 @@ class ModelConfig:
     aux_heads: bool = True    # hidden-information heads (training only)
     omniscient_critic: bool = False
     critic_layers: int = 2    # the omniscient critic's encoder depth
+    pointer_links: bool = False   # the pointer head reads each row's menu.source and the decision's
+    #                               pending.source tokens' final states (PointerHead)
 
     def to_dict(self):
         return asdict(self)
@@ -288,21 +303,84 @@ class Summary(nn.Module):
 
 
 class PointerHead(nn.Module):
-    """Logits [B, A] over the menu rows' tokens, conditioned on g; padded rows NEG."""
+    """Logits [B, A] over the menu rows' tokens, conditioned on g; padded rows NEG.
 
-    def __init__(self, d: int):
+    A row's first layer (``fc1``) reads ``[row, g, row·g]``: the row token's final state, the summary
+    and their product. With `links` (the spec's ``menu.source`` and ``pending.source`` relation type
+    ids, ``link_relation_types``; ``ModelConfig.pointer_links``) it reads ``[row, g, row·g, src, ctx,
+    src·ctx]``: ``src`` the final state of the token the row's ``menu.source`` relation points to,
+    ``ctx`` that of the token the decision's ``pending.source`` relation points to (the same for every
+    row), each zero where there is none (``link_tokens``, ``linked_states``). The three link blocks
+    follow the first three in ``fc1``'s columns, so a head without links is the head with links whose
+    link columns are zero (``widen_pointer_links``)."""
+
+    def __init__(self, d: int, links: Tuple[int, int] = (-1, -1)):
         super().__init__()
-        self.fc1 = Linear(3 * d, d)
+        self.links = links[0] >= 0
+        self.row_rel = int(links[0])
+        self.ctx_rel = int(links[1])
+        self.fc1 = Linear((6 if self.links else 3) * d, d)
         self.fc2 = nn.Linear(d, 1)
 
-    def forward(self, x, g, act_tok, act_mask):
+    def forward(self, x, g, act_tok, act_mask, rel, rel_mask):
         b, a = act_tok.shape
         d = x.shape[2]
         acts = x.gather(1, act_tok.unsqueeze(-1).expand(b, a, d))
         ge = g.unsqueeze(1).expand(b, a, d)
-        hid = Fn.gelu(self.fc1(torch.cat([acts, ge, acts * ge], -1)))
+        parts = [acts, ge, acts * ge]
+        if self.links:
+            row, ctx = link_tokens(act_tok, act_mask, rel, rel_mask, x.shape[1], self.row_rel, self.ctx_rel)
+            src = linked_states(x, row)
+            cx = linked_states(x, ctx.unsqueeze(1)).expand(b, a, d)
+            parts.append(src)
+            parts.append(cx)
+            parts.append(src * cx)
+        hid = Fn.gelu(self.fc1(torch.cat(parts, -1)))
         logits = (hid * self.fc2.weight[0].to(hid.dtype)).sum(-1, dtype=torch.float32) + self.fc2.bias.float()
         return torch.where(act_mask, logits, torch.full_like(logits, -1e9))
+
+
+def link_tokens(act_tok, act_mask, rel, rel_mask, n: int, row_rel: int, ctx_rel: int):
+    """(row [B, A], ctx [B]): per menu row the token its relation of type `row_rel` (``menu.source``)
+    points to, and per decision the token a relation of type `ctx_rel` (``pending.source``) points to;
+    -1 where there is none, at padded rows (`act_mask` false) and from padded relations (`rel_mask`
+    false). `rel` rows are (src token, dst token, type); `n` the padded token count. Per token the
+    largest linked token + 1 is scattered (an ``amax`` over a zero row: a token has at most one such
+    relation, the largest kept otherwise), then gathered at the rows' tokens; ``ctx`` is the largest
+    over the decision's relations."""
+    b = act_tok.shape[0]
+    src, dst, typ = rel[:, :, 0], rel[:, :, 1], rel[:, :, 2]
+    zero = torch.zeros_like(dst)
+    to = dst + 1
+    on_row = rel_mask & (typ == row_rel)
+    per_tok = torch.zeros(b, n, dtype=dst.dtype, device=dst.device).scatter_reduce(
+        1, torch.where(on_row, src, zero), torch.where(on_row, to, zero), "amax")
+    row = torch.where(act_mask, per_tok.gather(1, act_tok), torch.zeros_like(act_tok)) - 1
+    ctx = torch.where(rel_mask & (typ == ctx_rel), to, zero).amax(1) - 1
+    return row, ctx
+
+
+def linked_states(x, idx):
+    """[B, M, d]: the rows of `x` [B, N, d] at the token indices `idx` [B, M], zero where `idx` is -1."""
+    b, m = idx.shape
+    d = x.shape[2]
+    got = x.gather(1, idx.clamp(min=0).unsqueeze(-1).expand(b, m, d))
+    return got * (idx >= 0).to(x.dtype).unsqueeze(-1)
+
+
+LINK_RELATIONS = (("menu", "source"), ("pending", "source"))
+
+
+def link_relation_types(spec):
+    """(menu.source, pending.source): the spec's relation type ids of ``LINK_RELATIONS``, by
+    (table, column) from ``relation_types``; ValueError when either is missing or ambiguous."""
+    ids = {}
+    for r in spec.doc.get("relation_types", []):
+        ids.setdefault((r["table"], r["column"]), []).append(int(r["id"]))
+    bad = ["%s.%s" % k for k in LINK_RELATIONS if len(ids.get(k, [])) != 1]
+    if bad:
+        raise ValueError("pointer_links: the spec has no single %s relation type" % " / ".join(bad))
+    return ids[LINK_RELATIONS[0]][0], ids[LINK_RELATIONS[1]][0]
 
 
 class ValueHead(nn.Module):
@@ -502,7 +580,7 @@ class RMNet(nn.Module):
         self.cards = CardRows(tables, d)
         self.encoder = Encoder(spec, d, cfg.heads, cfg.layers, cfg.ff_mult * d)
         self.summary = Summary(d)
-        self.pointer = PointerHead(d)
+        self.pointer = PointerHead(d, link_relation_types(spec) if cfg.pointer_links else (-1, -1))
         self.value = ValueHead(d)
         if cfg.aux_heads:
             self.aux_hand = nn.Linear(d, d)
@@ -519,7 +597,7 @@ class RMNet(nn.Module):
         extra = self.cards.gather(tok_card, tok_ability, self.cfg.id_dropout)
         x = self.encoder(tok_type, tok_num, tok_cat, tok_mask, rel, rel_mask, extra)
         g = self.summary(x, tok_mask)
-        out = {"logits": self.pointer(x, g, act_tok, act_mask), "value": self.value(g), "summary": g}
+        out = {"logits": self.pointer(x, g, act_tok, act_mask, rel, rel_mask), "value": self.value(g), "summary": g}
         if self.cfg.aux_heads and aux:
             out.update(self.aux(g))
         if self.critic is not None and omni is not None:
@@ -642,7 +720,7 @@ class InferencePolicy(nn.Module):
         extra = gather_folded(tok_card, tok_ability, self.folded_rows, self.ability_index, self.slot_at, self.K)
         x = self.encoder(tok_type, tok_num, tok_cat, tok_mask, rel, rel_mask, extra)
         g = self.summary(x, tok_mask)
-        return self.pointer(x, g, act_tok, act_mask), self.value(g)
+        return self.pointer(x, g, act_tok, act_mask, rel, rel_mask), self.value(g)
 
 
 def _fold_rows(cards):
@@ -740,6 +818,28 @@ def checkpoint_state(hashes, sd, tables, what):
     appended since inherited (spec.INHERITED_VALUES)."""
     S.require_compatible(hashes, tables, what)
     return inherit_values(sd, appended_positions(hashes, tables))
+
+
+POINTER_FC1 = "pointer.fc1.weight"
+
+
+def widen_pointer_links(sd, held, cfg, what):
+    """`sd`, the state_dict of a network of config `held` (a ``ModelConfig`` or its dict: a checkpoint's
+    ``config``), for an RMNet of config `cfg` (the same kinds): with ``pointer_links`` off in `held`
+    and on in `cfg`, ``pointer.fc1.weight`` [d, 3d] widened to [d, 6d] by zero columns for the link
+    blocks, so the network computes the narrow one's logits and value and its gradients reach the
+    new columns; the same flag in both, `sd` as it is; on in `held` and off in `cfg` refused
+    (ValueError naming `what`: the link columns cannot be dropped without changing the function).
+    A new dict, the widened tensor new."""
+    def links(c):
+        return bool((c if isinstance(c, dict) else c.to_dict()).get("pointer_links", False))
+    if links(held) == links(cfg):
+        return sd
+    if links(held):
+        raise ValueError("%s: its network reads the pointer links (model.pointer_links on); a model without them "
+                         "cannot hold it" % what)
+    w = sd[POINTER_FC1]
+    return dict(sd, **{POINTER_FC1: torch.cat([w, torch.zeros_like(w)], 1)})
 
 
 def save_checkpoint(model, path, extra=None):

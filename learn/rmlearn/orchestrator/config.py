@@ -12,7 +12,8 @@ override may set only known keys, with the default's type (an int where a float 
 accepted; a list's items are not typed beyond being scalars or lists). ``LIVE`` names the keys
 ``rmtrain set`` may change on a running run; the others are read once at start (a resumed run reads
 its resolved ``config.json``, so ``start --set`` changes them for the resumed run), but for ``FIXED``,
-the keys fixed when the run is created (``run.feature_history``), which a resume refuses to change.
+the keys fixed when the run is created (``run.feature_history``, ``model.pointer_links``), which a
+resume refuses to change.
 """
 
 import copy
@@ -50,7 +51,8 @@ SPEC = {
         ("torch_threads", 2, "the GPU process's torch CPU threads"),
         ("status_every_s", 2.0, "how often status.json is rewritten"),
         ("start_from", "", "a BC checkpoint (model.save_checkpoint, e.g. another run's ckpt/bc-final.pt): the run "
-         "starts at B3, R-NaD seeded from it (B0–B2 skipped; the model's config is the checkpoint's)"),
+         "starts at B3, R-NaD seeded from it (B0–B2 skipped; the model's config is the checkpoint's but for "
+         "model.id_dropout, omniscient_critic, critic_layers and pointer_links, the run's)"),
         ("feature_history", 0, "the recent-event history tokens (docs/featurizer.md §3.7), at most N events (0: off): "
          "the tables' spec (rmfeat --history) and every engine the run starts (--feature-history: the actors' "
          "trajectories and nn: / nn:remote: agents, evaluations, the ladder, the exploiter, rmtrain bench). Fixed "
@@ -103,6 +105,10 @@ SPEC = {
         ("aux_heads", True, "hidden-information heads"),
         ("omniscient_critic", False, "the omniscient critic (an A/B experiment)"),
         ("critic_layers", 2, "the omniscient critic's depth"),
+        ("pointer_links", False, "the pointer head also reads each menu row's menu.source object and the decision's "
+         "pending.source object (their final token states; rmlearn/model.py PointerHead). Fixed when the run is "
+         "created; on over a run.start_from checkpoint without it, R-NaD starts from that network widened with "
+         "zero link weights (the same policy)"),
     ],
     "replay": [
         ("max_decisions", 4_000_000, "the window's decisions"),
@@ -304,7 +310,7 @@ LIVE = {
 }
 
 # Keys fixed when the run is created: a resume (``start --set``) may not change them.
-FIXED = {"run.feature_history"}
+FIXED = {"run.feature_history", "model.pointer_links"}
 
 # Live keys the GPU process applies (the others are the orchestrator's).
 GPU_LIVE = {"bc.lr", "bc.report_every", "bc.eval_every", "rnad.eta", "rnad.learning_rate",

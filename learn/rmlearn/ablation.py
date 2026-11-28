@@ -136,7 +136,7 @@ class _Net:
                                 self.cards.n_abilities)
         h = net.encoder(x["tok_type"], x["tok_num"], x["tok_cat"], x["tok_mask"], x["rel"], x["rel_mask"], extra)
         g = net.summary(h, x["tok_mask"])
-        logits = net.pointer(h, g, x["act_tok"], x["act_mask"])
+        logits = net.pointer(h, g, x["act_tok"], x["act_mask"], x["rel"], x["rel_mask"])
         return M.masked_log_softmax(logits.float(), x["act_mask"]), net.value(g).float()
 
     def check(self, x, table):

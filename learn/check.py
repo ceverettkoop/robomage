@@ -14,7 +14,11 @@ Checks: the numpy RMTB reader against ``python/rmtb.py`` and its writer's round 
 hashes; the model's forward (shapes, finite outputs, padded rows), padding invariance (a decision's
 outputs do not depend on its batch or its padding), the training model against its folded
 inference module, auxiliary losses and a backward pass, the omniscient critic on paired decisions,
-the smoothed policy; the TorchScript and ``.pt2`` exports' metadata and outputs; the seen-card mask
+the smoothed policy; the TorchScript and ``.pt2`` exports' metadata and outputs; the pointer links
+(``ModelConfig.pointer_links``: the parameters unchanged without them, the link tokens against loops over
+the relations, a narrow network widened computing its logits and value, the narrowing and a spec
+without the relations refused, the head reading the source token, gradients at the link columns, the
+TorchScript, ``.pt2`` and ONNX exports with them against the network); the seen-card mask
 (an unseen card's folded row is its features plus ``unknown_id``, marking it seen changes that row
 alone, training's marking moves no output, the mask through a checkpoint and the exports); model
 compatibility (``spec.check_compatible``: a checkpoint loads on tables with a card appended and
@@ -274,6 +278,195 @@ def check_exports(args, model, pol, x):
         d = max(maxdiff(r[0], ref[0]), maxdiff(r[1], ref[1]))
         ok(d <= 1e-4, "%s export differs from eager: %.3g" % (f, d))
         info("%s: metadata %s; outputs vs eager %.3g" % (f, meta, d))
+
+
+def reference_links(x, row_rel, ctx_rel):
+    """``model.link_tokens`` by loops over the relations: per menu row the dst of the real relation of
+    type `row_rel` from the row's token (-1: none, or a padded row), per decision the dst of its real
+    relation of type `ctx_rel` (-1: none)."""
+    rel, rm, act, am = (t.numpy() for t in (x[6], x[7], x[8], x[9]))
+    rows = np.full(act.shape, -1, np.int64)
+    ctx = np.full(act.shape[0], -1, np.int64)
+    for b in range(rel.shape[0]):
+        src_of = {}
+        for r in range(rel.shape[1]):
+            if not rm[b, r]:
+                continue
+            s, d, t = (int(v) for v in rel[b, r])
+            if t == row_rel:
+                src_of[s] = max(src_of.get(s, -1), d)
+            if t == ctx_rel:
+                ctx[b] = max(ctx[b], d)
+        for a in range(act.shape[1]):
+            if am[b, a]:
+                rows[b, a] = src_of.get(int(act[b, a]), -1)
+    return rows, ctx
+
+
+def check_pointer_links(args, tables, decs, model):
+    """``ModelConfig.pointer_links``: off, the parameters of today (names and shapes; only
+    ``pointer.fc1.weight`` widens with it on); the link tokens against loops over the relations
+    (padded rows and relations, rows without a source, decisions without a ``pending`` token, a batch
+    of mixed sizes); the widened network (``widen_pointer_links``) the narrow one's logits and value;
+    the wide->narrow load refused, a spec without the relations refused; with non-zero link columns
+    the head reads the source token's state; gradients reach the link columns; the exports agree
+    with the network."""
+    print("pointer links", flush=True)
+    d = model.cfg.d
+    row_rel, ctx_rel = M.link_relation_types(tables.spec)
+    cfg_on = M.ModelConfig.from_dict(dict(model.cfg.to_dict(), pointer_links=True))
+    off = {k: tuple(v.shape) for k, v in M.RMNet(model.cfg, tables).state_dict().items()}
+    on = {k: tuple(v.shape) for k, v in M.RMNet(cfg_on, tables).state_dict().items()}
+    ok(off == {k: tuple(v.shape) for k, v in model.state_dict().items()} and off[M.POINTER_FC1] == (d, 3 * d)
+       and set(on) == set(off) and on[M.POINTER_FC1] == (d, 6 * d)
+       and all(on[k] == off[k] for k in off if k != M.POINTER_FC1),
+       "pointer_links: off, the parameters unchanged; on, only pointer.fc1.weight widened")
+    ok(not model.pointer.links and M.RMNet(cfg_on, tables).pointer.row_rel == row_rel, "pointer_links: the head's flag")
+    # The link tokens against the loops: real decisions in a batch of mixed sizes padded further (padded
+    # rows and relations), padded relations of the link types, a decision's pending.source removed.
+    n = min(len(decs), 24)
+    idx = sorted(set(int(i) for i in np.linspace(0, len(decs) - 1, n)))
+    n = len(idx)
+    x = B.to_torch(B.pad(decs.select(idx), tables.spec))
+    xp = [t.clone() for t in B.to_torch(B.pad(decs.select(idx), tables.spec,
+                                              {"N": int(x[0].shape[1]) + 16, "R": int(x[6].shape[1]) + 16,
+                                               "A": int(x[8].shape[1]) + 8}))]
+    rel, rm, act, am = xp[6], xp[7], xp[8], xp[9]
+    real_n = xp[5].sum(1)
+    for b in range(n):
+        pad_r = torch.nonzero(~rm[b]).squeeze(1)
+        pad_a = torch.nonzero(~am[b]).squeeze(1)
+        t0 = int(act[b, 0])
+        rel[b, pad_r[0]] = torch.tensor([t0, int(real_n[b]) - 1, row_rel])          # a padded link relation
+        rel[b, pad_r[1]] = torch.tensor([0, int(real_n[b]) - 1, ctx_rel])
+        act[b, pad_a[0]] = t0                                                        # a padded row at a linked token
+    has_ctx = [b for b in range(n) if bool((rm[b] & (rel[b, :, 2] == ctx_rel)).any())]
+    dropped = has_ctx[::2]
+    for b in dropped:
+        rm[b] &= rel[b, :, 2] != ctx_rel
+    worst = 0
+    for inp in (x, xp):
+        got_r, got_c = M.link_tokens(inp[8], inp[9], inp[6], inp[7], int(inp[0].shape[1]), row_rel, ctx_rel)
+        want_r, want_c = reference_links(inp, row_rel, ctx_rel)
+        worst = max(worst, int((got_r.numpy() != want_r).sum()), int((got_c.numpy() != want_c).sum()))
+    want_r, want_c = reference_links(xp, row_rel, ctx_rel)
+    real_rows = int(am.sum())
+    with_src = int((want_r >= 0).sum())
+    ok(worst == 0 and 0 < with_src < real_rows and 0 < int((want_c >= 0).sum()) < n,
+       "pointer_links: the link tokens against the loops (%d mismatches; rows %d with a source of %d; decisions "
+       "with a context %d of %d)" % (worst, with_src, real_rows, int((want_c >= 0).sum()), n))
+    info("link tokens = the loops over %d decisions (N %d..%d, padded to %d): %d of %d rows with a source, %d of %d "
+         "decisions with a pending.source (%d removed); padded link relations and padded rows at linked tokens ignored"
+         % (n, int(real_n.min()), int(real_n.max()), xp[0].shape[1], with_src, real_rows, int((want_c >= 0).sum()), n,
+            len(dropped)))
+    # Widening: a narrow checkpoint widened computes the same logits and value; wide->narrow refused.
+    path = os.path.join(args.work, "pointer_narrow.pt")
+    M.save_checkpoint(model, path)
+    data = torch.load(path, map_location="cpu", weights_only=True)
+    wide = M.RMNet(cfg_on, tables)
+    wide.load_state_dict(M.widen_pointer_links(data["state_dict"], data["config"], cfg_on, path))
+    wide.eval()
+    worst_w = 0.0
+    exact = True
+    for i in range(0, len(decs), 24):
+        sub = list(range(i, min(len(decs), i + 24)))
+        a_out, xs = outputs(model, decs, sub)
+        b_out, _ = outputs(wide, decs, sub)
+        m = xs[9]
+        worst_w = max(worst_w, maxdiff(a_out["logits"][m], b_out["logits"][m]), maxdiff(a_out["value"], b_out["value"]))
+        exact = exact and torch.equal(a_out["logits"][m], b_out["logits"][m]) and torch.equal(a_out["value"],
+                                                                                               b_out["value"])
+    ok(worst_w <= TOL, "pointer_links: the widened network differs from the narrow one: %.3g" % worst_w)
+    info("widened (zero link columns) vs narrow on all %d decisions: logits and value max %.3g (%s)"
+         % (len(decs), worst_w, "bit-identical" if exact else "float tolerance"))
+    wide_sd = {k: v for k, v in wide.state_dict().items()}
+    refused = False
+    try:
+        M.widen_pointer_links(wide_sd, cfg_on, model.cfg, "wide")
+    except ValueError as err:
+        refused = "pointer_links" in str(err)
+    ok(refused, "pointer_links: a network with the links into a model without them is not refused")
+    ok(M.widen_pointer_links(data["state_dict"], data["config"], model.cfg, path) is data["state_dict"],
+       "pointer_links: the same flag leaves the state_dict as it is")
+    doc = copy.deepcopy(tables.spec.doc)
+    doc["relation_types"] = [r for r in doc["relation_types"] if (r["table"], r["column"]) != ("pending", "source")]
+    no_rel = copy.copy(tables)
+    no_rel.spec = S.Spec(json.dumps(doc).encode())
+    try:
+        M.RMNet(cfg_on, no_rel)
+        refused = False
+    except ValueError as err:
+        refused = "pending.source" in str(err)
+    ok(refused, "pointer_links: a spec without pending.source is not refused")
+    # Gradients reach the link columns (zero at the widening).
+    wide.zero_grad()
+    out = wide(*xp)
+    (M.masked_log_softmax(out["logits"], xp[9]).exp() * out["logits"]).sum().backward()
+    gw = wide.pointer.fc1.weight.grad
+    blocks = [float(gw[:, k * d:(k + 1) * d].abs().max()) for k in range(6)]
+    both = bool(((torch.from_numpy(want_r) >= 0) & (torch.from_numpy(want_c) >= 0).unsqueeze(1)).any())
+    ok(blocks[3] > 0 and blocks[4] > 0 and (blocks[5] > 0 or not both),
+       "pointer_links: gradients at the link columns %s" % blocks[3:])
+    info("gradients at fc1's six blocks (row, g, row·g, src, ctx, src·ctx): max %s"
+         % ", ".join("%.3g" % v for v in blocks))
+    # Non-zero link columns: the head reads the source token's final state (perturbed there alone, the row's
+    # logit moves; the narrow head's does not), and the exports agree with the network.
+    with torch.no_grad():
+        wide.pointer.fc1.weight[:, 3 * d:] = torch.randn(d, 3 * d) * 0.05
+    with torch.no_grad():
+        extra = wide.cards.gather(xp[3], xp[4], 0.0)
+        h = wide.encoder(xp[0], xp[1], xp[2], xp[5], xp[6], xp[7], extra)
+        g = wide.summary(h, xp[5])
+        rows = [(b, a) for b in range(n) for a in range(xp[8].shape[1])
+                if want_r[b, a] >= 0 and want_r[b, a] != int(xp[8][b, a])]
+        if not ok(rows, "pointer_links: no row whose source is another token"):
+            return
+        b, a = rows[0]
+        h2 = h.clone()
+        h2[b, int(want_r[b, a])] += torch.randn(d)
+        dw = (wide.pointer(h2, g, *xp[8:10], xp[6], xp[7]) - wide.pointer(h, g, *xp[8:10], xp[6], xp[7]))[b, a]
+        dn = (model.pointer(h2, g, *xp[8:10], xp[6], xp[7]) - model.pointer(h, g, *xp[8:10], xp[6], xp[7]))[b, a]
+    ok(abs(float(dw)) > 1e-6 and float(dn) == 0.0, "pointer_links: the head does not read the source token "
+       "(wide %.3g, narrow %.3g)" % (float(dw), float(dn)))
+    info("the source token's final state perturbed alone: the row's logit moves %.3g with links, %.3g without"
+         % (float(dw), float(dn)))
+    wide.eval()
+    pol = wide.inference_module(4)
+    with torch.no_grad():
+        ref = wide(*xp, aux=False)
+        lg, v = pol(*xp)
+    dpol = max(maxdiff(lg, ref["logits"]), maxdiff(v, ref["value"]))
+    ok(dpol <= TOL, "pointer_links: the inference module differs from the network: %.3g" % dpol)
+    formats = ["ts"] + ([] if args.no_pt2 else ["pt2"])
+    try:
+        import onnx  # noqa: F401
+        import onnxscript  # noqa: F401
+        formats.append("onnx")
+    except ImportError:
+        info("onnx / onnxscript missing: the ONNX export skipped")
+    ex = E.example_inputs(pol)
+    er, ec = M.link_tokens(ex[8], ex[9], ex[6], ex[7], int(ex[0].shape[1]), row_rel, ctx_rel)
+    ok(bool((er >= 0).any() and (er < 0).any() and (ec >= 0).all()),
+       "pointer_links: export.example_inputs does not exercise the links")
+    t = time.time()
+    paths = E.export_policy(pol, os.path.join(args.work, "pointer_links"), 4, formats=tuple(formats))
+    info("exported with links: %s in %.1f s" % (", ".join(sorted(paths)), time.time() - t))
+    for f, p in sorted(paths.items()):
+        if f == "onnx":
+            try:
+                import onnxruntime as ort
+            except ImportError:
+                info("onnxruntime missing: the ONNX export not evaluated")
+                continue
+            sess = ort.InferenceSession(p, providers=["CPUExecutionProvider"])
+            res = sess.run(None, {k: v.numpy() for k, v in zip(B.INPUTS, xp)})
+            r = (torch.from_numpy(res[0]), torch.from_numpy(res[1]))
+        else:
+            with torch.no_grad():
+                r = E.load(p)(*xp)
+        de = max(maxdiff(r[0], ref["logits"]), maxdiff(r[1], ref["value"]))
+        ok(de <= 1e-4, "pointer_links: the %s export differs from the network: %.3g" % (f, de))
+        info("%s export with links vs the network: %.3g" % (f, de))
 
 
 def check_seen(args, tables, model, x):
@@ -1267,6 +1460,7 @@ def main():
     model, pol, x = check_model(args, tables, decs)
     check_event_dropout()
     check_exports(args, model, pol, x)
+    check_pointer_links(args, tables, decs, model)
     check_seen(args, tables, model, x)
     check_compat(args, tables, model)
     check_migration(args, tables, model, x)
