@@ -16,6 +16,10 @@
   "embedding_shift": [
     "Dead", "Galvanic Discharge", "Unholy Heat", "Bilbo, Thief in the Night", "Flusterstorm", "Grindstone"
   ],
+  "embedding_shift_added": {
+    "cards": ["Doorkeeper Thrull", "Hydroblast"],
+    "why": "the two non-members the class direction of task 3 flags on more than a tenth of their held-out cast rows (2 of 9 and 4 of 31); the six listed above already sit on its non-member side"
+  },
 
   "rules": {
     "hold": {
