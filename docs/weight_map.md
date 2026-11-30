@@ -696,4 +696,5 @@ What was measured before the edit (2,000 recorded games, read-only; scripts in `
 | task | what | result |
 |---|---|---|
 | 0 | tooling, the frozen rules (`hold2.json`) | done |
+| 1 | the rule function (`rules.py`), the evaluation set (`evalset.py`: 101,645 cast-offer decisions, 17,801 with a shift card, 20,000 general; split by match, a fifth held out) and the unedited network's baseline (`runs/weight-edits/hold2/baseline.md`) | 249 of the 386 trained cards have 30 or more cast offers, 18 fewer, 119 none (79 lands). The recorded games hold almost none of the moments the release and the exemptions act on: 31,090 hold rows, 18 release rows, 2 ambush rows, no draw, activated or enters-uncast row, because the network casts these cards on its own turn (Orcish Bowmasters 4,037 offers there, 13 on the opponent's). The conditions themselves are common (an opponent's draw object on the stack in 3,950 of 591,694 priority decisions) |
 <!-- notes:end -->
