@@ -988,6 +988,11 @@ handshake JSON, the shared region, request / response layouts.
   the change since `--previous`; per-position detail in `<run>/weight_map/<checkpoint>.json`. Run it
   after every new snapshot (a run's final network) and commit the document; its §9, the editing notes
   (the direct weight edits tried and their results), is kept by hand and carried over
+- `learn/weight_edits/` — the scripts of a direct weight edit, run from the repository root with the
+  learner's venv: `lab.py` (the snapshot, its tables and labels, recorded decisions, saving an edited
+  network) and `hold2.json` (the timing rules being written into the weights: the card class, hold,
+  release, the link exemptions, the pass limits of each task); datasets, fitted units and edited
+  networks stay under `runs/weight-edits/` (git-ignored); results go into `docs/weight_map.md` §9
 
 **Python (`python/`, stdlib only)**
 - `scripted_core.py` — the rule-based scripted agent's decisions (`ScriptedCore`, all `scripted:*`

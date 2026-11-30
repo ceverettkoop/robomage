@@ -664,4 +664,36 @@ table below, with what was measured.
 
 The scripts and fitted units of the 2026-11-29 edits are in `runs/weight-edits/hold-scripts/`; their benchmark is
 `runs/pointer-links-12h-2/bench/weight-edits/summary.md`.
+
+### `hold2`: timing rules with link exemptions
+
+The rules, card lists and pass limits are `learn/weight_edits/hold2.json`; the scripts are beside it and their
+outputs are in `runs/weight-edits/hold2/`. Sixteen instant-speed cards (flash permanents, card selection, burn)
+get a hold of −3 logits on their cast rows at every priority decision except the opponent's end step with an
+empty stack, and a release of +4 there. Four exemptions cancel the hold: Orcish Bowmasters and Hullbreacher when
+the opponent has a card-draw object on the stack; Disruptor Flute when the opponent has a permanent spell with a
+non-mana activated ability on the stack; Containment Priest when the opponent has one of eight listed spells,
+triggers or activations on the stack; the seven flash creatures in the opponent's declare-attackers step. Six
+cards that resemble the class get a shift of their `cards.card_id` row instead of an exclusion list.
+
+What was measured before the edit (2,000 recorded games, read-only; scripts in `runs/weight-edits/hold2/prior/`):
+
+- The network casts these cards on its own turn: Orcish Bowmasters was offered 1,033 times on its own turn with
+  an empty stack and 18 times on the opponent's turn, never with an opponent's draw on the stack. Its cast row
+  stands about 2.2 logits over the pass row everywhere.
+- "The opponent has a draw object on the stack" reads from a cast row's token and source card at 88% of such
+  windows with 9% of the others flagged; with a +3 attention bias from menu rows to the opponent's stack tokens
+  in layer 1, 92% and 5%. The read is of known cards (Brainstorm and Ponder are 58% of the windows), not of the
+  ability table's draw column: fitted on some stack cards it does not carry to others.
+- "The opponent's permanent spell on the stack has a non-mana activated ability": 85% with 20% flagged. A spell's
+  token carries no ability rows, so this comes from the text table and the learned id.
+- The Containment Priest list: 67% with 7% flagged; with the attention bias 79% and 5% (24 test windows).
+- A responder's side of a link is in no table: Bowmasters' triggers are "triggered, deals 1 damage",
+  Hullbreacher's and Containment Priest's abilities "replacement" with no content, Disruptor Flute's "static".
+- The class is a characteristic the network holds: one linear read of the source card's state, fitted on 224
+  cards, catches all sixteen and leaves six other cards between the sides (the six that get a shift).
+
+| task | what | result |
+|---|---|---|
+| 0 | tooling, the frozen rules (`hold2.json`) | done |
 <!-- notes:end -->

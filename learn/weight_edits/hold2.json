@@ -1,0 +1,70 @@
+{
+  "name": "hold2",
+  "base": "runs/pointer-links-12h-2/ckpt/rnad-final.pt",
+  "what": "Timing rules for a class of instant-speed cards, written into the weights of the pointer-links-12h-2 final network: hold the card's cast row except at the opponent's end step, release it there, and cancel the hold where a link says the moment is the card's.",
+
+  "class": [
+    "Orcish Bowmasters", "Phelia, Exuberant Shepherd", "Endurance", "Brazen Borrower", "Hullbreacher",
+    "Containment Priest", "Theorist's Proxy", "Sewer-veillance Cam", "Disruptor Flute",
+    "Brainstorm", "Consider", "Otherworldly Gaze", "Tune the Narrative",
+    "Lightning Bolt", "Price of Progress", "Prismari Charm"
+  ],
+  "flash_creatures": [
+    "Orcish Bowmasters", "Phelia, Exuberant Shepherd", "Endurance", "Brazen Borrower", "Hullbreacher",
+    "Containment Priest", "Theorist's Proxy"
+  ],
+  "embedding_shift": [
+    "Dead", "Galvanic Discharge", "Unholy Heat", "Bilbo, Thief in the Night", "Flusterstorm", "Grindstone"
+  ],
+
+  "rules": {
+    "hold": {
+      "logits": -3.0,
+      "rows": "cast rows of a class card",
+      "when": "every priority decision except the opponent's end step with an empty stack"
+    },
+    "release": {
+      "logits": 4.0,
+      "rows": "cast rows of a class card",
+      "when": "the opponent's end step with an empty stack"
+    },
+    "exemptions": {
+      "what": "each cancels the hold (adds its 3 logits back) on the named cards' cast rows; none adds a push to cast",
+      "draw": {
+        "cards": ["Orcish Bowmasters", "Hullbreacher"],
+        "when": "the opponent controls a stack object whose ability, or one of its parts, draws cards; either player's turn, any step"
+      },
+      "activated": {
+        "cards": ["Disruptor Flute"],
+        "when": "the opponent controls a permanent spell on the stack whose card has a non-mana activated ability; either player's turn, any step"
+      },
+      "enters_uncast": {
+        "cards": ["Containment Priest"],
+        "when": "the opponent controls one of the listed stack objects; either player's turn, any step",
+        "spells": ["Reanimate", "Animate Dead", "Natural Order", "Green Sun's Zenith", "Shallow Grave", "Show and Tell"],
+        "triggers": ["Animate Dead"],
+        "activations": ["Aether Vial", "Sneak Attack"]
+      },
+      "ambush": {
+        "cards": "flash_creatures",
+        "when": "the opponent's declare-attackers step"
+      }
+    }
+  },
+
+  "supporting_edits": {
+    "turn_sharpening": "layer-1 attention query / key weights: menu rows attend harder to the turn token (the bonus a +2 to +4 attention bias gave)",
+    "stack_dial": "the same for menu rows and the opponent's stack tokens (the bonus a +3 attention bias gave); dropped when it cannot be done in weights within the side-effect limits",
+    "class_direction": "one linear read of the cast row's source card that marks the class",
+    "embedding_shift": "a shift of each listed card's cards.card_id row that moves it to the non-member side of the class direction"
+  },
+
+  "limits": {
+    "attention_edit": {"policy_kl_max": 0.03, "value_abs_mean_max": 0.01, "opponent_end_step_precision_min": 0.95},
+    "class_direction": {"member_flagged_min": 0.90, "non_member_flagged_max": 0.10},
+    "embedding_shift": {"flagged_max": 0.10, "policy_kl_max": 0.01, "value_abs_max": 0.02},
+    "stage0": {"non_class_policy_kl_max": 0.01},
+    "stage1": {"class_own_turn_cast_share_max": 0.15, "casts_per_game_change_max": 0.05},
+    "stage2": {"bench_delta_min": -0.01}
+  }
+}
