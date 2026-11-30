@@ -72,7 +72,8 @@ def trajectory_batches(files, match_of, batch_size=CHUNK, log_every=200):
     """Items of every eligible decision (outside sideboarding, menu of two or more) of the episode files
     `files`, labelled by ``rules.label_batch``; `match_of(path)` names the file's match, which gives ``split``
     (``match_split``) and ``match`` (an index into the returned list ``matches``). Extras: ``split``,
-    ``match``, ``file`` (index into `files`), ``step``, ``chosen`` (the row played)."""
+    ``match``, ``file`` (index into `files`), ``ep_step`` (the episode step; ``step`` is the turn step of
+    ``CTX``), ``chosen`` (the row played)."""
     matches = []
     match_ix = {}
     t0 = time.time()
@@ -91,7 +92,7 @@ def trajectory_batches(files, match_of, batch_size=CHUNK, log_every=200):
             ctx, rows = rules.label_batch(x, ep.sideboarding[part])
             n = len(part)
             extra = {"split": np.full(n, match_split(key), np.int64), "match": np.full(n, match_ix[key], np.int64),
-                     "file": np.full(n, fi, np.int64), "step": part, "chosen": ep.chosen[part].astype(np.int64),
+                     "file": np.full(n, fi, np.int64), "ep_step": part, "chosen": ep.chosen[part].astype(np.int64),
                      "seat": ep.seat[part].astype(np.int64)}
             yield Item([torch.from_numpy(np.ascontiguousarray(x[k])) for k in E.INPUTS],
                        {k: ctx[k] for k in CTX}, {k: rows[k] for k in ROWS}, extra)
