@@ -652,6 +652,96 @@ table below, with what was measured.
 - A detector is as sharp as its examples are many: 540 positive rows gave a push that also fired at other
   moments.
 
+### The toolset (`learn/weight_edits/wedit`, `locate.py`)
+
+The techniques of the `hold2` scripts, for any run, base network and output directory. `lab.py` takes its run,
+output directory and edit file from `WEDIT_RUN`, `WEDIT_OUT` and `WEDIT_EDIT` (defaults: `runs/pointer-links-12h-2`,
+`runs/weight-edits/hold2`, `hold2.json`); `wedit.use_run(run, out=..., edit=...)` sets them before the first
+import of `lab`, and spawned workers inherit them. The `hold2` task scripts are unchanged and do not use the toolset.
+
+| module | answers |
+|---|---|
+| `wedit.select` | which rows, decisions and tokens: `cards([...])`, `category("type:Creature+keyword:Flash")` (terms `type:`, `supertype:`, `subtype:`, `keyword:`, `color:`, `card:<column>`, `ability:<column>` with its parts, `instant-speed`, `permanent`, `non-mana-activated`; `+` and, `!` not), `scenario("turn=opp,step=END_STEP,stack=empty")` (`turn=`, `holder=`, `step=`, `stack=`, `decision=priority`, `opp-stack=` / `own-stack=` with a card spec, `stack-kind=`, `menu=`), combined in a `Selector` with its reference rows and token groups |
+| `wedit.collect` | the states: a sample of the run's recorded decisions enriched for the selector and split by match (fold 0 held out), traced by hand (checked against the module's forward): per row the head's inputs and `pointer.fc1` pre-activations, per decision `g` and `ctx`; per layer the feed-forward pre-activations at the selected and reference tokens and the attention mass on the group's keys; `decision_batches` re-expands any of the decisions for a forward |
+| `wedit.reads` | linear reads: the squared hinge (and band) fit, `card_balanced` and group-`balanced` weights, `cross_fit` (every row scored by a read fitted without its match fold), `choose_lambda`, per-card flagged shares, d′ and AUC |
+| `wedit.locate` | for a selector: reads out of fold, the embedding rows (each card's `card_id` row, a category's table columns, a scenario's `cat_emb` rows), the pointer units that push the selected rows differently (and the idle ones), the feed-forward units that separate the selected tokens (and the idle ones), the attention heads that carry the cards or the moment into the rows |
+| `wedit.install` | `smoothed_step` / `and_pair` / `band_and` (a unit pair `h/4 · (gelu(z) − gelu(z − 4))` on one read or two), `fine_tune`, `write_units`; `ShiftProbe` / `fit_shift` / `scale_search` / `apply_shift` (one card's id row under KL and value penalties); `qk_fit_batches` / `attention_qk` / `apply_parts` (task 2's rank-one query / key addition, any layer, query and key tokens) |
+| `wedit.checks` | `compare` (both networks' own forwards: KL, argmax and value change with and without selected rows, rows outside the selection that moved), `within`, `weight_diff` / `unexpected` (the change confined to the intended tensors and units), `reload_check`, `save` (`lab.save_edit`) |
+
+`learn/weight_edits/locate.py --card NAME… | --category SPEC | --scenario SPEC [--menu CATEGORY] [--run] [--net]
+[--decisions 8000] [--out] [--reuse]` prints the report and writes `locate.md`, `locate.json` and the collected
+states under `<out>/locate/<name>`. `wedit_check.py class | hold | smoke` are the round trips below.
+
+**Worked examples**, on the unedited `runs/pointer-links-12h-2/ckpt/rnad-final.pt`, 8,000 sampled decisions each
+(reports in `runs/weight-edits/tools-demo/locate/`):
+
+- `locate.py --card "Lightning Bolt" --menu CAST_SPELL` (125 s; 8,071 decisions, 267 Bolt cast rows against 3,420
+  other cast rows; hand forward within 5.2e-6 of the module's). The card read on `src` is trivial: 99.6% of Bolt's
+  rows flagged out of fold, 0.0% of the others, AUC 1.000, so the network names the card exactly and a rule about
+  Bolt needs no embedding work. Its `card_id` row (id 2) has norm 1.97, 29.6% of the card's input row. Pointer
+  units pushing Bolt's cast rows differently from other casts: 54 (+0.12 logit), 144 (+0.11), 191, 16, 162, all
+  live and small. Attention: layer-2 heads 0 and 2 carry the card into its row (mass 0.24 and 0.22 from Bolt's
+  row on Bolt's object tokens against 0.013 for a uniform head; lift 18.8 and 17.5); no other head above 1.6.
+  Idle pointer units, quietest first: 29, 66, 28, 90, 49, 143, 104, 150, 151, 79, … (40 below −3).
+- `locate.py --category "type:Creature+keyword:Flash" --menu CAST_SPELL` (139 s; ten cards, Scryb Ranger and
+  Solitude among them; 2,058 cast rows of them against 3,256 other cast rows). One read of `src` holds the
+  category: 99.3% of member rows flagged, 0.1% of the others, AUC 1.000; lowest member Theorist's Proxy 90.5% of
+  21; non-members over 10%: Grafdigger's Cage (1 row) and Yorion (1 of 4). Columns `types:Creature`
+  (`cards.card_proj.weight[:, 39]`, norm 0.99) and `card_keyword.kw=Flash` (`[:, 1152]`, 1.70; median non-zero
+  column 0.32). The same two attention heads (2.0 lift 9.2, 2.2 lift 7.1). The pointer units barely tell these
+  rows apart (largest Δ −0.05, unit 54): the head treats a flash creature's cast row as any other cast, so a rule
+  about them has to bring its own read.
+- `locate.py --scenario "turn=opp,step=END_STEP,stack=empty"` (132 s; 437 such decisions, 1,175 rows). The
+  moment is held by every menu row's own state (out of fold 94.0% flagged against 5.6%, AUC 0.984; pass rows
+  96.7% / 11.5%, cast rows 98.6% / 11.5%), far less by the summary `g` (AUC 0.77). Its categorical rows are
+  `turn.step = END_STEP` (`cat_emb[22]`) and `turn.active_rel = opponent` (`cat_emb[27]`); an empty stack has no
+  row (it is the absence of stack tokens). Layer-1 head 0 reads the turn token from the rows: mass 0.31 at this
+  moment against 0.074 elsewhere (uniform 0.007), the head task 2's attention edit sharpened. On the pass row,
+  units 54 (+0.35), 144 (+0.33), 191 (+0.23) and 16 (+0.21) push it up at this moment; on ability rows the same
+  units push down (−0.23 …). The turn token's feed-forward units differ at every layer (480 of 768 units with
+  |d′| > 1 in layer 0), as expected of the token that encodes the step.
+
+**Round trips** (`runs/weight-edits/tools-demo/check_*.json`):
+
+- `class`: task 3's cast-row states refitted with `wedit.reads` (same labels, weights, L2 selection and scale)
+  give task 3's numbers exactly: validation losses 0.0133 … 0.0540 per L2, L2 1e-4, lowest member Hullbreacher
+  93.9% of 33, misses Doorkeeper Thrull 2 of 9 and Hydroblast 4 of 31, member rows 97.9% above 0 and 84.0% above
+  0.5, non-member rows 98.5% below −0.5, d′ 3.78. Fitted instead from a fresh `wedit.collect` sample on `attn.pt`
+  (24,000 decisions, 37,847 linked cast rows) and scored out of fold by match: member rows 97.7% above 0, non-member
+  rows 0.14%, d′ 4.01; Theorist's Proxy 80.0% of 20 is the one member below 90%.
+- `hold`: on the unedited network, 24,117 decisions with 5,875 hold rows (the class's cast rows at a priority
+  decision other than the release moment); the idle pointer units found, quietest first, begin 49 and 29 (the units
+  task 5 used). One read of the head's input with task 5's group shares and a smoothed step of −3 on units 49, 29
+  of a copy, measured by a real forward on 4,595 held-out decisions: hold rows within ±1 of −3 99.3% of 1,086 (mean
+  −2.98; task 5's step before fine-tuning 99.8%), other rows moved by more than 0.25: 9 of 14,165 (largest 3.1),
+  KL 4.9e-4 on decisions without a hold row; value bit-identical; changes confined to the two units' `fc1` rows,
+  biases and `fc2` weights; reload identical; exported as `hold-demo.ts.pt`.
+- `smoke` (end to end, untuned, not saved; 24 files' decisions): an embedding shift of Brainstorm's id row moving
+  a read of its cast rows below −0.5 in 40 steps took the read from 100% to 0% flagged on 29 rows, |δ| 2.13, KL
+  8.2e-4, nothing but that row changed; a layer-1 addition from menu rows to the turn token at +3 realised a centred
+  bonus of 2.99–3.00 per head on decisions it was not fitted on, KL 1.3e-2, argmax changed on 4.9%, |value change|
+  0.0039, only `encoder.layers.1.qkv` changed.
+
+**A new edit, from rule file to checks.**
+
+1. Write the rule as data (cards, moments, logit changes, pass limits) in a JSON file beside the scripts, as
+   `hold2.json`; set `WEDIT_EDIT` to it if task code reads it through `lab.EDIT`.
+2. `locate.py` the cards, categories and moments the rule names. The reads say whether the network already tells
+   them apart (a card read near AUC 1 needs no embedding work; members a card read leaves on the wrong side are
+   the embedding-shift candidates); the attention section says whether the moment reaches the rows (if not, an
+   attention addition first, as task 2); the idle pointer units are where the rule goes.
+3. Build the selectors in code (`select.Selector`, predicates combined with `&` and `~`), `collect.collect` on
+   the network the units will go on, with enough positives (`pos_cap`, `decisions`); sculpted games where the
+   recorded ones lack the moment (task 5b's lesson).
+4. Fit the reads on the fit folds (`reads.Design` on `collect.head_x`, `reads.fit`, weights by `balanced` or
+   `card_balanced`), cross-fit them to choose a pair's mix, slope and threshold out of fold, and build the units
+   (`install.smoothed_step`, `and_pair`), optionally `fine_tune`; for a card, `install.fit_shift` and
+   `scale_search`; for a moment, `install.attention_qk`.
+5. Write them into a copy (`install.copy_net`, `write_units`, `apply_shift`, `apply_parts`) and check on the
+   held-out fold: `checks.compare` / `summary` / `within`, `weight_diff` / `unexpected`, `reload_check`; then
+   `checks.save` (its `.ts.pt` plays as `nn:<path>`) and steps 2 and 3 of the checks above.
+6. Record the edit in the table below.
+
 ### Edits tried
 
 | date | snapshot | name | edit | measured |

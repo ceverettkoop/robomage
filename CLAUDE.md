@@ -988,11 +988,15 @@ handshake JSON, the shared region, request / response layouts.
   the change since `--previous`; per-position detail in `<run>/weight_map/<checkpoint>.json`. Run it
   after every new snapshot (a run's final network) and commit the document; its §9, the editing notes
   (the direct weight edits tried and their results), is kept by hand and carried over
-- `learn/weight_edits/` — the scripts of a direct weight edit, run from the repository root with the
-  learner's venv: `lab.py` (the snapshot, its tables and labels, recorded decisions, saving an edited
-  network) and `hold2.json` (the timing rules being written into the weights: the card class, hold,
-  release, the link exemptions, the pass limits of each task); datasets, fitted units and edited
-  networks stay under `runs/weight-edits/` (git-ignored); results go into `docs/weight_map.md` §9
+- `learn/weight_edits/` — direct weight edits, run from the repository root with the learner's venv:
+  the toolset `wedit/` (selectors by card, category and scenario, states on recorded decisions, linear
+  reads, locating, installing and checking an edit; `docs/weight_map.md` §9 "The toolset") and its
+  command `locate.py` (the weights associated with a card, category or scenario); `lab.py` (the
+  snapshot, its tables and labels, recorded decisions, saving an edited network; the run, output
+  directory and edit file from `WEDIT_RUN` / `WEDIT_OUT` / `WEDIT_EDIT`); the `hold2` edit's task scripts
+  and `hold2.json` (the timing rules being written into the weights: the card class, hold, release, the
+  link exemptions, the pass limits of each task); datasets, fitted units and edited networks stay under
+  `runs/weight-edits/` (git-ignored); results go into `docs/weight_map.md` §9
 
 **Python (`python/`, stdlib only)**
 - `scripted_core.py` — the rule-based scripted agent's decisions (`ScriptedCore`, all `scripted:*`

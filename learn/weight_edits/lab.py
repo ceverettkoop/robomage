@@ -3,7 +3,12 @@ decisions they read, and the decoding of a batch's context and menu rows.
 
 Run every script from the repository root with the learner's venv:
 ``learn/.venv/bin/python learn/weight_edits/<script>.py``. Tracked: the scripts and ``hold2.json``.
-Untracked (``runs/`` is git-ignored): datasets, fitted units, edited networks and logs, under ``OUT``."""
+Untracked (``runs/`` is git-ignored): datasets, fitted units, edited networks and logs, under ``OUT``.
+
+The run, the output directory and the edit file are read from the environment when this module is first
+imported (``wedit.use_run`` sets them): ``WEDIT_RUN`` (default ``runs/pointer-links-12h-2``), ``WEDIT_OUT``
+(default ``runs/weight-edits/hold2``) and ``WEDIT_EDIT`` (default ``hold2.json`` beside this file; an empty
+value loads no edit file and ``EDIT`` is ``{}``). Worker processes started with ``spawn`` inherit them."""
 import glob
 import json
 import os
@@ -18,10 +23,11 @@ from rmlearn import episodes as E
 from rmlearn import model as M
 from rmlearn import spec as S
 
-RUN = "runs/pointer-links-12h-2"
-OUT = "runs/weight-edits/hold2"
 HERE = os.path.dirname(os.path.abspath(__file__))
-EDIT = json.load(open(os.path.join(HERE, "hold2.json")))
+RUN = os.environ.get("WEDIT_RUN", "runs/pointer-links-12h-2")
+OUT = os.environ.get("WEDIT_OUT", "runs/weight-edits/hold2")
+EDIT_FILE = os.environ.get("WEDIT_EDIT", os.path.join(HERE, "hold2.json"))
+EDIT = json.load(open(EDIT_FILE)) if EDIT_FILE else {}
 
 tables = S.load_tables(RUN + "/tables")
 spec = json.load(open(RUN + "/tables/spec.json"))
@@ -132,13 +138,14 @@ def card_type(name):
     return tables.card[:, CCOLS.index("types:" + name)] > 0
 
 
-def save_edit(net, sd, name, note):
+def save_edit(net, sd, name, note, base=None):
     """An edited network as ``OUT/<name>.pt`` and its TorchScript export ``OUT/<name>.ts.pt`` (playable
-    as ``nn:<path>``); `note` (a dict: what was changed and how) is kept in the checkpoint's metadata."""
+    as ``nn:<path>``); `note` (a dict: what was changed and how) is kept in the checkpoint's metadata,
+    `base` (default the run's final checkpoint) as the network it was edited from."""
     from rmlearn import export as X
     os.makedirs(OUT, exist_ok=True)
     out = os.path.join(OUT, name)
     M.save_checkpoint(net, out + ".pt", {"version": int(sd["policy_version"]), "learner_steps": int(sd["learner_steps"]),
                                          "policy_version": int(sd["policy_version"]),
-                                         "base": RUN + "/ckpt/rnad-final.pt", "edit": note})
+                                         "base": base or RUN + "/ckpt/rnad-final.pt", "edit": note})
     return X.export_policy(net, out, version=int(sd["policy_version"]), formats=("ts",))
