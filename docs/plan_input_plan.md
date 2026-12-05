@@ -1,0 +1,207 @@
+# Plan: a plan input, so a policy can reserve mana for an instant-speed card
+
+Goal: let the network commit, once a turn, to reserving mana for one instant-speed card in its hand, and read
+that commitment at every later decision of the turn cycle. The three habits the `hold2` weight edit could not
+get to hold together (`docs/weight_map.md` §9: don't cast the card now, don't spend its mana on something
+else, cast it at the opponent's end step) then hang off one signal, which training can try and credit as one
+choice and which a weight edit can key on directly.
+
+Status: a design, written 2026-12-05. Nothing here is built. It is worth building only if the check of
+`runs/weight-edits/hold2/t7mana/` shows that mana spent earlier in the turn is why release moments rarely
+arise; §9 lists what else is open. The existing checkpoints carry over (§5) and the first network with the
+plan input is seeded by a weight edit, not left at zero (§6).
+
+## 1. What changes, in one paragraph
+
+A seat's first priority decision of its own precombat main phase with an empty stack becomes two steps for a
+`nn:` agent whose model has the plan input: first a **plan step**, whose menu is "no plan" plus one row per
+candidate card in hand, then the engine's decision as now. The agent remembers the choice (the **plan in
+force**) until the reserved card leaves the hand or the seat's next precombat main phase begins. While a plan
+is in force the featurizer adds to every decision of that seat one `plan` token related to the reserved
+card's object, and per menu row a `reserve_margin`. The engine asks nothing new and the decision log is
+unchanged in what it asks; the plan is the agent's, like the event history.
+
+## 2. The model's side
+
+- **Option.** `ModelConfig.plan_input` (a run's `model.plan_input`, fixed when the run is created, as
+  `model.pointer_links` and `run.feature_history` are: `orchestrator/config.py` `FIXED`).
+- **Reading the plan.** Two inputs, both through existing paths:
+  - a synthetic token type `plan` (kind `plan`, after the folds' and the history's synthetic types), one
+    token while a plan is in force: numeric `age` (decisions since it was made, `log1p`), `own_turn`,
+    categorical `kind` (`reserve`; room for later kinds), and a relation `plan.card` to the reserved card's
+    object token. The encoder attends to it like any token; the pointer head reaches it through attention
+    and through the relation bias of the new relation type;
+  - a numeric slot `reserve_margin` on the `menu` token type, for a row that would spend mana: the seat's
+    untapped mana sources after paying that row, minus the reserved card's mana value, clipped to [−3, 3];
+    0 without a plan. It makes "this cast breaks the plan" one number the pointer head can read from the
+    row. It is derived, where the featurizer's principle is the schema's columns by tag (`docs/featurizer.md`
+    §1), so it is listed among the spec's overrides (§3.4). It ignores colour and cost changes; the exact
+    alternative is a frame column the engine fills with `can_pay` (`src/queries/costs.h`), a state-format
+    change, left for later (§9).
+- **Writing the plan.** No new head. The plan step is a decision like any other: its menu rows are synthetic
+  `plan_option` tokens (one "none", one per candidate, each related to its card's object by
+  `plan_option.card`), `act_tok` names them, and the existing pointer head scores them and the value head
+  values the state. A candidate is a card in the seat's hand that is an Instant or has Flash. (Not the
+  `hold2` class list: which of them are worth reserving for is what training decides.)
+- **Contract.** The network contract's ten inputs are unchanged; only the spec's token types, slots and
+  relation types grow.
+
+## 3. Featurizer, registry and spec
+
+- Layout registry (`src/featurize/registry.json`, `make registry`): token types `plan` and `plan_option`,
+  their slots, relation types `plan.card` and `plan_option.card`, the `menu` slot `reserve_margin`: all
+  appended, no position moved, so `layout_hash` names the grown layout the way a new card does (§6.1).
+- A feature option beside the history's: `FeatureOptions::plan` (`rmfeat --plan`, the engine's
+  `--feature-plan` for the trajectory writer, `nn:`, `--featurize-seats` and `--selfcheck-featurize`). Off,
+  every output is byte-identical to today's. On, the spec gains the types and a `plan` key and `spec_hash`
+  differs (§3.7's rule: a checkpoint loads either way, an export only on its own spec).
+- **Plan state** (`featurize::PlanState`, `src/featurize/plan.h`, std only): per seat and match, kept by
+  whoever featurizes, as `EventHistory` is. It holds the reserved card's handle and the decision key it was
+  made at, follows the handle through old → new links, and ends the plan when the card leaves the hand, at
+  the seat's next precombat main phase, and at a game boundary. It also builds the plan step's tensors: the
+  following decision's tokens with the `plan_option` tokens as the menu.
+- `featurize_seat` refuses a plan spec without the seat's plan state, as it does for history.
+
+## 4. Actor, episodes and the decision log
+
+- **`nn:` agent** (`src/actor/nn_agent.cpp`): at a decision the plan state marks as a plan point it
+  evaluates the plan step first, samples a row with the same generator and options (`temp`, `thresh`,
+  `disc`, `argmax`) as an action, records it, then featurizes and evaluates the engine's decision with the
+  plan in force. One more evaluation per own turn, about 2–4% more evaluations in all (to be measured).
+- **Episodes** (`docs/trajectory_format.md`, format version bumped): a plan step is a step of its own, before
+  the decision it precedes, with the same decision key and a new array `plan_step` u8 `[D]` = 1; its
+  `chosen`, `mu`, `policy_version` and evaluations are the plan's. Every step also carries `plan_card` i32
+  `[D]` (the token of the reserved card in that step's tensors, −1 none) so a reader need not replay the
+  plan state. A file with no plan step is byte-identical to today's.
+- **Decision log** (RMLOG): the engine's decisions are unchanged, but an episode can no longer be rebuilt
+  from the log alone, because the plan in force changes the tensors. The log gains an agent annotation
+  record per plan step (seat, decision key, the chosen candidate by hand position), ignored by the engine's
+  replay of the game and fed to the plan state by `--replay --trajectory-out`, so "replayed logs give the
+  same episodes" (the `traj`, `actorloop` and `actor` tiers) still holds. Whether RMLOG v3 can carry such a
+  record without a version bump is not checked (§9).
+- **Remote evaluation** (`docs/inference_protocol.md`): unchanged; a plan step is one more decision in a
+  batch.
+- **Other agents.** Scripted, explore and human seats make no plan; their steps carry `plan_card` −1. A
+  teacher that reserves (a later option) would label plan steps like any step.
+
+## 5. Learner, and carrying the checkpoints over
+
+- **Learner.** A plan step is a step of the trajectory: v-trace, NeuRD and the value loss apply to it
+  unchanged (`rnad.py`, `rnad_learner.py`), with reward 0 and the next step's value as its bootstrap. The
+  regularisation policy covers it. Per-step metrics are reported for plan steps separately (§7). BC ignores
+  plan steps (no teacher label).
+- **Checkpoints.** A model without the plan input becomes one with it by name, as `widen_pointer_links`
+  and `migrate.py` do for earlier growth: every existing tensor is copied; the type embeddings of `plan`
+  and `plan_option`, the new relation types' attention biases and the `reserve_margin` column of the
+  numeric projection are zero. With them at zero the network's policy and value at every engine decision
+  are those of the old network, plan or no plan: the gate checks this bit for bit on the open-vocabulary
+  fixture decisions (`learn/open_vocab_acceptance.py`), and a 4,800-match bench of the widened network
+  against its source must be a mirror.
+- **Exports** are rebuilt from the checkpoint (`rmtrain retable`'s path), since `spec_hash` differs.
+- **Replay windows** start empty: episodes of the old spec are not accepted
+  (`spec.Tables.accepted_spec_hashes`).
+
+## 6. Seeding: the first network is edited, not left at zero
+
+At zero the plan step's rows are near-uniform and the plan changes nothing, so self-play would have to
+discover the whole pattern from noise. The first training run starts instead from a weight edit of the
+widened network, made with `learn/weight_edits/wedit` and recorded in `docs/weight_map.md` §9. Five rules,
+each keyed on the new inputs (rule file `learn/weight_edits/reserve.json`):
+
+| rule | at | change | reads |
+|---|---|---|---|
+| choose | the plan step | raise "reserve X" over "none" for the candidates listed in the rule file, when the seat has more untapped sources than X costs | `plan_option.card` → the card's class direction (`hold2` task 3's read) |
+| hold | own turn, a plan in force, X's own cast row | −3 | the row's source is the `plan.card` object |
+| keep | own turn, a plan in force, another row that spends mana | −3 when `reserve_margin` < 0, nothing otherwise | `reserve_margin` |
+| release | opponent's end step, empty stack, X's cast row | +4 | the `plan` token, the turn token |
+| respond | opponent's turn, a stack object of the opponent's, X's cast row | +2 | the `plan` token, the stack tokens (`hold2`'s stack dial) |
+
+- The rules are far simpler to write than `hold2`'s: each reads one new input that is zero in the widened
+  network, so a unit installed on it cannot fire on any decision without a plan. The side effect that sank
+  `hold2` (units lifting land plays, discards and sideboarding rows; 2,919 of 4,742 first divergences on
+  rows no rule names) is excluded by construction, and the check is exact: with no plan in force the edited
+  network equals the widened one bit for bit.
+- The new inputs' embeddings are set, not learned: the `plan` type embedding and the `reserve_margin`
+  projection column get fixed directions orthogonal to the residual stream's used subspace
+  (`wedit/locate.py` gives the free directions), and the pointer head's spare units read them.
+- **Strength of the seed.** The "choose" rule sets how often a plan is made. Start it so a plan is made in
+  about a third of eligible turns (a logit near the "none" row's), not always: a seed that always reserves
+  costs strength the way `hold2` did (−0.018 against scripted:hard) and training would spend its first
+  hours undoing it.
+- **Checks before training** (limits in `reserve.json`): a mirror bench with the plan forced to "none"; the
+  log measurement of `runs/weight-edits/hold2/t7logs/scripts` on a 4,800-match bench with plans on: reserved
+  cards cast at the opponent's end step or in response in at least half of plans, casts per game of the
+  reserved cards within 10% of the unedited network's, stranded (game, card) pairs under twice its, win rate
+  against the unedited network no worse than −0.01.
+- **Then** a 12-hour run from the seed and a 12-hour control from the widened, unedited network with the
+  same seed and settings, both benched and measured the same way. The control is what `hold2-12h` lacked.
+
+## 7. Logging and inspection
+
+Everything the plan adds is a choice the network made, so it is recorded wherever choices are.
+
+- **Engine, command line.**
+  - `--trace-decisions` prints a plan step as its own block before the decision (`| plan: reserve Brainstorm
+    (π 0.62) | none 0.31 | reserve Consider 0.07`) and, at each decision with a plan in force, a line `| plan
+    in force: Brainstorm, since t5 main 1` with each mana-spending row's `reserve_margin`.
+  - `--narrative`: one line per plan made and per plan ended, with how it ended (`cast at the opponent's end
+    step`, `cast in response`, `cast on own turn`, `dropped at the next main phase`, `card left the hand`).
+  - `nn:` option `stats`: plans made, by outcome.
+  - Actor results lines (`a<k>.results.jsonl`, `docs/actor.md` §4): per game `plans`, `plans_cast_end_step`,
+    `plans_cast_response`, `plans_dropped` for each `nn:` seat.
+- **`rmtrain`.** `status` and `metrics.jsonl`: a `plan` block with plans per game, the share of eligible
+  turns with a plan, outcomes, the plan step's entropy and its NeuRD loss, and the mean `reserve_margin` of
+  chosen mana-spending rows under a plan. `rmtrain bench` summaries gain the same per policy, so a bench
+  answers "does it still reserve" without replaying logs.
+- **`rmfeat`.** `--featurize` and `--perturb` take the plan annotations from the log; `--stats` counts plan
+  tokens. Attribution's units gain the `plan` token (occluding it answers "what would it have done without
+  the plan").
+- **Weight map** (`learn/weight_map.py`, `docs/weight_map.md`): the new type embeddings, relation biases and
+  the `reserve_margin` column listed with the inputs; the pointer head's units by action category gain
+  "plan step" and "under a plan"; a probe for "a plan is in force". The seed's rules and results go in §9.
+- **Workbench** (`tools/rmwork`, `docs/workbench_plan.md`):
+  - Replay's match index reads plan steps from the episodes (joined by decision key and `plan_step`) and
+    the log's annotations; the cursor stops on a plan step as a decision of its own.
+  - Table: the reserved card in hand carries a badge while its plan is in force; the mana sources it would
+    need are outlined; a menu row with negative `reserve_margin` is marked.
+  - Decision Inspector and Choices: at a plan step, the candidates with π, as rows; at other decisions a
+    "plan in force" line and a `margin` column.
+  - Game Log: the narrative's plan lines. Value Graph and Swings: plan steps marked on the axis.
+  - Policy Compare: plan steps compared like decisions (KL, argmax), and a count of turns where two
+    policies' plans differ. Re-evaluation feeds each served policy the recorded plan, not its own, so the
+    comparison is of the same inputs; a toggle re-plans with the compared policy.
+  - Attribution and Tokens: the `plan` and `plan_option` types appear through the spec with no code of
+    their own beyond labels.
+  - Play: Model's Read shows the model's plan for the human's seat as a hint; a human seat makes no plan.
+  - Simulate's summary: plans per game and outcomes per entrant.
+
+## 8. Stages
+
+Each stage ends with `make check` green and a commit. Estimates are rough.
+
+1. Featurizer option, registry entries, `PlanState`, spec (`featurize` tier cases: off is byte-identical,
+   shapes, the plan state across zone changes and game boundaries). 2–3 days.
+2. `nn:` agent, episodes, the log annotation, replay (`traj`, `actorloop`, `actor` tier cases). 3–4 days.
+3. Model option, checkpoint widening, export; the bit-for-bit acceptance and the mirror bench. 1–2 days.
+4. Learner metrics, `rmtrain` status and bench columns, `check_rmtrain.py --smoke` with the option on. 1–2 days.
+5. Command-line logging (§7's engine items), weight map. 1 day.
+6. Workbench: index, Table, Inspector, Game Log first; Policy Compare, Simulate, Play after. 3–5 days.
+7. The seed edit and its checks (§6). 2–3 days.
+8. The two 12-hour runs, their benches and measurements. 2 days of machine time.
+
+Stages 1–5 and 7–8 answer the question; stage 6 can follow the first results.
+
+## 9. Open points
+
+- **The premise.** Whether mana spent earlier in the turn is why held cards go uncast
+  (`runs/weight-edits/hold2/t7mana/`). If it is not, this plan does not address the cause.
+- **`reserve_margin` exactly or approximately.** The approximation ignores colour, cost reduction and
+  alternative costs. If the seed's "keep" rule misfires because of it, move to an engine-filled column.
+- **RMLOG annotations.** Not checked whether v3 readers (engine, `tools/rmwork/rmlog`, the gate's corpus
+  tier) tolerate an unknown record; a version bump re-records the corpus (`make regen`).
+- **One plan or several.** One reserved card at a time. Reserving for two (Brainstorm and a counterspell) is
+  the natural extension and changes only the plan state and the plan step's menu.
+- **When the plan is made.** Only at the first main-phase priority decision. A hand that changes later in
+  the turn (a card drawn) gets no new plan until the next turn.
+- **It may still be dropped.** The seed gives self-play the whole pattern to evaluate; if reserving does not
+  win games in this league, training will learn to choose "none", which is then the answer.
