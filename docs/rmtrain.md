@@ -410,7 +410,7 @@ evaluation waits as *pending* until `release`).
 | B2 | eval | evaluation `b2-r<r>` (fixed opponents) | after `b2.rounds_min` rounds, a win rate vs scripted:hard not `b2.min_improvement` above the best so far, or `b2.rounds_max` → B3; else round r + 1 |
 | B3 | | `bc-final.pt` (or `run.start_from`) → `RNaDLearner.from_bc_checkpoint` (π_0,reg smoothed by `rnad.reg_eps`, `reg_eps_sideboarding`) → `rnad-seed.pt` | at once |
 | B4 | selfplay | both seats the current policy (local: `nn:<run>/exports/live/current.ts.pt`; remote: `nn:remote:…:policies=0,1,2`; + `b4.nn_options`) over the league; `sb_explore` while `p_explore` > 0 (§6.1); the learner takes each fresh game once (capped / quit games dropped); at each boundary the fixed point `ckpt/fixed/m<k>.pt`, its export and an evaluation `it<k>` (`eval.per_iteration`); evaluations of the current policy every `eval.every_minutes` | `b4.iterations` iterations or `b4.max_learner_steps` steps (0: never) |
-| B5 | selfplay | the learner's fine-tuning projection from the current step (no sideboard exploration); evaluations with `eval.nn_options_finetune` | `b5.max_learner_steps` (0: never) → `done`: `rnad-final.pt`, exports, exit 0 |
+| B5 | selfplay | the learner's fine-tuning projection from the current step, which is off by default (`rnad.finetune_threshold` 0 and `rnad.finetune_discretization` 0: the learner trains on the unprojected policy; 0.03 and 16 turn it on) (no sideboard exploration); evaluations with `eval.nn_options_finetune` | `b5.max_learner_steps` (0: never) → `done`: `rnad-final.pt`, exports, exit 0 |
 
 ### 6.1 Structured sideboard exploration (B4)
 

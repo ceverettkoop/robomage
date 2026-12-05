@@ -197,8 +197,10 @@ SPEC = {
         ("reg_eps_sideboarding", 0.25, "π_0,reg's smoothing ε at sideboarding steps; about 0 with a sideboarding "
          "teacher (actors.teacher_tier hard+sb: exploration belongs to the actors) (live)"),
         ("stale_reg", "recompute", "recompute or drop"),
-        ("finetune_threshold", 0.03, "B5's threshold"),
-        ("finetune_discretization", 16, "B5's discretisation"),
+        ("finetune_threshold", 0.0, "B5's threshold on the policy the learner's v-trace merges (0: none, the "
+         "default: the projection is off in training; the reference's is 0.03)"),
+        ("finetune_discretization", 0, "B5's discretisation of that policy, in steps (0: none, the default; the "
+         "reference's is 16 here, 32 in DeepNash)"),
         ("push_every", 50, "learner steps between pushes of the current policy to the server (live)"),
         ("report_every", 10, "learner steps per metrics line"),
         ("value_after_every", 10, "learner steps between the value diagnostic's after-update forwards (0: never) "
