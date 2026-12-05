@@ -131,10 +131,13 @@ each keyed on the new inputs (rule file `learn/weight_edits/reserve.json`):
 - The new inputs' embeddings are set, not learned: the `plan` type embedding and the `reserve_margin`
   projection column get fixed directions orthogonal to the residual stream's used subspace
   (`wedit/locate.py` gives the free directions), and the pointer head's spare units read them.
-- **Strength of the seed.** The "choose" rule sets how often a plan is made. Start it so a plan is made in
-  about a third of eligible turns (a logit near the "none" row's), not always: a seed that always reserves
-  costs strength the way `hold2` did (−0.018 against scripted:hard) and training would spend its first
-  hours undoing it.
+- **Strength of the seed.** The "choose" rule sets how often a plan is made. It is set so a plan is made at
+  about half of the plan steps that offer a candidate (the best candidate's logit near the "none" row's, so
+  the choice is close to even and sampled play makes both), uniformly over contexts. The ratio is a starting
+  point, not a target: training is meant to move it and make it depend on the position (the hand, the
+  opponent's deck, what else the mana could cast), which the metrics of §7 report per deck and per
+  candidate. A seed that always reserved would cost strength the way `hold2` did (−0.018 against
+  scripted:hard) and training would spend its first hours undoing it.
 - **Checks before training** (limits in `reserve.json`): a mirror bench with the plan forced to "none"; the
   log measurement of `runs/weight-edits/hold2/t7logs/scripts` on a 4,800-match bench with plans on: reserved
   cards cast at the opponent's end step or in response in at least half of plans, casts per game of the
