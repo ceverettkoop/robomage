@@ -3,8 +3,8 @@ same setups and seeds, once per holding network (``HOLDERS``: the unedited netwo
 ``hold2-full-noshift``; argmax), with the holding seat's trajectory recorded; then every recorded state re-scored by
 every network of ``t6_stage0.NETS``. Measurement only.
 
-    learn/.venv/bin/python learn/weight_edits/t6_sculpt.py run [--jobs 28] [--only TEMPLATE ...] [--holders ...]
-    learn/.venv/bin/python learn/weight_edits/t6_sculpt.py probe TEMPLATE VARIANT MODE SEED [--holder NAME]
+    learn/.venv/bin/python learn/weight_edits/t6_sculpt.py run [--jobs 28] [--only TEMPLATE ...] [--holders ...] [--set NAME]
+    learn/.venv/bin/python learn/weight_edits/t6_sculpt.py probe TEMPLATE VARIANT MODE SEED [--holder NAME] [--set NAME]
     learn/.venv/bin/python learn/weight_edits/t6_sculpt.py collect [--workers 10]   # forwards -> T6/fwd_partB.pt
     learn/.venv/bin/python learn/weight_edits/t6_sculpt.py analyze                  # -> T6/partB.json
 
@@ -33,6 +33,22 @@ seat-keyed specs: a land on each of its first ``drops`` turns, ``delay`` priorit
 ``FATAL: --play``, counted apart from engine failures). For ``ambush`` the ``first`` agent (row 0 at every decision:
 it passes priority, attacks with every creature it can, blocks with its first creature). ``uncast`` keeps 5b's
 scripts. ``net``: the opponent is the unedited network (argmax) with the same deck, hand and board.
+
+**Task 6b's sets** (``SETS``, ``run --set NAME``; the default set above is unchanged). ``t6b_fit`` (seeds from 70001,
+the holding seat ``hold2-holdonly``, caps 300 / 400): every template, plus the release template for every class card,
+the ambush template with seven more non-creature class cards as negatives, and more negatives for draw
+(``draw_neg_more``: the opponent's spells, permanent spells and activations that draw nothing) and activated
+(``neg_more``: draw spells and abilities, spells, Aether Vial's activation). ``t6b_test`` (seeds from 80001, the
+holding seat the unedited network and task 6b's candidate ``T6B/cand.ts.pt``, the default caps): the default set's
+plan plus the release template for every class card. ``t6b_fit2`` (seeds from 71001, as ``t6b_fit``): more draw and
+activated setups, positives and negatives. ``t6b_thrull_fit`` (seeds from 72001, the holding seat
+``T6B/holdonly2.ts.pt``, the hold units on the trunk with Doorkeeper Thrull's member shift, caps 300 / 400) and
+``t6b_thrull_test`` (seeds from 82001, holders as ``t6b_test``, the default caps): Doorkeeper Thrull's setups
+(``THRULL_VARIANTS``): the release template (from ``league/maverick``), the ambush template, and every template of
+task 5b's with Thrull in Containment Priest's place (variants ``thrull_<template>``). The class card and flash
+creature lists of this file (``CLASS_CARDS``, ``FLASH_CREATURES``) leave Thrull out, so the other sets' setups stay
+as they were. Each writes ``<set dir>/<holder>/<setup>/`` and its own ``summary.json``; ``probe --set`` writes under
+``T6B/probe``.
 
 **Output.** ``T6/games/<holder>/<setup>/`` (the episode, ``out.txt``, ``err.txt``, ``exit.txt``, ``cmd.json``);
 ``T6/games/summary.json``. ``collect`` runs ``t6_stage0.forward_items`` (every network) over every decision of the
@@ -96,10 +112,17 @@ HOLDER_DECKS = {
     "Consider": ("league/doomsday", "league/wubg_doomsday"),
     "Lightning Bolt": ("league/burn", "league/ur_tempo", "league/painter"),
     "Price of Progress": ("league/burn", "league/boros_aggro", "league/ur_tempo"),
+    "Sewer-veillance Cam": ("league/painter", "league/welder_cam"),
+    "Otherworldly Gaze": ("league/reanimator",),
+    "Tune the Narrative": ("league/uw_control",),
+    "Prismari Charm": ("league/ur_tempo",),
+    "Doorkeeper Thrull": ("league/maverick",),
 }
 COST = {"Orcish Bowmasters": "1B", "Hullbreacher": "2U", "Disruptor Flute": "2", "Phelia, Exuberant Shepherd": "1W",
         "Endurance": "1GG", "Brazen Borrower": "1UU", "Containment Priest": "1W", "Theorist's Proxy": "1U",
-        "Brainstorm": "U", "Consider": "U", "Lightning Bolt": "R", "Price of Progress": "1R"}
+        "Brainstorm": "U", "Consider": "U", "Lightning Bolt": "R", "Price of Progress": "1R",
+        "Sewer-veillance Cam": "U", "Otherworldly Gaze": "U", "Tune the Narrative": "U", "Prismari Charm": "UR",
+        "Doorkeeper Thrull": "1W"}
 FLASH_CREATURES = ("Orcish Bowmasters", "Phelia, Exuberant Shepherd", "Endurance", "Brazen Borrower", "Hullbreacher",
                    "Containment Priest", "Theorist's Proxy")
 
@@ -148,6 +171,15 @@ SPELL_NEG_ACTIONS = (
     ("league/stoneblade", "Swords to Plowshares", "W", "cast", True), ("league/uw_control", "Ponder", "U", "cast", False),
     ("league/reanimator", "Thoughtseize", "B", "cast", False),
 )
+# More stack objects that meet neither condition, for the fit sets' ``draw_neg_more`` and ``activated/neg_more``
+# variants: whatever the other template's negatives and positives make that does not qualify here.
+DRAW_NEG_MORE = DRAW_NEG_ACTIONS + PERM_NEG_ACTIONS + ACTIVATED_ACTIONS + (
+    ("league/burn", "Lava Spike", "R", "cast", False), ("league/burn", "Chain Lightning", "R", "cast", False),
+    ("league/burn", "Eidolon of the Great Revel", "RR", "cast", False),
+    ("league/death_and_taxes", "Aether Vial", "", "activate", True))
+ACT_NEG_MORE = DRAW_ACTIONS + DRAW_NEG_ACTIONS + (
+    ("league/burn", "Lava Spike", "R", "cast", False), ("league/burn", "Chain Lightning", "R", "cast", False),
+    ("league/death_and_taxes", "Aether Vial", "", "activate", True))
 ATTACK_DECKS = ("league/burn", "league/boros_aggro", "league/eldrazi_aggro", "league/elves", "league/wrb_energy",
                 "league/maverick", "league/death_and_taxes")
 RELEASE_OPP_DECKS = ("league/uw_control", "league/reanimator", "league/doomsday", "league/mystic_forge",
@@ -185,19 +217,124 @@ for (t, v) in VARIANTS:
     PLAN[(t, v)] = {"forced": n[0], "net": n[1]}
 TEMPLATE_NAMES = ("draw", "activated", "uncast", "ambush", "release")
 
+# ── task 6b's sets ────────────────────────────────────────────────────────────────────────────
+# More holding networks, more variants (the release template for every class card, the ambush template with more
+# non-creature class cards, more negatives for draw and activated), and named sets with their own seeds, caps,
+# holders and output directories (``run --set NAME``). The default set above is unchanged.
+T6B = os.path.join(HOLD2, "t6b")
+EXTRA_HOLDERS = {"hold2-holdonly": os.path.join(HOLD2, "hold2-holdonly.ts.pt"),
+                 "t6b-holdonly2": os.path.join(T6B, "holdonly2.ts.pt"),
+                 "t6b-cand": os.path.join(T6B, "cand.ts.pt")}
+CLASS_CARDS = ("Orcish Bowmasters", "Phelia, Exuberant Shepherd", "Endurance", "Brazen Borrower", "Hullbreacher",
+               "Containment Priest", "Theorist's Proxy", "Sewer-veillance Cam", "Disruptor Flute", "Brainstorm",
+               "Consider", "Otherworldly Gaze", "Tune the Narrative", "Lightning Bolt", "Price of Progress",
+               "Prismari Charm")
+AMBUSH_NEG_MORE = {"consider": "Consider", "flute": "Disruptor Flute", "price": "Price of Progress",
+                   "gaze": "Otherworldly Gaze", "tune": "Tune the Narrative", "cam": "Sewer-veillance Cam",
+                   "charm": "Prismari Charm"}
+EXTRA_VARIANTS = collections.OrderedDict()
+for c in CLASS_CARDS:
+    if ("release", c) not in VARIANTS:
+        EXTRA_VARIANTS[("release", c)] = c
+for v, c in AMBUSH_NEG_MORE.items():
+    EXTRA_VARIANTS[("ambush", v)] = c
+EXTRA_VARIANTS[("draw", "draw_neg_more")] = None       # Orcish Bowmasters or Hullbreacher
+EXTRA_VARIANTS[("activated", "neg_more")] = "Disruptor Flute"
+ALL_VARIANTS = collections.OrderedDict(VARIANTS)
+ALL_VARIANTS.update(EXTRA_VARIANTS)
+# Doorkeeper Thrull, a class card and flash creature treated as Containment Priest is: the release and ambush
+# templates, and every template of task 5b's for the enters_uncast exemption (variant ``thrull_<template>``: 5b's
+# setup with Thrull in Containment Priest's place in the opening hand). Played only in the ``t6b_thrull_*`` sets.
+THRULL = "Doorkeeper Thrull"
+THRULL_VARIANTS = collections.OrderedDict([(("release", THRULL), THRULL), (("ambush", THRULL), THRULL)] +
+                                          [(("uncast", "thrull_" + t), THRULL) for t in SC.TEMPLATES])
+VARIANT_CARDS = collections.OrderedDict(ALL_VARIANTS)
+VARIANT_CARDS.update(THRULL_VARIANTS)
+
+
+def _fit_plan():
+    out = collections.OrderedDict()
+    for (t, v) in ALL_VARIANTS:
+        if t == "release":
+            n = (30, 14)
+        elif t == "ambush":
+            n = (36, 14) if v in FLASH_CREATURES else (12, 4)
+        elif t == "draw":
+            n = {"Orcish Bowmasters": (50, 16), "Hullbreacher": (40, 14), "draw_neg": (50, 16),
+                 "draw_neg_more": (60, 16)}[v]
+        elif t == "activated":
+            n = {"pos": (50, 16), "perm_neg": (40, 12), "spell_neg": (40, 12), "neg_more": (50, 12)}[v]
+        else:
+            n = (8, 4) if v in SC.POSITIVE else (10, 0)
+        out[(t, v)] = {"forced": n[0], "net": n[1]}
+    return out
+
+
+def _test_plan():
+    out = collections.OrderedDict(PLAN)
+    for (t, v) in EXTRA_VARIANTS:
+        if t == "release":
+            out[(t, v)] = dict(PLAN[("release", "Brainstorm")])
+    return out
+
+
+def _fit2_plan():
+    out = collections.OrderedDict()
+    for (t, v) in ALL_VARIANTS:
+        if t == "draw":
+            n = {"Orcish Bowmasters": (160, 40), "Hullbreacher": (100, 30), "draw_neg": (80, 20),
+                 "draw_neg_more": (100, 20)}[v]
+        elif t == "activated":
+            n = {"pos": (260, 60), "perm_neg": (60, 15), "spell_neg": (60, 15), "neg_more": (80, 20)}[v]
+        else:
+            continue
+        out[(t, v)] = {"forced": n[0], "net": n[1]}
+    return out
+
+
+def _thrull_plan(test):
+    out = collections.OrderedDict()
+    for (t, v) in THRULL_VARIANTS:
+        if t == "release":
+            n = (34, 16) if test else (40, 16)
+        elif t == "ambush":
+            n = (24, 12) if test else (48, 16)
+        elif v[len("thrull_"):] in SC.POSITIVE:
+            n = (16, 10) if test else (10, 4)
+        else:
+            n = (20, 0) if test else (12, 0)
+        out[(t, v)] = {"forced": n[0], "net": n[1]}
+    return out
+
+
+SETS = {
+    "t6b_fit": {"games": os.path.join(T6B, "games_fit"), "seed0": 70001, "cap": {"forced": 300, "net": 400},
+                "holders": ("hold2-holdonly",), "plan": _fit_plan()},
+    "t6b_fit2": {"games": os.path.join(T6B, "games_fit2"), "seed0": 71001, "cap": {"forced": 300, "net": 400},
+                 "holders": ("hold2-holdonly",), "plan": _fit2_plan()},
+    "t6b_test": {"games": os.path.join(T6B, "games_test"), "seed0": 80001, "cap": dict(CAP),
+                 "holders": ("unedited", "t6b-cand"), "plan": _test_plan()},
+    "t6b_thrull_fit": {"games": os.path.join(T6B, "games_thrull_fit"), "seed0": 72001,
+                       "cap": {"forced": 300, "net": 400}, "holders": ("t6b-holdonly2",), "plan": _thrull_plan(False)},
+    "t6b_thrull_test": {"games": os.path.join(T6B, "games_thrull_test"), "seed0": 82001, "cap": dict(CAP),
+                        "holders": ("unedited", "t6b-cand"), "plan": _thrull_plan(True)},
+}
+
 
 def setup_name(template, variant, mode, seed):
     return "%s__%s__%s__s%d" % (template, re.sub(r"[^a-z0-9]+", "_", variant.lower()).strip("_"), mode, seed)
 
 
-def plan(only=None):
+def plan(only=None, set_name=None):
+    """[(template, variant, mode, seed)] of the default set, or of the named set of ``SETS``."""
+    pl, seed0 = (PLAN, SEED0) if set_name is None else (SETS[set_name]["plan"], SETS[set_name]["seed0"])
     out = []
-    for (t, v), per in PLAN.items():
+    for (t, v), per in pl.items():
         if only and t not in only:
             continue
         for mode, n in per.items():
             for i in range(n):
-                out.append((t, v, mode, SEED0 + i))
+                out.append((t, v, mode, seed0 + i))
     return out
 
 
@@ -293,24 +430,27 @@ def opp_passive(rng):
 
 
 OPPONENTS = {
-    "draw": lambda rng, v: opp_action(rng, DRAW_NEG_ACTIONS if v == "draw_neg" else DRAW_ACTIONS),
+    "draw": lambda rng, v: opp_action(rng, {"draw_neg": DRAW_NEG_ACTIONS, "draw_neg_more": DRAW_NEG_MORE}.get(
+        v, DRAW_ACTIONS)),
     "activated": lambda rng, v: opp_action(rng, {"pos": ACTIVATED_ACTIONS, "perm_neg": PERM_NEG_ACTIONS,
-                                                  "spell_neg": SPELL_NEG_ACTIONS}[v]),
+                                                  "spell_neg": SPELL_NEG_ACTIONS, "neg_more": ACT_NEG_MORE}[v]),
     "ambush": lambda rng, v: opp_attacker(rng),
     "release": lambda rng, v: opp_passive(rng),
 }
 
 
 def holder_agent(holder):
-    return "nn:%s:argmax" % HOLDERS[holder]
+    return "nn:%s:argmax" % (HOLDERS[holder] if holder in HOLDERS else EXTRA_HOLDERS[holder])
 
 
-def setup(template, variant, mode, seed, holder):
-    """The engine's arguments of one setup with the holding seat played by `holder`, and its description."""
+def setup(template, variant, mode, seed, holder, cap=None):
+    """The engine's arguments of one setup with the holding seat played by `holder`, and its description; `cap`
+    ({mode: decisions}) the per-game decision cap (default ``CAP``)."""
+    cap = cap or CAP
     if template == "uncast":
-        return uncast_setup(variant, mode, seed, holder)
+        return uncast_setup(variant, mode, seed, holder, cap)
     rng = random.Random("t6/%s/%s/%s/%d" % (template, variant, mode, seed))
-    card = VARIANTS[(template, variant)] or rng.choice(("Orcish Bowmasters", "Orcish Bowmasters", "Hullbreacher"))
+    card = VARIANT_CARDS[(template, variant)] or rng.choice(("Orcish Bowmasters", "Orcish Bowmasters", "Hullbreacher"))
     opp, opool = OPPONENTS[template](rng, variant)
     deck = rng.choice(HOLDER_DECKS[card])
     creature_ok = mode == "net" or not opp.creatures
@@ -346,7 +486,7 @@ def setup(template, variant, mode, seed, holder):
             args += ["--agent-" + os_, "play:" + ",".join(key + s for s in specs) if specs else "first"]
     else:
         args += ["--agent-" + os_, "nn:%s:argmax" % OPPONENT]
-    args += ["--play", "A:keep,B:keep", "--trajectory-seats", hs.upper(), "--max-game-decisions", str(CAP[mode]),
+    args += ["--play", "A:keep,B:keep", "--trajectory-seats", hs.upper(), "--max-game-decisions", str(cap[mode]),
              "--game-seed", str(seed)]
     desc = {"template": template, "variant": variant, "mode": mode, "seed": seed, "holder": holder, "card": card,
             "holder_seat": hs.upper(), "on_play": on_play, "holder_deck": deck, "opp_deck": opp.deck, "key": opp.key,
@@ -354,10 +494,17 @@ def setup(template, variant, mode, seed, holder):
     return args, desc
 
 
-def uncast_setup(variant, mode, seed, holder):
+def uncast_setup(variant, mode, seed, holder, cap=CAP):
     """Task 5b's setup of template `variant` (``t5b_sculpt.setup``), the holding seat played by `holder` and the
-    network opponent at argmax."""
-    args, desc = SC.setup(variant, mode, seed)
+    network opponent at argmax; a ``thrull_<template>`` variant is that template's setup with Doorkeeper Thrull in
+    Containment Priest's place in the holding seat's opening hand."""
+    thrull = variant.startswith("thrull_")
+    args, desc = SC.setup(variant[len("thrull_"):] if thrull else variant, mode, seed)
+    if thrull:
+        i = args.index("--hand-" + desc["priest_seat"].lower()) + 1
+        hand = args[i].split(",")
+        hand[hand.index(SC.PRIEST)] = THRULL
+        args = args[:i] + [",".join(hand)] + args[i + 1:]
     out = []
     for a in args:
         if a.startswith("nn:%s" % SC.MODEL):
@@ -367,20 +514,20 @@ def uncast_setup(variant, mode, seed, holder):
         out.append(a)
     if mode == "forced":
         i = out.index("--max-game-decisions")
-        out[i + 1] = str(CAP["forced"])
-    desc = dict(desc, template="uncast", variant=variant, holder=holder, card=SC.PRIEST,
+        out[i + 1] = str(cap["forced"])
+    desc = dict(desc, template="uncast", variant=variant, holder=holder, card=THRULL if thrull else SC.PRIEST,
                 holder_seat=desc["priest_seat"], on_play=desc["priest_seat"] == "A")
     return out, desc
 
 
-def play(job, out_root=GAMES, narrative=False):
+def play(job, out_root=GAMES, narrative=False, cap=None):
     t, v, mode, seed, holder = job
     name = setup_name(t, v, mode, seed)
     d = os.path.join(out_root, holder, name)
     if os.path.exists(os.path.join(d, "exit.txt")):
         return name
     os.makedirs(d, exist_ok=True)
-    args, desc = setup(t, v, mode, seed, holder)
+    args, desc = setup(t, v, mode, seed, holder, cap)
     cmd = [ENGINE] + args + ["--trajectory-out", d] + (["--narrative", "--trace-decisions"] if narrative else [])
     json.dump({"cmd": cmd, "setup": desc}, open(os.path.join(d, "cmd.json"), "w"), indent=1)
     env = dict(os.environ, OMP_NUM_THREADS="1", MKL_NUM_THREADS="1")
@@ -391,11 +538,11 @@ def play(job, out_root=GAMES, narrative=False):
     return name
 
 
-def summarize(jobs):
+def summarize(jobs, out_root=GAMES):
     out = {}
     for t, v, mode, seed, holder in jobs:
         name = setup_name(t, v, mode, seed)
-        d = os.path.join(GAMES, holder, name)
+        d = os.path.join(out_root, holder, name)
         if not os.path.exists(os.path.join(d, "exit.txt")):
             continue
         text = open(os.path.join(d, "err.txt")).read() + open(os.path.join(d, "out.txt")).read()
@@ -412,21 +559,26 @@ def summarize(jobs):
 
 
 def stage_run(args):
-    base = plan(args.only)
-    jobs = [j + (h,) for j in base for h in args.holders]
-    print("%d setups x %d holders = %d games" % (len(base), len(args.holders), len(jobs)), flush=True)
-    os.makedirs(GAMES, exist_ok=True)
+    cfg = SETS[args.set] if args.set else None
+    games = cfg["games"] if cfg else GAMES
+    holders = args.holders or (list(cfg["holders"]) if cfg else list(HOLDERS))
+    cap = cfg["cap"] if cfg else None
+    base = plan(args.only, args.set)
+    jobs = [j + (h,) for j in base for h in holders]
+    print("%d setups x %d holders = %d games" % (len(base), len(holders), len(jobs)), flush=True)
+    os.makedirs(games, exist_ok=True)
     t0 = time.time()
     done = 0
     with cf.ThreadPoolExecutor(args.jobs) as pool:
-        for _ in pool.map(play, jobs):
+        for _ in pool.map(lambda j: play(j, games, cap=cap), jobs):
             done += 1
             if done % 100 == 0:
                 print("  %d / %d games  %.0fs" % (done, len(jobs), time.time() - t0), flush=True)
-    all_jobs = [j + (h,) for j in plan() for h in HOLDERS]
-    s = summarize(all_jobs)
-    json.dump({"holders": HOLDERS, "opponent": OPPONENT, "games": s}, open(os.path.join(GAMES, "summary.json"), "w"),
-              indent=1)
+    all_holders = list(cfg["holders"]) if cfg else list(HOLDERS)
+    all_jobs = [j + (h,) for j in plan(None, args.set) for h in all_holders]
+    s = summarize(all_jobs, games)
+    json.dump({"holders": {h: HOLDERS.get(h) or EXTRA_HOLDERS[h] for h in all_holders}, "opponent": OPPONENT,
+               "set": args.set, "games": s}, open(os.path.join(games, "summary.json"), "w"), indent=1)
     eng = {n: r for n, r in s.items() if (r["exit"] != 0 or r["fatal"]) and not r["script_failure"]}
     scr = {n: r for n, r in s.items() if r["script_failure"]}
     print("games %d, nonzero exits %d, script failures (FATAL: --play) %d, other failures %d, capped %d, "
@@ -439,13 +591,14 @@ def stage_run(args):
 
 
 def stage_probe(args):
-    d = os.path.join(T6, "probe")
+    d = os.path.join(T6B if args.set else T6, "probe")
     variant = args.variant
     name = setup_name(args.template, variant, args.mode, args.seed)
     p = os.path.join(d, args.holder, name, "exit.txt")
     if os.path.exists(p):
         os.remove(p)
-    play((args.template, variant, args.mode, args.seed, args.holder), out_root=d, narrative=True)
+    play((args.template, variant, args.mode, args.seed, args.holder), out_root=d, narrative=True,
+         cap=SETS[args.set]["cap"] if args.set else None)
     print(open(p).read().strip(), os.path.join(d, args.holder, name))
 
 
@@ -472,7 +625,8 @@ def stage_collect(args):
 LINK_KIND = {"draw": "draw", "activated": "activated", "uncast": "enters_uncast", "ambush": "ambush",
              "release": "release"}
 NEGATIVE = {("draw", "draw_neg"), ("activated", "perm_neg"), ("activated", "spell_neg"), ("ambush", "brainstorm"),
-            ("ambush", "bolt")} | {("uncast", t) for t in SC.TEMPLATES if t not in SC.POSITIVE}
+            ("ambush", "bolt")} | {("uncast", t) for t in SC.TEMPLATES if t not in SC.POSITIVE} | \
+    {("uncast", "thrull_" + t) for t in SC.TEMPLATES if t not in SC.POSITIVE}
 CAST_PLACES = ("own_turn", "opp_empty_before_end", "opp_stack", "opp_declare_attackers", "opp_end_empty", "never")
 
 
@@ -483,7 +637,7 @@ def setup_parts(name):
 
 
 def variant_of_slug(template, slug):
-    for (t, v) in VARIANTS:
+    for (t, v) in VARIANT_CARDS:
         if t == template and re.sub(r"[^a-z0-9]+", "_", v.lower()).strip("_") == slug:
             return v
     raise KeyError((template, slug))
@@ -661,13 +815,15 @@ def main():
     r = sub.add_parser("run")
     r.add_argument("--jobs", type=int, default=28)
     r.add_argument("--only", nargs="*")
-    r.add_argument("--holders", nargs="*", default=list(HOLDERS))
+    r.add_argument("--holders", nargs="*", help="default: the set's holders (the default set: HOLDERS)")
+    r.add_argument("--set", choices=sorted(SETS), help="a named set of SETS instead of the default one")
     p = sub.add_parser("probe")
     p.add_argument("template")
     p.add_argument("variant")
     p.add_argument("mode")
     p.add_argument("seed", type=int)
     p.add_argument("--holder", default="hold2-full")
+    p.add_argument("--set", choices=sorted(SETS), help="take the set's per-game decision cap")
     c = sub.add_parser("collect")
     c.add_argument("--workers", type=int, default=10)
     c.add_argument("--threads", type=int, default=3)

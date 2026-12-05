@@ -5,20 +5,20 @@
 
   "class": [
     "Orcish Bowmasters", "Phelia, Exuberant Shepherd", "Endurance", "Brazen Borrower", "Hullbreacher",
-    "Containment Priest", "Theorist's Proxy", "Sewer-veillance Cam", "Disruptor Flute",
+    "Containment Priest", "Doorkeeper Thrull", "Theorist's Proxy", "Sewer-veillance Cam", "Disruptor Flute",
     "Brainstorm", "Consider", "Otherworldly Gaze", "Tune the Narrative",
     "Lightning Bolt", "Price of Progress", "Prismari Charm"
   ],
   "flash_creatures": [
     "Orcish Bowmasters", "Phelia, Exuberant Shepherd", "Endurance", "Brazen Borrower", "Hullbreacher",
-    "Containment Priest", "Theorist's Proxy"
+    "Containment Priest", "Doorkeeper Thrull", "Theorist's Proxy"
   ],
   "embedding_shift": [
     "Dead", "Galvanic Discharge", "Unholy Heat", "Bilbo, Thief in the Night", "Flusterstorm", "Grindstone"
   ],
   "embedding_shift_added": {
-    "cards": ["Doorkeeper Thrull", "Hydroblast"],
-    "why": "the two non-members the class direction of task 3 flags on more than a tenth of their held-out cast rows (2 of 9 and 4 of 31); the six listed above already sit on its non-member side"
+    "cards": ["Hydroblast"],
+    "why": "the non-member the class direction of task 3 flags on more than a tenth of its held-out cast rows (4 of 31); the six listed above already sit on its non-member side"
   },
 
   "rules": {
@@ -43,7 +43,7 @@
         "when": "the opponent controls a permanent spell on the stack whose card has a non-mana activated ability; either player's turn, any step"
       },
       "enters_uncast": {
-        "cards": ["Containment Priest"],
+        "cards": ["Containment Priest", "Doorkeeper Thrull"],
         "when": "the opponent controls one of the listed stack objects; either player's turn, any step",
         "spells": ["Reanimate", "Animate Dead", "Natural Order", "Green Sun's Zenith", "Shallow Grave", "Show and Tell"],
         "triggers": ["Animate Dead"],
@@ -60,7 +60,8 @@
     "turn_sharpening": "layer-1 attention query / key weights: menu rows attend harder to the turn token (the bonus a +2 to +4 attention bias gave)",
     "stack_dial": "the same for menu rows and the opponent's stack tokens (the bonus a +3 attention bias gave); dropped when it cannot be done in weights within the side-effect limits",
     "class_direction": "one linear read of the cast row's source card that marks the class",
-    "embedding_shift": "a shift of each listed card's cards.card_id row that moves it to the non-member side of the class direction"
+    "embedding_shift": "a shift of each listed card's cards.card_id row that moves it to the non-member side of the class direction",
+    "member_shift": "a shift of Doorkeeper Thrull's cards.card_id row that moves it to the member side of the class direction and of the hold units' read"
   },
 
   "limits": {
