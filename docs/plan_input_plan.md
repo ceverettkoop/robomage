@@ -110,6 +110,15 @@ unchanged in what it asks; the plan is the agent's, like the event history.
 
 ## 6. Seeding: the first network is edited, not left at zero
 
+**The base network** is `hold2-12h`'s final network (decided 2026-12-05: the strongest, 0.676 against
+scripted:hard and 0.515 against `pointer-links-12h-2` final), saved as a model checkpoint from its learner
+state and widened (§5). It carries what is left of the `hold2` edit after training
+(`docs/weight_map.md` §9): it passes at the opponent's end step when a class card's cast is offered (2 casts
+in 1,470), casts class cards 29% less often than `pointer-links-12h-2` final and sideboards less. The seed's
+"release" rule works against the first of these, so its size is fitted on this network's rows and not taken
+from `hold2`; and every comparison of §6 and of the runs is against this network widened, not against
+`pointer-links-12h-2` final.
+
 At zero the plan step's rows are near-uniform and the plan changes nothing, so self-play would have to
 discover the whole pattern from noise. The first training run starts instead from a weight edit of the
 widened network, made with `learn/weight_edits/wedit` and recorded in `docs/weight_map.md` §9. Five rules,
@@ -141,9 +150,9 @@ each keyed on the new inputs (rule file `learn/weight_edits/reserve.json`):
 - **Checks before training** (limits in `reserve.json`): a mirror bench with the plan forced to "none"; the
   log measurement of `runs/weight-edits/hold2/t7logs/scripts` on a 4,800-match bench with plans on: reserved
   cards cast at the opponent's end step or in response in at least half of plans, casts per game of the
-  reserved cards within 10% of the unedited network's, stranded (game, card) pairs under twice its, win rate
-  against the unedited network no worse than −0.01.
-- **Then** a 12-hour run from the seed and a 12-hour control from the widened, unedited network with the
+  reserved cards within 10% of the base network's, stranded (game, card) pairs under twice its, win rate
+  against the base network no worse than −0.01.
+- **Then** a 12-hour run from the seed and a 12-hour control from the base network widened and not seeded with the
   same seed and settings, both benched and measured the same way. The control is what `hold2-12h` lacked.
 
 ## 7. Logging and inspection
@@ -189,8 +198,9 @@ Everything the plan adds is a choice the network made, so it is recorded whereve
 
 Each stage ends with `make check` green and a commit. Estimates are rough.
 
-1. Featurizer option, registry entries, `PlanState`, spec (`featurize` tier cases: off is byte-identical,
-   shapes, the plan state across zone changes and game boundaries). 2–3 days.
+1. ~~Featurizer option, registry entries, `PlanState`, spec (`featurize` tier cases: off is byte-identical,
+   shapes, the plan state across zone changes and game boundaries). 2–3 days.~~ Done: `src/featurize/plan.h`,
+   `--feature-plan` / `rmfeat --plan`, `tools/robomage_check/featurize_plan.h` (`docs/featurizer.md` §3.8).
 2. `nn:` agent, episodes, the log annotation, replay (`traj`, `actorloop`, `actor` tier cases). 3–4 days.
 3. Model option, checkpoint widening, export; the bit-for-bit acceptance and the mirror bench. 1–2 days.
 4. Learner metrics, `rmtrain` status and bench columns, `check_rmtrain.py --smoke` with the option on. 1–2 days.

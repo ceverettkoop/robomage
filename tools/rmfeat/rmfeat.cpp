@@ -19,8 +19,11 @@
 // Every mode also takes --text-table FILE (default bin/resources/embeddings/oracle_text.rmtb, else
 // resources/embeddings/oracle_text.rmtb: its row count is N_CARD_TYPES + 1 and its vocab_hash the
 // vocab's) and the featurizing modes --tables DIR (read the exported card tables instead of building
-// them; they must carry the spec's hash) and --history N (the spec's recent-event history tokens, at
-// most N events: docs/featurizer.md §3.7; a seat's frames are fed to its event history in order).
+// them; they must carry the spec's hash), --history N (the spec's recent-event history tokens, at
+// most N events: docs/featurizer.md §3.7; a seat's frames are fed to its event history in order) and
+// --plan (the plan input's spec, §3.8: a seat's frames are fed to its plan state in order; with
+// --plan-policy first, --featurize, --stats and --slot-stats reserve the first candidate at each plan
+// point, a deterministic stand-in for an agent's plan; none, the default, makes no plan).
 // CARDS is robomage --cards-frame's file (SCHEMA, the whole-vocab CARDS frame), DUMP an
 // --rmstate-dump file. --registry FILE lays the tables and the spec out by that layout registry
 // instead of the compiled-in one (src/featurize/registry.json, docs/featurizer.md §6.1).
@@ -97,6 +100,7 @@ struct Options {
         int viewer = -1;  // rmstate::Viewer
         std::string out, cards, text_table, tables;
         uint32_t history = 0;
+        bool plan = false, plan_first = false;
         std::string registry, registry_update, registry_check, registry_raise, raises, base;
         std::string digest_update, digest_check, drift_old, drift_new, compat_model, compat_now;
         bool exact = false;
@@ -129,6 +133,8 @@ static size_t menu_rows(const featurize::FeatureSpec &spec, const rmstate::Decod
 static double seconds_since(std::chrono::steady_clock::time_point t0);
 static void count(const featurize::Tensors &t, Stats *s);
 static void print_stats(const featurize::FeatureSpec &spec, const Stats &s);
+static bool observe_plan(const Options &opt, const featurize::FeatureSpec &spec, const rmstate::DecodedFrame &state,
+    featurize::PlanState *plan, std::string *err);
 static int run_featurize(const Options &opt, const featurize::Featurization &f, const std::string &dump, bool write);
 static int run_targets(const Options &opt, const featurize::Featurization &f);
 static bool read_text(const std::string &path, std::string *out);
@@ -163,7 +169,8 @@ static int usage() {
         "       rmfeat --perturb DUMP --viewer A|B --cards CARDS [--check [--every N]] [--decision N] [--out FILE]\n"
         "              [--baseline none|mean|resample --reference FILE]\n"
         "       rmfeat --slot-stats DUMP... --out FILE --cards CARDS\n"
-        "  (each also --text-table FILE, --registry FILE and --history N; the featurizing modes --tables DIR)\n");
+        "  (each also --text-table FILE, --registry FILE, --history N and --plan [--plan-policy none|first];\n"
+        "   the featurizing modes --tables DIR)\n");
     return 2;
 }
 
@@ -203,6 +210,12 @@ static bool parse_args(int argc, char **argv, Options *opt) {
             opt->tables = argv[++i];
         } else if (a == "--history" && has1) {
             opt->history = static_cast<uint32_t>(std::strtoul(argv[++i], nullptr, 10));
+        } else if (a == "--plan") {
+            opt->plan = true;
+        } else if (a == "--plan-policy" && has1) {
+            const std::string p = argv[++i];
+            if (p != "none" && p != "first") return false;
+            opt->plan_first = p == "first";
         } else if (a == "--registry" && has1) {
             opt->registry = argv[++i];
         } else if (a == "--registry-update" && has1) {
@@ -261,6 +274,7 @@ static bool parse_args(int argc, char **argv, Options *opt) {
     if (!opt->perturb.empty() && (opt->viewer < 0 || opt->viewer > 1)) return false;
     if (!opt->perturb.empty() && opt->baseline != featurize::Baseline::NONE && opt->reference.empty()) return false;
     if (!opt->slot_stats.empty() && opt->out.empty()) return false;
+    if (opt->plan_first && !opt->plan) return false;
     return true;
 }
 
@@ -280,6 +294,7 @@ static std::string text_table_path(const Options &opt) {
 static bool load(const Options &opt, featurize::Featurization *f) {
     std::string err;
     f->options.history_events = opt.history;
+    f->options.plan = opt.plan;
     if (!opt.registry.empty() && !load_registry(opt.registry, &f->registry)) return false;
     if (f->load(opt.cards, text_table_path(opt), opt.tables, &err)) return true;
     std::fprintf(stderr, "rmfeat: %s\n", err.c_str());
@@ -323,6 +338,14 @@ static void print_stats(const featurize::FeatureSpec &spec, const Stats &s) {
         s.total_s > 0 ? d / s.total_s : 0.0);
 }
 
+// The seat's frame into its plan state; under --plan-policy first the first candidate reserved at a
+// plan point.
+static bool observe_plan(const Options &opt, const featurize::FeatureSpec &spec, const rmstate::DecodedFrame &state,
+    featurize::PlanState *plan, std::string *err) {
+    plan->observe(spec, state);
+    return !(opt.plan_first && plan->plan_point()) || plan->set_plan(1, err);
+}
+
 // --featurize (write: the tensors file) and --stats.
 static int run_featurize(const Options &opt, const featurize::Featurization &f, const std::string &dump, bool write) {
     std::vector<featurize::Tensors> list;
@@ -331,18 +354,19 @@ static int run_featurize(const Options &opt, const featurize::Featurization &f, 
     stats.max_rows.assign(f.spec.types.size(), 0);
     featurize::Tensors t;
     featurize::EventHistory history[2];  // per seat
+    featurize::PlanState plan[2];
     const auto t0 = std::chrono::steady_clock::now();
     std::string err;
     const bool ok = featurize::read_stream(
         dump,
         [&](const featurize::ViewerFrames &, const rmstate::DecodedFrame &state, std::string *e) {
             const bool seat = state.header.viewer != static_cast<uint8_t>(rmstate::Viewer::OMNISCIENT);
-            if (seat) history[state.header.viewer == static_cast<uint8_t>(rmstate::Viewer::B)].observe(f.spec, state);
+            const size_t s = state.header.viewer == static_cast<uint8_t>(rmstate::Viewer::B) ? 1 : 0;
+            if (seat) history[s].observe(f.spec, state);
+            if (seat && !observe_plan(opt, f.spec, state, &plan[s], e)) return false;
             if ((opt.viewer >= 0 && state.header.viewer != opt.viewer) || menu_rows(f.spec, state) == 0) return true;
             const auto t1 = std::chrono::steady_clock::now();
-            const featurize::EventHistory *h =
-                seat ? &history[state.header.viewer == static_cast<uint8_t>(rmstate::Viewer::B)] : nullptr;
-            if (!(seat ? featurize::featurize_seat(f.spec, f.tables, state, h, &t, e)
+            if (!(seat ? featurize::featurize_seat(f.spec, f.tables, state, &history[s], &plan[s], &t, e)
                        : featurize::featurize_viewer(f.spec, f.tables, state, &t, e)))
                 return false;
             stats.featurize_s += seconds_since(t1);
@@ -428,12 +452,13 @@ static bool load_registry(const std::string &path, featurize::Registry *out) {
     return false;
 }
 
-// The tables and a spec with the history types built over `reg` in append mode, so it gains every
+// The tables and a spec with the history and plan types built over `reg` in append mode, so it gains every
 // entry the cards file makes; then the new types and tables placed. False (the problems printed)
 // past a capacity or on an error in the inputs.
 static bool append_pass(const Options &opt, featurize::Registry *reg) {
     featurize::Featurization f;
     f.options.history_events = 1;
+    f.options.plan = true;
     f.registry = *reg;
     f.registry.append = true;
     std::string err;
@@ -479,15 +504,16 @@ static int run_registry_check(const Options &opt) {
     if (!append_pass(opt, &grown)) return 1;
     for (const std::string &a : grown.added)
         fails.push_back("the registry lacks " + a + " (run `make registry` and commit the file)");
-    for (const uint32_t history : {0u, 1u}) {
+    for (const uint32_t option : {0u, 1u, 2u}) {
         featurize::Featurization f;
-        f.options.history_events = history;
+        f.options.history_events = option == 1 ? 1 : 0;
+        f.options.plan = option == 2;
         f.registry = reg;
         std::string err;
+        const char *const names[] = {"", " (history)", " (plan)"};
         if (grown.added.empty() && !f.load(opt.cards, text_table_path(opt), "", &err))
-            fails.push_back(
-                "the spec at the registry's positions" + std::string(history ? " (history)" : "") + ": " + err);
-        if (history == 0 && fails.empty())
+            fails.push_back("the spec at the registry's positions" + std::string(names[option]) + ": " + err);
+        if (option == 0 && fails.empty())
             std::printf(
                 "REGISTRY: layout_version %d, layout_hash %s, spec %s; %zu enums, %zu token types, %zu "
                 "numeric slots, %zu categorical slots, %zu relation types, %zu table columns, %zu keys\n",
@@ -749,14 +775,17 @@ static int run_slot_stats(const Options &opt, const featurize::Featurization &f)
     std::string err;
     for (const std::string &dump : opt.slot_stats) {
         featurize::EventHistory history[2];
+        featurize::PlanState plan[2];
         const bool ok = featurize::read_stream(
             dump,
             [&](const featurize::ViewerFrames &, const rmstate::DecodedFrame &state, std::string *e) {
                 if (state.header.viewer > 1) return true;
                 featurize::EventHistory &h = history[state.header.viewer];
+                featurize::PlanState &p = plan[state.header.viewer];
                 h.observe(f.spec, state);
+                if (!observe_plan(opt, f.spec, state, &p, e)) return false;
                 featurize::Tensors t;
-                if (!featurize::featurize_seat(f.spec, f.tables, state, &h, &t, e)) return false;
+                if (!featurize::featurize_seat(f.spec, f.tables, state, &h, &p, &t, e)) return false;
                 builder.add(t);
                 return true;
             },

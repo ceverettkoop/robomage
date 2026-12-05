@@ -10,6 +10,7 @@
 #include "feature_spec.h"
 #include "folds.h"
 #include "history.h"
+#include "plan.h"
 #include "rmtb.h"
 
 // ── The featurizer: one decoded STATE frame → the per-decision tensors (docs/featurizer.md §3) ─
@@ -33,7 +34,11 @@
 // STATE frame of the spec's schema. Under a spec with recent-event history (feature_spec.h) the
 // seat's EventHistory (history.h, observed up to this frame) gives the history tokens:
 // featurize_seat refuses such a spec without one, featurize_viewer emits none without one (the
-// omniscient frame).
+// omniscient frame). Under a spec with the plan input (feature_spec.h) the seat's PlanState (plan.h,
+// observed up to this frame) gives the plan token and the menu rows' reserve_margin: featurize_seat
+// refuses such a spec without one, featurize_viewer emits neither without one. featurize_plan_step
+// featurizes a plan point's plan step: the frame's tokens with the plan_option rows (row 0 none,
+// then the candidates) in place of the menu, act_tok naming them.
 //
 // A list of decisions is written as an RMTB file of kind `tensors` (tensors_file): per decision its
 // viewer, game, decision and sideboarding; per tensor its values over every decision concatenated
@@ -63,17 +68,31 @@ bool featurize_seat(const FeatureSpec &spec, const CardTables &tables, const rms
     std::string *err);
 bool featurize_seat(const FeatureSpec &spec, const CardTables &tables, const rmstate::DecodedFrame &state,
     const EventHistory *history, Tensors *out, std::string *err);
+bool featurize_seat(const FeatureSpec &spec, const CardTables &tables, const rmstate::DecodedFrame &state,
+    const EventHistory *history, const PlanState *plan, Tensors *out, std::string *err);
+
+// The plan step at a seat's plan point: `plan` must have observed `state` last and found it a plan
+// point. False with `err` otherwise, or as featurize_seat refuses.
+bool featurize_plan_step(const FeatureSpec &spec, const CardTables &tables, const rmstate::DecodedFrame &state,
+    const EventHistory *history, const PlanState &plan, Tensors *out, std::string *err);
 
 // The learner entry point: any viewer's STATE frame (the omniscient one included).
 bool featurize_viewer(const FeatureSpec &spec, const CardTables &tables, const rmstate::DecodedFrame &state,
     Tensors *out, std::string *err);
 bool featurize_viewer(const FeatureSpec &spec, const CardTables &tables, const rmstate::DecodedFrame &state,
     const EventHistory *history, Tensors *out, std::string *err);
+bool featurize_viewer(const FeatureSpec &spec, const CardTables &tables, const rmstate::DecodedFrame &state,
+    const EventHistory *history, const PlanState *plan, Tensors *out, std::string *err);
 
 // featurize_viewer with each token's origin (the gate's row-order check; a history token's origin
 // is its rank in its type).
 bool featurize_traced(const FeatureSpec &spec, const CardTables &tables, const rmstate::DecodedFrame &state,
     const EventHistory *history, Tensors *out, std::vector<TokenSource> *sources, std::string *err);
+// The same with the seat's plan state (a plan token's or plan_option row's origin is its rank in its
+// type), of the plan step with `plan_step`.
+bool featurize_traced(const FeatureSpec &spec, const CardTables &tables, const rmstate::DecodedFrame &state,
+    const EventHistory *history, const PlanState *plan, bool plan_step, Tensors *out, std::vector<TokenSource> *sources,
+    std::string *err);
 
 // Whether two featurizations are the same decision's same tensors (every field and array equal).
 bool same_tensors(const Tensors &a, const Tensors &b);

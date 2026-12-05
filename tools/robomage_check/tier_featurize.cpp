@@ -14,6 +14,7 @@
 #include "corpus.h"
 #include "featurize_history.h"
 #include "featurize_layout.h"
+#include "featurize_plan.h"
 #include "frames.h"
 #include "gate.h"
 #include "proc.h"
@@ -71,8 +72,6 @@ static std::string check_ledger(const Featurization &f, const rmstate::Schema &s
     const rmstate::DecodedFrame &state, const Tensors &t, const std::vector<int64_t> &first);
 static std::string check_folds(
     const Featurization &f, const rmstate::Schema &schema, const rmstate::DecodedFrame &state, const Tensors &t);
-static std::string check_permuted(const Featurization &f, const rmstate::Schema &schema,
-    const rmstate::DecodedFrame &state, const Tensors &t, uint32_t seed);
 static SeatFacts seat_facts(
     const Featurization &f, const rmstate::Schema &schema, const rmstate::DecodedFrame &state, size_t menu_rows);
 static std::string check_targets(const featurize::Targets &t, const SeatFacts &own, size_t depth);
@@ -439,15 +438,16 @@ static std::string check_folds(
 // included, with its rows shuffled and every row: reference into it renumbered must featurize to the
 // same tensors up to the matching token permutation (each token found by its origin, folds.h: a table
 // row moved with its row, a folded token in its canonical place; the same token rows, the same
-// relation multiset, act_tok the menu's).
-static std::string check_permuted(const Featurization &f, const rmstate::Schema &schema,
-    const rmstate::DecodedFrame &state, const Tensors &t, uint32_t seed) {
+// relation multiset, act_tok the menu's, or at a plan step the plan_option rows').
+std::string rmcheck::check_permuted(const Featurization &f, const rmstate::Schema &schema,
+    const rmstate::DecodedFrame &state, const Tensors &t, uint32_t seed, const featurize::PlanState *plan,
+    bool plan_step) {
     const featurize::FeatureSpec &spec = f.spec;
     const uint16_t menu = spec.types[static_cast<size_t>(spec.menu_type)].table;
     std::vector<featurize::TokenSource> src, psrc;
     Tensors again, p;
     std::string err;
-    if (!featurize::featurize_traced(spec, f.tables, state, nullptr, &again, &src, &err))
+    if (!featurize::featurize_traced(spec, f.tables, state, nullptr, plan, plan_step, &again, &src, &err))
         return "the traced frame: " + err;
     if (!featurize::same_tensors(t, again) || src.size() != t.n()) return "the traced featurization differs";
     rmstate::DecodedFrame copy = state;
@@ -480,7 +480,7 @@ static std::string check_permuted(const Featurization &f, const rmstate::Schema 
                 if (row[c].bits < it->second.size()) row[c].bits = static_cast<uint64_t>(it->second[row[c].bits]);
         }
     }
-    if (!featurize::featurize_traced(spec, f.tables, copy, nullptr, &p, &psrc, &err))
+    if (!featurize::featurize_traced(spec, f.tables, copy, nullptr, plan, plan_step, &p, &psrc, &err))
         return "the permuted frame: " + err;
     if (p.n() != t.n() || p.r() != t.r() || p.a() != t.a()) return "the permuted frame has other tensor sizes";
     std::map<std::tuple<int32_t, int32_t, int64_t, int64_t>, int64_t> where;
@@ -612,7 +612,8 @@ static DumpResult check_dump(const Featurization &f, const std::string &path, co
                     !featurize::same_tensors(t, again))
                     add_fail(&r, label, at + ": featurizing twice gives other tensors");
                 ++r.permuted;
-                const std::string p = check_permuted(f, v.schema, state, t, static_cast<uint32_t>(r.decisions));
+                const std::string p =
+                    rmcheck::check_permuted(f, v.schema, state, t, static_cast<uint32_t>(r.decisions), nullptr, false);
                 if (!p.empty()) add_fail(&r, label, at + ": " + p);
             }
             if (layout) {
@@ -891,6 +892,7 @@ void tier_featurize(const Options &opt, Report &rep) {
     tables_part(opt, rep, f, cards, tables_dir);
     vocab_coverage_part(rep, f);
     featurize_history_part(opt, rep, f, cards);
+    featurize_plan_part(opt, rep, f, cards);
     LayoutVariants layout;
     std::string err;
     const bool variants = build_layout_variants(f, &layout, &err);

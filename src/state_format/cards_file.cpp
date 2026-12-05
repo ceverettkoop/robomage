@@ -10,6 +10,7 @@
 
 std::string cards_frame_path;
 uint32_t feature_history_events = 0;
+bool feature_plan = false;
 
 std::string cards_frame_records() {
     const bool was_closed = closed_decklist;
@@ -35,6 +36,7 @@ int write_cards_frame_file(const std::string &path) {
 featurize::FeatureOptions engine_feature_options() {
     featurize::FeatureOptions o;
     o.history_events = feature_history_events;
+    o.plan = feature_plan;
     return o;
 }
 

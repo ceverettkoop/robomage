@@ -206,10 +206,10 @@ bool apply_units(const FeatureSpec &spec, const std::vector<std::vector<SlotDef>
     const std::vector<const Unit *> &units, const BaselineChoice &b, Tensors *t, std::string *err);
 
 // "" when `t` agrees with the spec and the tables: every tensor's width, act_tok one entry per menu row
-// (`menu_rows`) and each a menu token, every token type present, every tok_cat column in its slot's
-// range or the pad, tok_card and tok_ability within the tables and only at the type's slots, a numeric
-// value other than 0 only at a slot's column, every relation's tokens in range and its type's table the
-// source token's; else what is wrong.
+// (`menu_rows`) and each a menu token (a plan_option token at a plan step), every token type present, every tok_cat
+// column in its slot's range or the pad, tok_card and tok_ability within the tables and only at the type's slots, a
+// numeric value other than 0 only at a slot's column, every relation's tokens in range and its type's table the source
+// token's; else what is wrong.
 std::string tensor_problems(const FeatureSpec &spec, const CardTables &tables, const Tensors &t, size_t menu_rows);
 
 // The checks of `rmfeat --perturb --check` on one decision: the empty change byte-identical; every

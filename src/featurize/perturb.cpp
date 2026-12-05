@@ -996,7 +996,9 @@ std::string tensor_problems(const FeatureSpec &spec, const CardTables &tables, c
             return "a relation of type " + rt.table + "." + rt.column + " from another table's token";
     }
     for (const int64_t a : t.act_tok)
-        if (a < 0 || static_cast<size_t>(a) >= n || t.tok_type[static_cast<size_t>(a)] != spec.menu_type)
+        if (a < 0 || static_cast<size_t>(a) >= n ||
+            (t.tok_type[static_cast<size_t>(a)] != spec.menu_type &&
+                !(spec.plan.on() && t.tok_type[static_cast<size_t>(a)] == spec.plan.option_type)))
             return "act_tok is not a menu token";
     return "";
 }

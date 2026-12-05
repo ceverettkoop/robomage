@@ -71,6 +71,7 @@ struct AgentRun {
         std::unique_ptr<featurize::Featurization> featurization;
         featurize::Tensors tensors;
         featurize::EventHistory history[2];  // per seat, this match's frames
+        featurize::PlanState plan[2];        // per seat under --feature-plan (no plan is made)
         size_t featurized = 0;
         double featurize_s = 0;
 };
@@ -185,6 +186,7 @@ void agents_install(unsigned int engine_seed) {
         std::atexit(report_featurized);
     }
     for (featurize::EventHistory &h : run->history) h.clear();
+    for (featurize::PlanState &p : run->plan) p.clear();
     install_sb_explore(scripted);
     std::string specs_for_trajectory[2];
     seat_specs(specs_for_trajectory);
@@ -383,8 +385,10 @@ static void featurize_decision() {
     std::string err;
     featurize::EventHistory &history = run->history[run->seat];
     history.observe(run->featurization->spec, run->frame);
+    featurize::PlanState &plan = run->plan[run->seat];
+    plan.observe(run->featurization->spec, run->frame);
     if (!featurize::featurize_seat(
-            run->featurization->spec, run->featurization->tables, run->frame, &history, &run->tensors, &err))
+            run->featurization->spec, run->featurization->tables, run->frame, &history, &plan, &run->tensors, &err))
         fatal_error("--featurize-seats: " + err);
     run->featurize_s += std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
     ++run->featurized;

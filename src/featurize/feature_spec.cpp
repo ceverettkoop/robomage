@@ -72,6 +72,9 @@ const char *const HISTORY_DROPPED[] = {
     "event_card.draw_idx",
 };
 
+// The plan input's kinds (enum plan_kind, docs/featurizer.md §3.8): what a plan holds to.
+const char *const PLAN_KINDS[] = {"RESERVE"};
+
 }  // namespace
 
 static const FoldRule *find_fold(const std::string &table);
@@ -108,8 +111,15 @@ static void plan_history_type(const rmstate::Schema &schema, const rmstate::Tabl
 static bool history_tables(const rmstate::Schema &schema, featurize::HistoryPlan *h, std::string *err);
 static void plan_history(const rmstate::Schema &schema, const featurize::FeatureOptions &options,
     featurize::FeatureSpec *spec, featurize::Registry *reg);
+static int plan_col(const rmstate::TableDef *def, const char *name);
+static uint64_t enum_value_of(const rmstate::Schema &schema, const std::string &name, const std::string &value);
+static bool plan_tables(const rmstate::Schema &schema, featurize::PlanInput *p, std::string *err);
+static int32_t add_plan_kind(
+    featurize::FeatureSpec *spec, featurize::Registry *reg, featurize::TokenType *t, uint32_t *col, int64_t *offset);
+static void plan_plan_types(featurize::FeatureSpec *spec, featurize::Registry *reg);
 static void place_type(featurize::Registry *reg, featurize::TokenType *t);
 static std::string json_history(const featurize::FeatureSpec &spec);
+static std::string json_plan(const featurize::FeatureSpec &spec);
 static std::string json_strings(const std::vector<std::string> &items);
 static std::string json_ints(const std::vector<int64_t> &items);
 static std::string json_type(const featurize::TokenType &t, size_t id);
@@ -552,6 +562,146 @@ static void plan_history(const rmstate::Schema &schema, const featurize::Feature
         schema, *schema.find_table(h.card_table), spec, reg, &spec->types[static_cast<size_t>(h.card_type)]);
 }
 
+// Column `name` of `def` (-1: no table or no column).
+static int plan_col(const rmstate::TableDef *def, const char *name) {
+    return def ? featurize::column_index(*def, name) : -1;
+}
+
+// The engine value of enum `name`'s `value` in the schema (UINT64_MAX: none).
+static uint64_t enum_value_of(const rmstate::Schema &schema, const std::string &name, const std::string &value) {
+    const std::vector<std::string> &values = featurize::enum_values(schema, name);
+    for (size_t i = 0; i < values.size(); ++i)
+        if (values[i] == value) return i;
+    return UINT64_MAX;
+}
+
+// The tables, columns and enum values the plan state and the reserve margin read; false with `err`
+// when the schema lacks one.
+static bool plan_tables(const rmstate::Schema &schema, featurize::PlanInput *p, std::string *err) {
+    const rmstate::TableDef *turn = featurize::table_named(schema, "turn"),
+                            *player = featurize::table_named(schema, "player"),
+                            *object = featurize::table_named(schema, "object"),
+                            *keyword = featurize::table_named(schema, "object_keyword"),
+                            *stack = featurize::table_named(schema, "stack"),
+                            *pending = featurize::table_named(schema, "pending"),
+                            *menu = featurize::table_named(schema, "menu"),
+                            *event = featurize::table_named(schema, "event"),
+                            *card = featurize::table_named(schema, "event_card");
+    if (!turn || !player || !object || !keyword || !stack || !pending || !menu || !event || !card) {
+        *err =
+            "the plan input: the schema lacks one of the turn, player, object, object_keyword, stack, pending, "
+            "menu, event and event_card tables";
+        return false;
+    }
+    p->turn_table = static_cast<uint16_t>(turn->id);
+    p->player_table = static_cast<uint16_t>(player->id);
+    p->object_table = static_cast<uint16_t>(object->id);
+    p->keyword_table = static_cast<uint16_t>(keyword->id);
+    p->stack_table = static_cast<uint16_t>(stack->id);
+    p->pending_table = static_cast<uint16_t>(pending->id);
+    p->menu_table = static_cast<uint16_t>(menu->id);
+    p->event_table = static_cast<uint16_t>(event->id);
+    p->card_table = static_cast<uint16_t>(card->id);
+    p->turn_turn = plan_col(turn, "turn");
+    p->turn_step = plan_col(turn, "step");
+    p->turn_active_rel = plan_col(turn, "active_rel");
+    p->turn_priority_rel = plan_col(turn, "priority_rel");
+    p->turn_window = plan_col(turn, "priority_window");
+    p->player_rel = plan_col(player, "player_rel");
+    p->player_potential = plan_col(player, "potential_total");
+    p->player_land_drops = plan_col(player, "land_drops_left");
+    p->obj_handle = plan_col(object, "handle");
+    p->obj_zone = plan_col(object, "zone");
+    p->obj_owner_rel = plan_col(object, "owner_rel");
+    p->obj_card = plan_col(object, "card");
+    p->obj_types = plan_col(object, "types");
+    p->obj_mana_value = plan_col(object, "mana_value");
+    p->kw_obj = plan_col(keyword, "obj");
+    p->kw_kw = plan_col(keyword, "kw");
+    p->menu_category = plan_col(menu, "category");
+    p->menu_source = plan_col(menu, "source");
+    p->menu_ab_card = plan_col(menu, "ab_card");
+    p->menu_ab_index = plan_col(menu, "ab_index");
+    p->event_kind = plan_col(event, "kind");
+    p->card_before = plan_col(card, "handle_before");
+    p->card_after = plan_col(card, "handle_after");
+    p->step_first_main = enum_value_of(schema, "step", "FIRST_MAIN");
+    p->zone_hand = enum_value_of(schema, "zone", "HAND");
+    p->cat_pass = enum_value_of(schema, "action_category", "PASS_PRIORITY");
+    p->cat_cast = enum_value_of(schema, "action_category", "CAST_SPELL");
+    p->cat_activate = enum_value_of(schema, "action_category", "ACTIVATE_ABILITY");
+    p->kw_flash = enum_value_of(schema, "keyword", "Flash");
+    p->game_start_kind = enum_value_of(schema, "event_kind", "GAME_START");
+    p->instant_bit = enum_value_of(schema, "card_type", "Instant");
+    p->land_bit = enum_value_of(schema, "card_type", "Land");
+    const int cols[] = {p->turn_turn, p->turn_step, p->turn_active_rel, p->turn_priority_rel, p->turn_window,
+        p->player_rel, p->player_potential, p->player_land_drops, p->obj_handle, p->obj_zone, p->obj_owner_rel,
+        p->obj_card, p->obj_types, p->obj_mana_value, p->kw_obj, p->kw_kw, p->menu_category, p->menu_source,
+        p->menu_ab_card, p->menu_ab_index, p->event_kind, p->card_before, p->card_after};
+    const uint64_t values[] = {p->step_first_main, p->zone_hand, p->cat_pass, p->cat_cast, p->cat_activate, p->kw_flash,
+        p->game_start_kind, p->instant_bit, p->land_bit};
+    for (const int c : cols)
+        if (c < 0) {
+            *err = "the plan input: the schema lacks a column it reads (docs/featurizer.md §3.8)";
+            return false;
+        }
+    for (const uint64_t v : values)
+        if (v == UINT64_MAX) {
+            *err = "the plan input: the schema lacks an enum value it reads (docs/featurizer.md §3.8)";
+            return false;
+        }
+    if (p->instant_bit >= 32 || p->land_bit >= 32) {
+        *err = "the plan input: Instant or Land past the object types mask";
+        return false;
+    }
+    p->obj_card_storage = object->columns[static_cast<size_t>(p->obj_card)].storage;
+    p->ab_card_storage = menu->columns[static_cast<size_t>(p->menu_ab_card)].storage;
+    p->ab_index_storage = menu->columns[static_cast<size_t>(p->menu_ab_index)].storage;
+    return true;
+}
+
+// A plan type's categorical `kind` over the enum plan_kind: its tok_cat column and none id; the
+// enum's FeatureSpec::enum_maps entry (-1: a registry problem).
+static int32_t add_plan_kind(
+    featurize::FeatureSpec *spec, featurize::Registry *reg, featurize::TokenType *t, uint32_t *col, int64_t *offset) {
+    int32_t map = -1;
+    for (size_t i = 0; i < spec->enum_names.size(); ++i)
+        if (spec->enum_names[i] == "plan_kind") map = static_cast<int32_t>(i);
+    if (map < 0) {
+        spec->enum_names.push_back("plan_kind");
+        spec->enum_maps.push_back(reg->enum_map("plan_kind", spec->plan.kinds));
+        const featurize::RegEnum *e = reg->find_enum("plan_kind");
+        spec->enum_values.push_back(e ? e->values : std::vector<std::string>());
+        map = static_cast<int32_t>(spec->enum_maps.size() - 1);
+    }
+    featurize::ColumnOp op;
+    if (!add_categorical(spec, reg, t, "kind", "enum:plan_kind", static_cast<uint32_t>(spec->plan.kinds.size()), &op))
+        return -1;
+    *col = op.slot;
+    *offset = op.offset;
+    return map;
+}
+
+// The plan types' slots and relations, and the menu's reserve_margin (FeatureOptions::plan).
+static void plan_plan_types(featurize::FeatureSpec *spec, featurize::Registry *reg) {
+    featurize::PlanInput &p = spec->plan;
+    featurize::TokenType &plan = spec->types[static_cast<size_t>(p.plan_type)];
+    featurize::TokenType &option = spec->types[static_cast<size_t>(p.option_type)];
+    const int32_t age = add_numeric(reg, &plan, "age", "", featurize::Transform::LOG1P);
+    const int32_t own = add_numeric(reg, &plan, "own_turn", "turn.active", featurize::Transform::BOOL);
+    p.age_slot = static_cast<uint32_t>(std::max(age, 0));
+    p.own_turn_slot = static_cast<uint32_t>(std::max(own, 0));
+    const int32_t map = add_plan_kind(spec, reg, &plan, &p.kind_col, &p.kind_offset);
+    if (map >= 0 && !spec->enum_maps[static_cast<size_t>(map)].empty())
+        p.reserve_index = std::max(spec->enum_maps[static_cast<size_t>(map)][0], 0);
+    p.card_relation = add_relation(spec, reg, &plan, "card", "handle");
+    add_plan_kind(spec, reg, &option, &p.option_kind_col, &p.option_kind_offset);
+    p.option_relation = add_relation(spec, reg, &option, "card", "handle");
+    featurize::TokenType &menu = spec->types[static_cast<size_t>(spec->type_of_table[p.menu_table])];
+    const int32_t margin = add_numeric(reg, &menu, "reserve_margin", "", featurize::Transform::SIGNED_LOG1P);
+    p.margin_slot = static_cast<uint32_t>(std::max(margin, 0));
+}
+
 // A planned type's block and the slot columns it uses.
 static void place_type(featurize::Registry *reg, featurize::TokenType *t) {
     const featurize::RegType *r = reg->find_type(t->name);
@@ -571,6 +721,16 @@ static std::string json_history(const featurize::FeatureSpec &spec) {
            ",\"turns\":2,\"event_type\":" + featurize::json_quote(spec.types[static_cast<size_t>(h.event_type)].name) +
            ",\"card_type\":" + featurize::json_quote(spec.types[static_cast<size_t>(h.card_type)].name) +
            ",\"dropped\":" + json_strings(h.dropped) + "}";
+}
+
+static std::string json_plan(const featurize::FeatureSpec &spec) {
+    const featurize::PlanInput &p = spec.plan;
+    return ",\"plan\":{\"kinds\":" + json_strings(p.kinds) +
+           ",\"plan_type\":" + featurize::json_quote(spec.types[static_cast<size_t>(p.plan_type)].name) +
+           ",\"option_type\":" + featurize::json_quote(spec.types[static_cast<size_t>(p.option_type)].name) +
+           ",\"margin\":{\"type\":\"menu\",\"slot\":\"reserve_margin\",\"clip\":" +
+           std::to_string(featurize::RESERVE_MARGIN_CLIP) +
+           "},\"candidates\":\"own hand, Instant or Flash, mana value <= potential_total + a land drop\"}";
 }
 
 static std::string json_strings(const std::vector<std::string> &items) {
@@ -651,7 +811,13 @@ bool build_spec(const rmstate::Schema &schema, const CardTables &tables, const F
     out->hash_buckets = reg->dims.hash_buckets;
     out->type_of_table.assign(65536, -1);
     if (options.history_events > 0 && !history_tables(schema, &out->history, err)) return false;
-    // The types' ids: the table types in ascending table id, the ledger, the history types.
+    if (options.plan) {
+        out->plan.enabled = true;
+        for (const char *k : PLAN_KINDS) out->plan.kinds.push_back(k);
+        if (!plan_tables(schema, &out->plan, err)) return false;
+    }
+    // The types' ids: the table types in ascending table id, the ledger, the history types, the plan
+    // types.
     std::vector<std::pair<int32_t, const rmstate::TableDef *>> table_types;
     for (const rmstate::TableDef &def : schema.tables) {
         if (!is_token_table(def)) continue;
@@ -664,11 +830,16 @@ bool build_spec(const rmstate::Schema &schema, const CardTables &tables, const F
         out->history.event_type = reg->type_id("hist_event");
         out->history.card_type = reg->type_id("hist_card");
     }
+    if (options.plan) {
+        out->plan.plan_type = reg->type_id("plan");
+        out->plan.option_type = reg->type_id("plan_option");
+    }
     if (!reg->ok()) {
         *err = registry_error(*reg);
         return false;
     }
-    int32_t top = std::max({ledger, out->history.event_type, out->history.card_type});
+    int32_t top =
+        std::max({ledger, out->history.event_type, out->history.card_type, out->plan.plan_type, out->plan.option_type});
     for (const auto &tt : table_types) top = std::max(top, tt.first);
     out->types.resize(static_cast<size_t>(top + 1));
     for (const RegType &r : reg->types)
@@ -688,6 +859,10 @@ bool build_spec(const rmstate::Schema &schema, const CardTables &tables, const F
         out->types[static_cast<size_t>(out->history.event_type)].kind = TypeKind::HISTORY;
         out->types[static_cast<size_t>(out->history.card_type)].kind = TypeKind::HISTORY;
     }
+    if (options.plan) {
+        out->types[static_cast<size_t>(out->plan.plan_type)].kind = TypeKind::PLAN;
+        out->types[static_cast<size_t>(out->plan.option_type)].kind = TypeKind::PLAN;
+    }
     // Every type planned in id order (the positions are the registry's whatever the order).
     for (size_t i = 0; i < out->types.size(); ++i) {
         TokenType &t = out->types[i];
@@ -700,6 +875,8 @@ bool build_spec(const rmstate::Schema &schema, const CardTables &tables, const F
             plan_ledger(schema, out, reg, &t);
         } else if (t.kind == TypeKind::HISTORY && static_cast<int32_t>(i) == out->history.event_type) {
             plan_history(schema, options, out, reg);
+        } else if (t.kind == TypeKind::PLAN && static_cast<int32_t>(i) == out->plan.plan_type) {
+            plan_plan_types(out, reg);
         }
     }
     plan_object(schema, out);
@@ -734,6 +911,7 @@ bool build_spec(const rmstate::Schema &schema, const CardTables &tables, const F
         return false;
     }
     for (const Override &o : OVERRIDES) out->overrides.push_back(o);
+    if (options.plan) out->overrides.push_back({"menu", "reserve_margin", "derived"});
     for (const FoldRule &f : FOLDS) out->folds.push_back({f.table, f.into, f.rows});
     out->card_rows = tables.card_rows;
     out->text_rows = tables.text_rows;
@@ -767,6 +945,8 @@ const char *type_kind_name(TypeKind k) {
             return "ledger";
         case TypeKind::HISTORY:
             return "history";
+        case TypeKind::PLAN:
+            return "plan";
     }
     return "?";
 }
@@ -821,6 +1001,7 @@ std::string spec_json(const FeatureSpec &spec) {
            ",\"part\":" + json_table(spec.part_rows, spec.part_columns.size(), &spec.part_columns) +
            "},\"ab_keys\":" + json_strings(spec.ab_keys) + ",\"ab_key_rows\":" + json_ints(spec.key_rows);
     if (spec.history.on()) out += json_history(spec);
+    if (spec.plan.on()) out += json_plan(spec);
     return out + "}";
 }
 

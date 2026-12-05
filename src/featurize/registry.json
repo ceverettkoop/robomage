@@ -43,7 +43,8 @@
 {"name":"lib_anchor","capacity":2,"closed":true,"values":["TOP","BOTTOM"]},
 {"name":"event_kind","capacity":32,"values":["ZONE_MOVE","DRAW","LIBRARY_PLACE","REVEAL_START","REVEAL_END","LOOK","SHUFFLE","REORDER","SEARCH","CAST_FROM_HIDDEN","PLAY_FROM_HIDDEN","FACE_DOWN","FACE_UP","GAME_START","GAME_END","MATCH_END"]},
 {"name":"hand_subset","capacity":8,"values":["ANY","DRAWN_THIS_TURN"]},
-{"name":"mana_restriction","capacity":16,"values":["NONE","CHOSEN_TYPE_CREATURE","CREATURE","COLORLESS_ELDRAZI","NO_NONARTIFACT_SPELLS"]}
+{"name":"mana_restriction","capacity":16,"values":["NONE","CHOSEN_TYPE_CREATURE","CREATURE","COLORLESS_ELDRAZI","NO_NONARTIFACT_SPELLS"]},
+{"name":"plan_kind","capacity":8,"values":["RESERVE"]}
 ],
 "token_types":[
 {"id":0,"name":"header","num_at":0,"num_capacity":16},
@@ -81,7 +82,9 @@
 {"id":32,"name":"ledger","num_at":784,"num_capacity":24},
 {"id":33,"name":"hist_event","num_at":808,"num_capacity":24},
 {"id":34,"name":"hist_card","num_at":832,"num_capacity":24},
-{"id":35,"name":"pool_mana","num_at":856,"num_capacity":16}
+{"id":35,"name":"pool_mana","num_at":856,"num_capacity":16},
+{"id":36,"name":"plan","num_at":872,"num_capacity":16},
+{"id":37,"name":"plan_option","num_at":888,"num_capacity":8}
 ],
 "numeric":[
 {"type":"header","name":"game","kind":"scalar","at":0},
@@ -303,7 +306,10 @@
 {"type":"object","name":"attacked","kind":"scalar","at":90},
 {"type":"stack_target","name":"share","kind":"scalar","at":2},
 {"type":"player","name":"speed","kind":"scalar","at":46},
-{"type":"player","name":"speed_triggered","kind":"scalar","at":47}
+{"type":"player","name":"speed_triggered","kind":"scalar","at":47},
+{"type":"plan","name":"age","kind":"scalar","at":0},
+{"type":"plan","name":"own_turn","kind":"scalar","at":1},
+{"type":"menu","name":"reserve_margin","kind":"scalar","at":35}
 ],
 "categorical":[
 {"type":"header","name":"knowledge","source":"enum:knowledge_level","col":0,"offset":1,"size":9},
@@ -387,7 +393,9 @@
 {"type":"pool_mana","name":"color","source":"enum:color","col":1,"offset":4918,"size":9},
 {"type":"pool_mana","name":"restriction","source":"enum:mana_restriction","col":2,"offset":4927,"size":17},
 {"type":"pool_mana","name":"keyword","source":"enum:keyword","col":3,"offset":4944,"size":129},
-{"type":"pool_mana","name":"keyword_until","source":"enum:duration","col":4,"offset":5073,"size":17}
+{"type":"pool_mana","name":"keyword_until","source":"enum:duration","col":4,"offset":5073,"size":17},
+{"type":"plan","name":"kind","source":"enum:plan_kind","col":0,"offset":5090,"size":9},
+{"type":"plan_option","name":"kind","source":"enum:plan_kind","col":0,"offset":5099,"size":9}
 ],
 "cards":[
 {"type":"object","name":"card","col":0},
@@ -455,7 +463,9 @@
 {"id":34,"table":"hist_event","column":"source","target":"handle"},
 {"id":35,"table":"hist_card","column":"event","target":"hist_event"},
 {"id":36,"table":"hist_card","column":"handle_before","target":"handle"},
-{"id":37,"table":"hist_card","column":"handle_after","target":"handle"}
+{"id":37,"table":"hist_card","column":"handle_after","target":"handle"},
+{"id":38,"table":"plan","column":"card","target":"handle"},
+{"id":39,"table":"plan_option","column":"card","target":"handle"}
 ],
 "tables":[
 {"name":"card","capacity":1536},

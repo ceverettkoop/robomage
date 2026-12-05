@@ -24,11 +24,16 @@
 // Under --feature-history N the seats' specs have the recent-event history types (docs/featurizer.md
 // §3.7): each seat's frames are fed, once each and in order, to the seat's EventHistory
 // (selfcheck_featurize_seat_frame), which gives both sides of every comparison their history tokens.
+// Under --feature-plan the frames feed the seat's PlanState the same way, and at each plan point the
+// check reserves the first candidate (its own test policy: the engine plays on unchanged), so later
+// comparisons carry the plan token and reserve margins; at a plan point the plan step's tensors are
+// compared too.
 //
 // A failure is an ERROR: line of check `featurize` (selfcheck_state_mismatch); at match end one
 // summary line on stderr: SELFCHECK-FEATURIZE: decisions=<n> compared=<n> refused=<n> errors=<n>
 // (with history_tokens=<n> before errors=, the compared tensors' history tokens, under
-// --feature-history).
+// --feature-history; plan_steps=<n>, the plan points whose plan step was compared, under
+// --feature-plan).
 
 extern bool selfcheck_featurize;  // --selfcheck-featurize
 
@@ -37,7 +42,8 @@ extern bool selfcheck_featurize;  // --selfcheck-featurize
 void selfcheck_featurize_match_frames(Zone::Ownership viewer, const std::vector<std::string> &payloads);
 
 // A seat's STATE frame (with its k_* tables), each of the seat's frames once and in order: into the
-// seat's event history under --feature-history, before its comparisons.
+// seat's event history under --feature-history and its plan state under --feature-plan, before its
+// comparisons.
 void selfcheck_featurize_seat_frame(Zone::Ownership viewer, const std::string &frame);
 
 // `frame` (a seat's STATE frame with its k_* tables) against `other` (the same decision's frame as
