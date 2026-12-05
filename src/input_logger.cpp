@@ -41,6 +41,7 @@ static std::vector<std::string> parse_flag_tokens(const std::string &flags_line)
 static std::string read_header_field(std::ifstream &file, const std::string &key);
 static std::string read_embedded_deck(std::ifstream &file, const std::string &deck_key);
 static bool parse_logged_choice(const std::string &token, int *choice);
+static bool parse_plan_annotation(const std::string &rest, PlanAnnotation *out);
 
 // The seat a decision belongs to — i.e. who a concession read at it is
 // attributed to. Normally the priority holder (every mid-resolution prompt
@@ -299,6 +300,50 @@ static bool parse_logged_choice(const std::string &token, int *choice) {
     return true;
 }
 
+// The fields of a PLAN line after its marker; false when they are not six well-formed values.
+static bool parse_plan_annotation(const std::string &rest, PlanAnnotation *out) {
+    char seat = 0;
+    long long game = 0, sb = 0, decision = 0, row = 0, card = 0;
+    char extra = 0;
+    if (std::sscanf(
+            rest.c_str(), " %c %lld %lld %lld %lld %lld %c", &seat, &game, &sb, &decision, &row, &card, &extra) != 6)
+        return false;
+    if ((seat != 'A' && seat != 'B') || (sb != 0 && sb != 1) || row < 0 || card < -1) return false;
+    out->seat = seat == 'A' ? 0 : 1;
+    out->game = game;
+    out->sideboarding = sb != 0;
+    out->decision = decision;
+    out->row = row;
+    out->card = card;
+    return true;
+}
+
+void InputLogger::write_plan_annotation(const PlanAnnotation &a) {
+    if (!log_file.is_open()) return;
+    log_file << PLAN_MARKER << ' ' << (a.seat == 0 ? 'A' : 'B') << ' ' << a.game << ' ' << (a.sideboarding ? 1 : 0)
+             << ' ' << a.decision << ' ' << a.row << ' ' << a.card << std::endl;
+    log_file.flush();
+}
+
+void InputLogger::read_replay_annotations() {
+    replay_annotations.clear();
+    while (replay_lookahead.empty()) {
+        std::string token;
+        if (!(replay_file >> token)) return;
+        if (token != PLAN_MARKER) {
+            replay_lookahead = token;
+            return;
+        }
+        std::string rest;
+        std::getline(replay_file, rest);
+        PlanAnnotation a;
+        if (!parse_plan_annotation(rest, &a))
+            fatal_error("Replay file: a malformed plan annotation before decision " +
+                        std::to_string(replay_decision_no + 1) + ": '" PLAN_MARKER + rest + "'");
+        replay_annotations.push_back(a);
+    }
+}
+
 void InputLogger::write_quit_marker() {
     if (!log_file.is_open()) return;
     log_file << QUIT_MARKER << std::endl;
@@ -449,6 +494,7 @@ int InputLogger::choose(const std::vector<LegalAction> &actions) {
     if (actor_stop_requested()) end_run_by_signal();
     ++decisions_read;
     if (!sideboard_phase) ++game_decisions_read;
+    if (replay_mode) read_replay_annotations();
 
     // The in-process agents' frames for this decision, its --trace-decisions block and the
     // trajectory writer's record (agents/driver.h).
@@ -468,7 +514,14 @@ bool InputLogger::provider_decides(Zone::Ownership seat) const {
 int InputLogger::read_choice(const std::vector<LegalAction> &actions, Zone::Ownership seat) {
     if (replay_mode) {
         std::string token;
-        if (!(replay_file >> token)) fatal_error("Replay file ended unexpectedly");
+        if (!replay_lookahead.empty()) {
+            token.swap(replay_lookahead);
+        } else {
+            if (!(replay_file >> token)) fatal_error("Replay file ended unexpectedly");
+            if (token == PLAN_MARKER)
+                fatal_error("Replay file: a plan annotation where decision " + std::to_string(replay_decision_no + 1) +
+                            " was expected");
+        }
         // The recorded session quit at this decision: the replay ends here, with no result.
         if (token == QUIT_MARKER) end_run_at_recorded_quit(replay_decision_no + 1);
         int choice;

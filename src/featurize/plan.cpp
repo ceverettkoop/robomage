@@ -139,6 +139,24 @@ const char *plan_end_name(PlanEnd e) {
     return "?";
 }
 
+const char *plan_outcome_name(PlanOutcome o) {
+    switch (o) {
+        case PlanOutcome::NONE:
+            return "none";
+        case PlanOutcome::CAST_END_STEP:
+            return "cast_end_step";
+        case PlanOutcome::CAST_RESPONSE:
+            return "cast_response";
+        case PlanOutcome::CAST_OWN_TURN:
+            return "cast_own_turn";
+        case PlanOutcome::LEFT_HAND:
+            return "left_hand";
+        case PlanOutcome::DROPPED:
+            return "dropped";
+    }
+    return "?";
+}
+
 DecisionKey decision_key(const FeatureSpec &spec, const rmstate::DecodedFrame &state) {
     DecisionKey k;
     const rmstate::DecodedTable *h =
@@ -187,6 +205,15 @@ void plan_candidates(const FeatureSpec &spec, const rmstate::DecodedFrame &state
         out->end());
 }
 
+std::vector<uint32_t> menu_row_mana(
+    const FeatureSpec &spec, const CardTables &tables, const rmstate::DecodedFrame &state) {
+    const PlanInput &p = spec.plan;
+    const rmstate::DecodedTable *menu = p.on() ? table_of(state, p.menu_table) : nullptr;
+    std::vector<uint32_t> out(menu ? menu->rows.size() : 0, 0);
+    for (size_t i = 0; i < out.size(); ++i) out[i] = row_mana(p, tables, state, menu->rows[i]);
+    return out;
+}
+
 std::vector<int32_t> reserve_margins(
     const FeatureSpec &spec, const CardTables &tables, const rmstate::DecodedFrame &state, const PlanState &plan) {
     const PlanInput &p = spec.plan;
@@ -214,6 +241,7 @@ void PlanState::observe(const FeatureSpec &spec, const rmstate::DecodedFrame &st
     const bool has_turn = turn && !turn->rows.empty();
     observed_turn_ = has_turn ? cell(turn->rows[0], p.turn_turn) : 0;
     ended_ = PlanEnd::NONE;
+    outcome_ = PlanOutcome::NONE;
     point_ = chosen_ = false;
     candidates_.clear();
     const bool game_start = has_game_start(p, state);
@@ -232,9 +260,10 @@ void PlanState::observe(const FeatureSpec &spec, const rmstate::DecodedFrame &st
             }
         }
         if (ended_ != PlanEnd::NONE) {
-            handle_ = 0;
-            card_ = -1;
-            mana_value_ = 0;
+            outcome_ = ended_ != PlanEnd::LEFT_HAND ? PlanOutcome::DROPPED
+                       : cast_ != PlanOutcome::NONE ? cast_
+                                                    : PlanOutcome::LEFT_HAND;
+            drop_plan();
         }
     }
     if (observed_.sideboarding || !main_phase_priority(p, state)) return;
@@ -268,7 +297,37 @@ bool PlanState::set_plan(size_t row, std::string *err) {
     mana_value_ = c.mana_value;
     made_ = observed_;
     made_turn_ = observed_turn_;
+    cast_ = PlanOutcome::NONE;
     return true;
+}
+
+void PlanState::note_reply(const FeatureSpec &spec, const rmstate::DecodedFrame &state, int64_t reply) {
+    const PlanInput &p = spec.plan;
+    if (!p.on() || !in_force() || reply < 0 || cast_ != PlanOutcome::NONE) return;
+    const rmstate::DecodedTable *menu = table_of(state, p.menu_table), *turn = table_of(state, p.turn_table);
+    if (!menu || static_cast<size_t>(reply) >= menu->rows.size() || !turn || turn->rows.empty()) return;
+    const Row &row = menu->rows[static_cast<size_t>(reply)];
+    if (cell(row, p.menu_category) != p.cat_cast || cell(row, p.menu_source) != handle_) return;
+    const Row &t = turn->rows[0];
+    if (cell(t, p.turn_active_rel) == 1)
+        cast_ = PlanOutcome::CAST_OWN_TURN;
+    else if (cell(t, p.turn_step) == p.step_end && rows_in(state, p.stack_table) == 0)
+        cast_ = PlanOutcome::CAST_END_STEP;
+    else
+        cast_ = PlanOutcome::CAST_RESPONSE;
+}
+
+PlanOutcome PlanState::end_game() {
+    if (!in_force()) return PlanOutcome::NONE;
+    drop_plan();
+    return PlanOutcome::DROPPED;
+}
+
+void PlanState::drop_plan() {
+    handle_ = 0;
+    card_ = -1;
+    mana_value_ = 0;
+    cast_ = PlanOutcome::NONE;
 }
 
 }  // namespace featurize

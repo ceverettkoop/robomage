@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <string>
 
+#include "../featurize/plan.h"
 #include "agent.h"
 
 // ── The actor: one process playing match after match from a schedule ──────────────────────────
@@ -79,5 +80,9 @@ void actor_note_sideboard_explore(int seat, bool explored);
 // A sideboarding move of seat `seat` (decided, or a one-row menu the engine took): `card` brought
 // in (`in`) or cut, named as the seat's frames name it.
 void actor_note_sideboard_move(int seat, bool in, const std::string &card);
+// Under --feature-plan (agents/driver.h): seat `seat` made a plan (a plan step's reserve row), and
+// one of its plans ended with `outcome` (a plan made in a game ends in it: agents_game_end).
+void actor_note_plan_made(int seat);
+void actor_note_plan_end(int seat, featurize::PlanOutcome outcome);
 
 #endif /* AGENTS_ACTOR_H */

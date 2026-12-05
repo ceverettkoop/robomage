@@ -321,7 +321,8 @@ void Loader::join_episodes(Match *m, LoadOutcome *out) {
             continue;
         }
         out->notes.push_back(base_name(f) + ": " + std::to_string(report.joined) + " of " +
-                             std::to_string(report.steps) + " decisions joined");
+                             std::to_string(report.steps - report.plan_steps) + " decisions joined" +
+                             (report.plan_steps ? " (" + std::to_string(report.plan_steps) + " plan steps)" : ""));
         if (!report.problems.empty() && explicit_one) {
             out->title = "Episode partly joined";
             out->message = "Some decisions of " + base_name(f) + " have no matching decision in the replay.";

@@ -46,7 +46,10 @@
 //                behaviour distribution it chose from (mu [ΣA], f32) and the row it took (chosen [D])
 //   stats        at process exit, an NN-STATS: line (decisions, seconds featurizing and
 //                evaluating, the model, the hot reloads; remote: requests, the server's compute
-//                time attributed to them and the mean server batch) on stdout
+//                time attributed to them and the mean server batch; under --feature-plan the plan
+//                steps, the plans made and how they ended: plan_steps= plans= and one
+//                plans_<outcome>= per featurize::PlanOutcome, a plan still in force at the end
+//                counted dropped) on stdout
 //
 // and for nn:remote: only
 //
@@ -67,7 +70,22 @@
 // disc=; or argmax's one-hot), a row drawn from it. It keeps that exact distribution over every
 // menu row, the sampled policy's version, every policy's evaluation and the tensors it featurized
 // (last_behaviour, for the trajectory writer). A menu of one row is taken with no
-// draw. Any featurizer or evaluator failure (for nn:remote:, the server refusing, erring, going
+// draw.
+//
+// The plan input (docs/featurizer.md §3.8): the agent's featurizer takes the engine's feature
+// options, so --feature-plan on the engine's command line turns it on, and a model is then refused
+// unless its export was built over tables exported with the plan input (the spec_hash differs:
+// check_model, or the server's handshake), as --feature-history is. Under it the agent keeps a
+// featurize::PlanState for its seat and match, fed every frame its event history is (observe()).
+// At a plan point of a decision it decides (plan(), called by the driver after observe and before
+// decide, never under a --play / --actions script) it first takes the plan step: featurize_plan_step,
+// one evaluation, a row drawn from the plan step's distribution exactly as an action's (temp=,
+// thresh=, disc=, argmax, the shared generator), set_plan; then the decision is featurized with
+// that plan in force. Its reply is noted to the plan state (how the plan ends, for stats). The plan
+// steps are not in dump= or evals= (the episodes hold them); without the option nothing of this
+// runs and no draw is added.
+//
+// Any featurizer or evaluator failure (for nn:remote:, the server refusing, erring, going
 // away or not answering) ends the run as a fatal error naming the model or endpoint, never a
 // default action.
 //
@@ -112,8 +130,11 @@ class NnAgent : public agents::Agent {
         NnAgent(NnOptions opt, agents::PyRandom *rng, std::unique_ptr<featurize::Featurization> f,
             std::unique_ptr<Evaluator> evaluator, ModelStamp stamp = ModelStamp());
         int decide(const agents::Decision &d) override;
-        // Under --feature-history: the seat's frame into its event history (cleared each match).
+        // Under --feature-history / --feature-plan: the seat's frame into its event history and
+        // plan state (cleared each match).
         void observe(const agents::Decision &d) override;
+        // Under --feature-plan at a plan point: the plan step (header comment).
+        const agents::PlanChoice *plan(const agents::Decision &d) override;
         // The hot reload (above).
         bool begin_match(std::string *err) override;
         std::string label() const override { return "nn"; }
@@ -126,9 +147,13 @@ class NnAgent : public agents::Agent {
 
     private:
         // The distribution over the menu rows the choice is drawn from (temperature, thresh=,
-        // disc=; argmax's one-hot), into behaviour_.mu.
-        void distribution(const std::vector<float> &logits);
-        int choose();
+        // disc=; argmax's one-hot), into `mu`.
+        void distribution(const std::vector<float> &logits, std::vector<double> *mu) const;
+        int choose(const std::vector<double> &mu);
+        // `b`'s version and every policy's evaluation from evals_[0].
+        void record_evaluation(agents::Behaviour *b) const;
+        // A plan that ended (its outcome) into the stats tally.
+        void tally_plan_end(featurize::PlanOutcome o);
         // The evals= file of evaluated_.
         featurize::RmtbFile evaluations_file() const;
         // The options after the model or endpoint (parts[first …]).
@@ -140,6 +165,11 @@ class NnAgent : public agents::Agent {
         std::unique_ptr<Evaluator> evaluator_;
         featurize::Tensors tensors_;
         featurize::EventHistory history_;
+        featurize::PlanState plan_;
+        featurize::Tensors plan_tensors_;
+        agents::PlanChoice plan_choice_;
+        size_t plan_steps_ = 0, plans_ = 0;
+        size_t plan_outcomes_[featurize::PLAN_OUTCOMES] = {};
         std::vector<Evaluation> evals_;
         agents::Behaviour behaviour_;
         bool have_behaviour_ = false;

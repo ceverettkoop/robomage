@@ -23,7 +23,11 @@
 // most N events: docs/featurizer.md §3.7; a seat's frames are fed to its event history in order) and
 // --plan (the plan input's spec, §3.8: a seat's frames are fed to its plan state in order; with
 // --plan-policy first, --featurize, --stats and --slot-stats reserve the first candidate at each plan
-// point, a deterministic stand-in for an agent's plan; none, the default, makes no plan).
+// point, a deterministic stand-in for an agent's plan; with --plan-policy log:RMLOG the plans the
+// decision log's PLAN annotations record (docs/game_running.md: each applied at its seat's frame of
+// its decision key, which must be a plan point whose row holds the annotation's card, and every one
+// applied, else an error), so a dump of a --replay of an nn: game under --feature-plan featurizes as
+// the agent did; none, the default, makes no plan).
 // CARDS is robomage --cards-frame's file (SCHEMA, the whole-vocab CARDS frame), DUMP an
 // --rmstate-dump file. --registry FILE lays the tables and the spec out by that layout registry
 // instead of the compiled-in one (src/featurize/registry.json, docs/featurizer.md §6.1).
@@ -101,6 +105,15 @@ struct Options {
         std::string out, cards, text_table, tables;
         uint32_t history = 0;
         bool plan = false, plan_first = false;
+        std::string plan_log;  // --plan-policy log:RMLOG
+        // Its annotations (seat, game, sideboarding, decision, row, card), each marked once applied.
+        struct PlanNote {
+                int seat = 0;
+                int64_t game = 0, decision = 0, row = 0, card = -1;
+                bool sideboarding = false;
+                mutable bool used = false;
+        };
+        std::vector<PlanNote> plan_notes;
         std::string registry, registry_update, registry_check, registry_raise, raises, base;
         std::string digest_update, digest_check, drift_old, drift_new, compat_model, compat_now;
         bool exact = false;
@@ -135,6 +148,8 @@ static void count(const featurize::Tensors &t, Stats *s);
 static void print_stats(const featurize::FeatureSpec &spec, const Stats &s);
 static bool observe_plan(const Options &opt, const featurize::FeatureSpec &spec, const rmstate::DecodedFrame &state,
     featurize::PlanState *plan, std::string *err);
+static bool read_plan_log(Options *opt);
+static bool plan_notes_used(const Options &opt);
 static int run_featurize(const Options &opt, const featurize::Featurization &f, const std::string &dump, bool write);
 static int run_targets(const Options &opt, const featurize::Featurization &f);
 static bool read_text(const std::string &path, std::string *out);
@@ -169,7 +184,8 @@ static int usage() {
         "       rmfeat --perturb DUMP --viewer A|B --cards CARDS [--check [--every N]] [--decision N] [--out FILE]\n"
         "              [--baseline none|mean|resample --reference FILE]\n"
         "       rmfeat --slot-stats DUMP... --out FILE --cards CARDS\n"
-        "  (each also --text-table FILE, --registry FILE, --history N and --plan [--plan-policy none|first];\n"
+        "  (each also --text-table FILE, --registry FILE, --history N and --plan [--plan-policy "
+        "none|first|log:RMLOG];\n"
         "   the featurizing modes --tables DIR)\n");
     return 2;
 }
@@ -214,7 +230,11 @@ static bool parse_args(int argc, char **argv, Options *opt) {
             opt->plan = true;
         } else if (a == "--plan-policy" && has1) {
             const std::string p = argv[++i];
-            if (p != "none" && p != "first") return false;
+            if (p.compare(0, 4, "log:") == 0 && p.size() > 4) {
+                opt->plan_log = p.substr(4);
+            } else if (p != "none" && p != "first") {
+                return false;
+            }
             opt->plan_first = p == "first";
         } else if (a == "--registry" && has1) {
             opt->registry = argv[++i];
@@ -274,7 +294,7 @@ static bool parse_args(int argc, char **argv, Options *opt) {
     if (!opt->perturb.empty() && (opt->viewer < 0 || opt->viewer > 1)) return false;
     if (!opt->perturb.empty() && opt->baseline != featurize::Baseline::NONE && opt->reference.empty()) return false;
     if (!opt->slot_stats.empty() && opt->out.empty()) return false;
-    if (opt->plan_first && !opt->plan) return false;
+    if ((opt->plan_first || !opt->plan_log.empty()) && !opt->plan) return false;
     return true;
 }
 
@@ -343,7 +363,69 @@ static void print_stats(const featurize::FeatureSpec &spec, const Stats &s) {
 static bool observe_plan(const Options &opt, const featurize::FeatureSpec &spec, const rmstate::DecodedFrame &state,
     featurize::PlanState *plan, std::string *err) {
     plan->observe(spec, state);
-    return !(opt.plan_first && plan->plan_point()) || plan->set_plan(1, err);
+    if (opt.plan_first) return !plan->plan_point() || plan->set_plan(1, err);
+    const featurize::DecisionKey &k = plan->observed();
+    for (const Options::PlanNote &n : opt.plan_notes) {
+        if (n.used || n.seat != state.header.viewer || n.game != k.game || n.decision != k.decision ||
+            n.sideboarding != k.sideboarding)
+            continue;
+        const std::vector<featurize::PlanCandidate> &c = plan->candidates();
+        const std::string where = std::string("the plan annotation of seat ") + (n.seat == 0 ? "A" : "B") +
+                                  " at game " + std::to_string(n.game) + " decision " + std::to_string(n.decision);
+        if (!plan->plan_point() || static_cast<size_t>(n.row) > c.size() ||
+            n.card != (n.row == 0 ? -1 : c[static_cast<size_t>(n.row - 1)].card)) {
+            *err = where + " does not fit the frame (not a plan point, or another row or card)";
+            return false;
+        }
+        n.used = true;
+        return plan->set_plan(static_cast<size_t>(n.row), err);
+    }
+    return true;
+}
+
+// --plan-policy log:RMLOG: the decision log's PLAN lines (input_logger.h); false on a malformed one or
+// an unreadable file.
+static bool read_plan_log(Options *opt) {
+    std::string text;
+    if (!read_text(opt->plan_log, &text)) {
+        std::fprintf(stderr, "rmfeat: cannot read %s\n", opt->plan_log.c_str());
+        return false;
+    }
+    size_t start = 0;
+    while (start < text.size()) {
+        size_t nl = text.find('\n', start);
+        if (nl == std::string::npos) nl = text.size();
+        const std::string line = text.substr(start, nl - start);
+        start = nl + 1;
+        if (line.compare(0, 5, "PLAN ") != 0) continue;
+        Options::PlanNote n;
+        char seat = 0;
+        long long g = 0, sb = 0, d = 0, row = 0, card = 0;
+        if (std::sscanf(line.c_str() + 5, "%c %lld %lld %lld %lld %lld", &seat, &g, &sb, &d, &row, &card) != 6 ||
+            (seat != 'A' && seat != 'B') || row < 0) {
+            std::fprintf(stderr, "rmfeat: %s: a malformed plan annotation '%s'\n", opt->plan_log.c_str(), line.c_str());
+            return false;
+        }
+        n.seat = seat == 'A' ? 0 : 1;
+        n.game = g;
+        n.sideboarding = sb != 0;
+        n.decision = d;
+        n.row = row;
+        n.card = card;
+        opt->plan_notes.push_back(n);
+    }
+    return true;
+}
+
+// Every annotation of --plan-policy log: applied (an error names the first that was not).
+static bool plan_notes_used(const Options &opt) {
+    for (const Options::PlanNote &n : opt.plan_notes)
+        if (!n.used) {
+            std::fprintf(stderr, "rmfeat: the plan annotation of seat %s at game %lld decision %lld met no frame\n",
+                n.seat == 0 ? "A" : "B", static_cast<long long>(n.game), static_cast<long long>(n.decision));
+            return false;
+        }
+    return true;
 }
 
 // --featurize (write: the tensors file) and --stats.
@@ -380,6 +462,7 @@ static int run_featurize(const Options &opt, const featurize::Featurization &f, 
         std::fprintf(stderr, "rmfeat: %s\n", err.c_str());
         return 1;
     }
+    if (!plan_notes_used(opt)) return 1;
     if (write && !featurize::rmtb_write_file(opt.out, featurize::tensors_file(f.spec, list), &err)) {
         std::fprintf(stderr, "rmfeat: %s\n", err.c_str());
         return 2;
@@ -808,6 +891,7 @@ static int run_slot_stats(const Options &opt, const featurize::Featurization &f)
 int main(int argc, char **argv) {
     Options opt;
     if (!parse_args(argc, argv, &opt)) return usage();
+    if (!opt.plan_log.empty() && !read_plan_log(&opt)) return 2;
     if (!opt.registry_update.empty()) return run_registry_update(opt);
     if (!opt.registry_check.empty()) return run_registry_check(opt);
     if (!opt.registry_raise.empty()) return run_registry_raise(opt);

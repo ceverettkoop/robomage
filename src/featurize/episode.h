@@ -36,12 +36,20 @@
 // `attrs`: the writer's own (episode_version, layout_hash, F, C, K, Q, menu_type) first, then the
 // caller's.
 //
+// Under a spec with the plan input (feature_spec.h, plan.h) the file is of version 4
+// (EPISODE_PLAN_VERSION): a plan step is a step of its own before the decision it precedes, with the
+// same decision key, its menu the plan_option rows (act_tok the plan_option-type tokens in order:
+// attr plan_option_type), and two more per-step arrays: plan_step (1 for a plan step) and plan_card
+// (the token the plan token's plan.card relation names in the step's tensors, -1 none). A spec
+// without it writes version 3, byte for byte as before; the reader takes both.
+//
 // EpisodeWriter builds a file decision by decision; read_episode expands one back into the
 // featurizer's tensors (tok_num from its f16 values). python/rmtraj.py reads the same files.
 
 namespace featurize {
 
 const int EPISODE_VERSION = 3;
+const int EPISODE_PLAN_VERSION = 4;     // a spec with the plan input (header comment)
 extern const char *const EPISODE_KIND;  // "episode"
 
 // How the game of an episode ended (footer `end_reason`).
@@ -73,6 +81,8 @@ struct EpisodeStep {
         int64_t chosen = 0;     // the reply: a menu row, or -2 / -3 (concession)
         int64_t policy_version = -1;
         int64_t teacher = -1;  // the teacher's label (a menu row), -1 none
+        bool plan_step = false;  // a plan step (its menu the plan_option rows; a version 4 file)
+        int64_t plan_card = -1;  // the reserved card's token (read back; the writer derives it), -1 none
         std::vector<PolicyEvalRecord> policies;
         Tensors omniscient;  // the omniscient frame of the same decision (an omniscient episode only)
         Targets targets;     // its learner targets (likewise)
@@ -84,7 +94,7 @@ class EpisodeWriter {
         // `omniscient`: every step carries the omniscient featurization and targets.
         EpisodeWriter(const FeatureSpec &spec, bool omniscient);
         // Appends a step; false with `err` when it does not fit the spec (a token type out of range,
-        // a tensor or μ not its shape).
+        // a tensor or μ not its shape, a plan step under a spec without the plan input).
         bool add(const EpisodeStep &step, std::string *err);
         size_t steps() const { return seat_.size(); }
         bool omniscient() const { return omniscient_; }
@@ -100,7 +110,8 @@ class EpisodeWriter {
                 std::vector<float> num_value;  // each exactly an f16 value
         };
         // One decision's featurization as compact arrays (`out` fresh: offsets {0, n} and {0, r}).
-        bool compact(const Tensors &t, Tokens *out, std::string *err) const;
+        // `act_type`: the token type act_tok names (the menu's, or plan_option at a plan step).
+        bool compact(const Tensors &t, int64_t act_type, Tokens *out, std::string *err) const;
         static void append(const Tokens &one, Tokens *to);
         static void append_list(
             const std::vector<int64_t> &one, std::vector<int64_t> *values, std::vector<int64_t> *offsets);
@@ -109,6 +120,7 @@ class EpisodeWriter {
         const FeatureSpec &spec_;
         bool omniscient_;
         std::vector<int64_t> seat_, game_, decision_, sideboarding_, chosen_, has_mu_, policy_version_, teacher_;
+        std::vector<int64_t> plan_step_, plan_card_;
         std::vector<int64_t> menu_offsets_{0};
         std::vector<float> mu_;
         Tokens seat_tokens_, omni_tokens_;
@@ -127,8 +139,8 @@ struct Episode {
         std::vector<EpisodeStep> steps;
 };
 
-// Reads an episode; false with `err` when the file is not an episode of this version or its
-// arrays are inconsistent.
+// Reads an episode (version 3, or 4 with plan steps); false with `err` when the file is not an
+// episode of these versions or its arrays are inconsistent.
 bool read_episode(const RmtbFile &file, Episode *out, std::string *err);
 
 }  // namespace featurize

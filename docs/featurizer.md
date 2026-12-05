@@ -280,8 +280,19 @@ A plan holds one instant-speed card of the seat's hand in reserve, so a policy c
   `featurize_plan_step` a frame that is not the state's last observed plan point; `set_plan` a frame
   that is no plan point, a row past the candidates or a second answer. `featurize_viewer` without a
   plan state emits no plan tokens. `rmfeat --plan-policy first` (and `--selfcheck-featurize`)
-  reserves the first candidate at each plan point, a stand-in policy for the checks; the trajectory
-  writer and `--featurize-seats` keep the state but make no plan.
+  reserves the first candidate at each plan point, a stand-in policy for the checks; `--plan-policy
+  log:RMLOG` applies a decision log's `PLAN` annotations (`docs/game_running.md`).
+- **Who makes plans.** The `nn:` agent (in process and `nn:remote:`): at its plan point it evaluates
+  the plan step with its policy, draws a row with its options and generator, and featurizes the
+  decision with that plan in force. The engine's driver keeps each seat's plan state too: it checks
+  the agent's plan step, writes it to the decision log as a `PLAN` annotation, narrates and tallies
+  it, and under `--replay --feature-plan` applies the log's annotations; the trajectory writer
+  records each plan step as a step of its own (`docs/trajectory_format.md` §1.2). Other agents and
+  `--featurize-seats` keep the state and make no plan.
+- **How a plan ended** (`PlanOutcome`, for the logs and the actor's counters): cast at the opponent's
+  end step with an empty stack, cast at another time of the opponent's turn, cast in the seat's own
+  turn (the seat's reply casting the reserved card while the plan was in force), the card left the
+  hand otherwise, or dropped (`NEXT_MAIN`, `GAME_BOUNDARY`, or the game's end).
 
 ## 4. The card tables
 

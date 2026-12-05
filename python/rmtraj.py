@@ -6,7 +6,7 @@ returns an ``Episode``: the header and footer fields (``attrs``) and one ``Step`
 its tensors expanded to the featurizer's layout (``docs/featurizer.md`` §3: ``tok_num`` row-major
 ``[N, F]`` floats from the stored f16 values, ``tok_cat`` ``[N, C]``, ``tok_card`` ``[N, K]``,
 ``tok_ability`` ``[N, Q]``, ``tok_mask`` all ones, ``rel`` ``[R, 3]`` flat, ``act_tok`` the menu-type
-tokens in order, ``act_mask`` all ones)::
+tokens in order (a plan step's: the plan_option-type tokens), ``act_mask`` all ones)::
 
     ep = rmtraj.read("trajectories/s123.g1.rmtraj")
     ep.attrs["result_a"], ep.attrs["end_reason"]
@@ -16,6 +16,8 @@ tokens in order, ``act_mask`` all ones)::
         step.tensors["tok_num"]      # flat list, N * F
         step.policies                # [(id, version, value, log_pi over the menu rows)]
         step.omniscient, step.targets  # None unless the episode is omniscient
+        step.plan_step, step.plan_card  # a version 4 file (the plan input): a plan step, the
+                                        # reserved card's token (-1 none); False / -1 otherwise
 
 Malformed input raises ``ValueError``. The C++ writer and reader are ``src/featurize/episode.{h,cpp}``;
 the learner reads the same arrays with numpy (``rmtb.py``'s docstring).
@@ -33,6 +35,7 @@ import rmtb  # noqa: E402
 
 KIND = "episode"
 VERSION = 3
+PLAN_VERSION = 4  # a spec with the plan input: plan steps, plan_step and plan_card
 VIEWER_OMNISCIENT = 2
 TENSORS = ("tok_type", "tok_num", "tok_cat", "tok_card", "tok_ability", "tok_mask", "rel", "act_tok", "act_mask")
 
@@ -51,6 +54,8 @@ class Step:
         self.tensors = None
         self.omniscient = None
         self.targets = None
+        self.plan_step = False
+        self.plan_card = -1
 
 
 class Episode:
@@ -86,7 +91,7 @@ class _Tokens:
         self.num_off = _offsets(g("tok_num_offsets"), steps, len(self.num_index), prefix + "tok_num_offsets")
         self.pos = [0, 0, 0]  # the next categorical, card and ability value
 
-    def expand(self, d, widths, dims, menu_type):
+    def expand(self, d, widths, dims, menu_type, option_type=-1):
         F, C, K, Q = dims
         types = self.tok_type[self.tok_off[d]:self.tok_off[d + 1]]
         n = len(types)
@@ -108,7 +113,7 @@ class _Tokens:
                     raise ValueError("episode: the per-type arrays end before their tokens' widths")
                 dst[i * width:i * width + w] = src[at:at + w]
                 self.pos[j] = at + w
-            if ty == menu_type:
+            if ty == menu_type or ty == option_type:
                 act.append(i)
         rel = self.rel[3 * self.rel_off[d]:3 * self.rel_off[d + 1]]
         if any(not 0 <= rel[i] < n or not 0 <= rel[i + 1] < n for i in range(0, len(rel), 3)):
@@ -127,15 +132,20 @@ def read_bytes(data: bytes) -> Episode:
     attrs = meta.get("attrs", {})
     if meta.get("kind") != KIND:
         raise ValueError("not an episode file (kind %r)" % meta.get("kind"))
-    if attrs.get("episode_version") != VERSION:
-        raise ValueError("episode version %r, expected %d" % (attrs.get("episode_version"), VERSION))
+    if attrs.get("episode_version") not in (VERSION, PLAN_VERSION):
+        raise ValueError("episode version %r, expected %d or %d" % (attrs.get("episode_version"), VERSION,
+                                                                    PLAN_VERSION))
+    plan = attrs["episode_version"] == PLAN_VERSION
     dims = tuple(attrs[k] for k in ("F", "C", "K", "Q"))
     menu_type, omniscient = attrs["menu_type"], bool(attrs["omniscient"])
+    option_type = attrs["plan_option_type"] if plan else -1
     widths = arrays["type_widths"].rows()
     seat = _array(arrays, "seat")
     steps = len(seat)
     per = {n: _array(arrays, n) for n in ("game", "decision", "sideboarding", "chosen", "has_mu",
                                           "policy_version", "teacher")}
+    if plan:
+        per["plan_step"], per["plan_card"] = _array(arrays, "plan_step"), _array(arrays, "plan_card")
     if any(len(v) != steps for v in per.values()):
         raise ValueError("episode: the per-decision arrays differ in length")
     mu = _array(arrays, "mu")
@@ -160,9 +170,13 @@ def read_bytes(data: bytes) -> Episode:
         mb, me = menu_off[d], menu_off[d + 1]
         if per["has_mu"][d]:
             s.mu = mu[mb:me]
-        s.tensors = seat_tokens.expand(d, widths, dims, menu_type)
+        s.tensors = seat_tokens.expand(d, widths, dims, menu_type, option_type)
         if len(s.tensors["act_tok"]) != me - mb:
             raise ValueError("episode: decision %d's menu tokens are not its menu_offsets rows" % d)
+        if plan:
+            s.plan_step, s.plan_card = bool(per["plan_step"][d]), per["plan_card"][d]
+            if not -1 <= s.plan_card < len(s.tensors["tok_type"]):
+                raise ValueError("episode: decision %d's plan_card names no token" % d)
         for k in range(p):
             if ev_id[d * p + k] >= 0:
                 s.policies.append((ev_id[d * p + k], ev_ver[d * p + k], ev_val[d * p + k],

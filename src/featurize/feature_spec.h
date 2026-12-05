@@ -291,11 +291,11 @@ struct PlanInput {
         int event_kind = -1, card_before = -1, card_after = -1;
         rmstate::Storage obj_card_storage = rmstate::Storage::U16, ab_card_storage = rmstate::Storage::U16,
                          ab_index_storage = rmstate::Storage::U16;
-        // Engine values of the enums read: FIRST_MAIN, HAND, the categories PASS_PRIORITY,
+        // Engine values of the enums read: FIRST_MAIN, END_STEP, HAND, the categories PASS_PRIORITY,
         // CAST_SPELL and ACTIVATE_ABILITY, the keyword Flash, the event GAME_START; the card_type
         // bits of Instant and Land.
-        uint64_t step_first_main = UINT64_MAX, zone_hand = UINT64_MAX, cat_pass = UINT64_MAX, cat_cast = UINT64_MAX,
-                 cat_activate = UINT64_MAX, kw_flash = UINT64_MAX, game_start_kind = UINT64_MAX;
+        uint64_t step_first_main = UINT64_MAX, step_end = UINT64_MAX, zone_hand = UINT64_MAX, cat_pass = UINT64_MAX,
+                 cat_cast = UINT64_MAX, cat_activate = UINT64_MAX, kw_flash = UINT64_MAX, game_start_kind = UINT64_MAX;
         uint64_t instant_bit = UINT64_MAX, land_bit = UINT64_MAX;
         bool on() const { return enabled; }
 };

@@ -20,6 +20,8 @@
 #include "../file_util.h"
 #include "../game_driver.h"
 #include "../input_logger.h"
+#include "../state_format/cards_file.h"
+#include "../str_util.h"
 #include "actor_schedule.h"
 #include "driver.h"
 #include "game_seed.h"
@@ -72,6 +74,10 @@ struct GameTally {
         std::set<uint64_t> versions[2];
         bool conceded = false;
         SideboardTally sb[2];
+        // Under --feature-plan, per seat: the plans made and how many ended each way (by
+        // featurize::PlanOutcome).
+        size_t plans[2] = {0, 0};
+        size_t plan_outcomes[2][featurize::PLAN_OUTCOMES] = {};
         Clock::time_point started = Clock::now();
 };
 
@@ -154,6 +160,7 @@ static std::string versions_json(const std::set<uint64_t> &versions);
 static std::string names_json(const std::vector<std::string> &names);
 static std::string sideboard_json(const GameTally &g);
 static const char *knowledge_name(int level);
+static void add_plan_fields(std::string &o, const MatchInfo &m, const GameTally &g);
 
 uint64_t actor_game_seed(uint64_t run_seed, uint64_t actor, uint64_t match) {
     uint64_t h = agents::splitmix64(run_seed);
@@ -488,6 +495,16 @@ void actor_note_sideboard_move(int seat, bool in, const std::string &card) {
     if (!in) ++t.swaps;
 }
 
+void actor_note_plan_made(int seat) {
+    if (!actor || !actor->in_match || (seat != 0 && seat != 1)) return;
+    ++actor->game.plans[seat];
+}
+
+void actor_note_plan_end(int seat, featurize::PlanOutcome outcome) {
+    if (!actor || !actor->in_match || (seat != 0 && seat != 1)) return;
+    ++actor->game.plan_outcomes[seat][static_cast<size_t>(outcome)];
+}
+
 static void note_version(uint64_t v) {
     actor->versions.insert(v);
     actor->last_version = v;
@@ -534,6 +551,7 @@ static void write_results_line(int winner, const char *end_reason) {
     add_raw(o, "policy_versions_a", versions_json(g.versions[0]));
     add_raw(o, "policy_versions_b", versions_json(g.versions[1]));
     if (g.game_number >= 2) add_raw(o, "sb", sideboard_json(g));
+    add_plan_fields(o, m, g);
     add_str(o, "rmlog", m.rmlog);
     if (trajectory_out_dir.empty())
         add_raw(o, "episode", "null");
@@ -563,6 +581,23 @@ static void add_num(std::string &o, const char *key, double value, int decimals)
 static void add_raw(std::string &o, const char *key, const std::string &raw) {
     if (o.size() > 1) o += ",";
     o += featurize::json_quote(key) + ":" + raw;
+}
+
+// Under --feature-plan, for each seat an nn: agent plays: plans_<x> (the plans made in the game)
+// and plans_<outcome>_<x> per way a plan ends (docs/actor.md §4), <x> the seat's letter.
+static void add_plan_fields(std::string &o, const MatchInfo &m, const GameTally &g) {
+    if (!feature_plan) return;
+    using featurize::PlanOutcome;
+    const PlanOutcome order[] = {PlanOutcome::CAST_END_STEP, PlanOutcome::CAST_RESPONSE, PlanOutcome::CAST_OWN_TURN,
+        PlanOutcome::DROPPED, PlanOutcome::LEFT_HAND};
+    for (int s = 0; s < 2; ++s) {
+        if (ascii_lower(m.agent[s].substr(0, 3)) != "nn:") continue;
+        const std::string x = s == 0 ? "_a" : "_b";
+        add_int(o, ("plans" + x).c_str(), static_cast<int64_t>(g.plans[s]));
+        for (const PlanOutcome k : order)
+            add_int(o, ("plans_" + std::string(featurize::plan_outcome_name(k)) + x).c_str(),
+                static_cast<int64_t>(g.plan_outcomes[s][static_cast<size_t>(k)]));
+    }
 }
 
 // A --knowledge-a/-b level's name.

@@ -102,6 +102,10 @@ bool parse_rmlog(const std::string &text, RmlogInfo *out, std::string *err) {
             out->quit = true;
             break;
         }
+        if (line.compare(0, 5, "PLAN ") == 0) {
+            ++out->plan_annotations;
+            continue;
+        }
         long long v = 0;
         if (!parse_int(line, &v) || v < -3 || v > 1000000) {
             *err = "line " + std::to_string(at + 1) + ": \"" + line.substr(0, 40) + "\" is not a reply";

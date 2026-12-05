@@ -1,10 +1,12 @@
 #ifndef INPUT_LOGGER_H
 #define INPUT_LOGGER_H
 
+#include <cstdint>
 #include <fstream>
 #include <functional>
 #include <string>
 #include <vector>
+
 #include "classes/action.h"
 #include "classes/deck.h"
 #include "components/zone.h"
@@ -23,6 +25,22 @@
 // The decision log's last line when a seat's in-process decider ended the run mid-decision with
 // no result (a human seat's quit, or the end of its input): --replay stops cleanly there.
 #define QUIT_MARKER "QUIT"
+
+// An agent annotation line of the decision log (RMLOG v3, docs/game_running.md): a plan step the
+// deciding seat's agent took before the decision that follows it (agents/driver.h, docs/featurizer.md
+// §3.8), written as
+//   PLAN <A|B> <game> <sideboarding 0|1> <decision> <row> <card>
+// (the state format's decision key of the decision; `row` the plan step's row, 0 no plan; `card`
+// the chosen candidate's card id, -1 for row 0). The game itself never reads it: a log without one
+// is the same log as before, and --replay applies one only where the plan input is on (the
+// driver checks it against the decision's plan point and fails loudly on a mismatch).
+#define PLAN_MARKER "PLAN"
+struct PlanAnnotation {
+        int seat = 0;  // 0 A, 1 B
+        int64_t game = 0, decision = 0;
+        bool sideboarding = false;
+        int64_t row = 0, card = -1;
+};
 
 // Everything the RMLOG v3 decision-log header records beyond the seed: the
 // state-affecting launch flags and both decklists (verbatim file text), so a
@@ -109,7 +127,14 @@ class InputLogger {
     // exits with status 0.
     [[noreturn]] void end_run_by_signal();
 
-   private:
+    // Writes a plan annotation line (PLAN_MARKER) to the decision log, if one is open: before the
+    // reply of the decision it belongs to.
+    void write_plan_annotation(const PlanAnnotation &a);
+    // Under --replay: the plan annotations the log holds before the decision being read (read
+    // ahead of its reply as the decision begins); empty otherwise.
+    const std::vector<PlanAnnotation> &replay_plan_annotations() const { return replay_annotations; }
+
+private:
     InputLogger() = default;
     // Write the RMLOG v3 header (seed, flags, embedded decklists) to the open log file.
     void write_header(unsigned int seed, const DecisionLogHeader& header);
@@ -148,6 +173,11 @@ class InputLogger {
     // The input read for one decision once the frame writers have run (the replay, provider and
     // stream paths).
     int read_choice(const std::vector<LegalAction> &actions, Zone::Ownership seat);
+    // Under --replay: reads the annotation lines before the next decision's reply into
+    // replay_annotations, keeping the reply's token for read_choice.
+    void read_replay_annotations();
+    std::vector<PlanAnnotation> replay_annotations;
+    std::string replay_lookahead;  // a token read ahead (empty: none)
     // Decisions read so far in the run (for --max-decisions and the decision trace).
     size_t decisions_read = 0;
     // Decisions read so far in the current game, its sideboarding before it left out (for

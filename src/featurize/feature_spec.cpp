@@ -626,6 +626,7 @@ static bool plan_tables(const rmstate::Schema &schema, featurize::PlanInput *p, 
     p->card_before = plan_col(card, "handle_before");
     p->card_after = plan_col(card, "handle_after");
     p->step_first_main = enum_value_of(schema, "step", "FIRST_MAIN");
+    p->step_end = enum_value_of(schema, "step", "END_STEP");
     p->zone_hand = enum_value_of(schema, "zone", "HAND");
     p->cat_pass = enum_value_of(schema, "action_category", "PASS_PRIORITY");
     p->cat_cast = enum_value_of(schema, "action_category", "CAST_SPELL");
@@ -638,8 +639,8 @@ static bool plan_tables(const rmstate::Schema &schema, featurize::PlanInput *p, 
         p->player_rel, p->player_potential, p->player_land_drops, p->obj_handle, p->obj_zone, p->obj_owner_rel,
         p->obj_card, p->obj_types, p->obj_mana_value, p->kw_obj, p->kw_kw, p->menu_category, p->menu_source,
         p->menu_ab_card, p->menu_ab_index, p->event_kind, p->card_before, p->card_after};
-    const uint64_t values[] = {p->step_first_main, p->zone_hand, p->cat_pass, p->cat_cast, p->cat_activate, p->kw_flash,
-        p->game_start_kind, p->instant_bit, p->land_bit};
+    const uint64_t values[] = {p->step_first_main, p->step_end, p->zone_hand, p->cat_pass, p->cat_cast, p->cat_activate,
+        p->kw_flash, p->game_start_kind, p->instant_bit, p->land_bit};
     for (const int c : cols)
         if (c < 0) {
             *err = "the plan input: the schema lacks a column it reads (docs/featurizer.md §3.8)";

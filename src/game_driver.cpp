@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "action_processor.h"
+#include "agents/driver.h"
 #include "agents/teacher.h"
 #include "agents/trajectory.h"
 #include "card_db.h"
@@ -339,6 +340,7 @@ void reset_match_state() {
 }
 
 void report_game_end(int game_number, int winner) {
+    agents_game_end();
     if (g_game_capped) {
         std::fflush(stdout);
         std::printf("GAME_CAP: %d stopped after %ld decisions (--max-game-decisions; no result)\n", game_number,

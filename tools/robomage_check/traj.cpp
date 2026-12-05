@@ -95,7 +95,8 @@ std::vector<int64_t> logged_replies(const std::string &rmlog) {
     if (!read_file(rmlog, &text)) return out;
     bool decisions = false;
     for (const std::string &line : split_lines(text)) {
-        if (decisions && line != "QUIT") out.push_back(std::strtoll(line.c_str(), nullptr, 10));
+        if (decisions && line != "QUIT" && !starts_with(line, "PLAN "))
+            out.push_back(std::strtoll(line.c_str(), nullptr, 10));
         decisions = decisions || line == "DECISIONS";
     }
     return out;
@@ -205,7 +206,7 @@ std::vector<std::string> check_against_evals(
     for (const EpisodeFile &e : eps)
         for (size_t i = 0; i < e.ep.steps.size(); ++i) {
             const featurize::EpisodeStep &s = e.ep.steps[i];
-            if (s.seat != seat) continue;
+            if (s.seat != seat || s.plan_step) continue;
             const std::string where = e.name + " step " + std::to_string(i) + ": ";
             if (d + 1 >= offsets.size()) {
                 fails.push_back(where + "more steps than the evals file's " + std::to_string(chosen.size()));
@@ -246,7 +247,7 @@ std::vector<std::string> check_against_dump(
     size_t d = 0;
     for (const EpisodeFile &e : eps)
         for (size_t i = 0; i < e.ep.steps.size(); ++i) {
-            if (e.ep.steps[i].seat != seat) continue;
+            if (e.ep.steps[i].seat != seat || e.ep.steps[i].plan_step) continue;
             if (d >= list.size()) {
                 fails.push_back(e.name + ": more steps of the seat than " + dump + "'s " + std::to_string(list.size()));
                 return fails;

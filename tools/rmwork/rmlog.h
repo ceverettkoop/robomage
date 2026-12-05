@@ -9,7 +9,8 @@
 //
 // "RMLOG v3", SEED, FLAGS, the two embedded decklists (DECK_A / DECK_B … END_DECK), DECISIONS, then
 // one reply per line: a menu row, -1, or a concession sentinel (-2 / -3); a QUIT line ends a run a
-// human seat quit. The workbench reads it to check a file before replaying it, to count the
+// human seat quit. A "PLAN …" line (an agent's plan step before the next reply, src/input_logger.h)
+// is no reply: it is counted and skipped. The workbench reads it to check a file before replaying it, to count the
 // decisions the replay must produce and to name each decision's reply.
 
 namespace rmwork {
@@ -20,6 +21,7 @@ struct RmlogInfo {
         std::string deck_a, deck_b;
         std::vector<int> replies;  // one per decision, in order
         bool quit = false;         // the log ends with QUIT
+        size_t plan_annotations = 0;  // PLAN lines
         // FLAGS names `token` ("bo3", "no-auto-mana").
         bool has_flag(const std::string &token) const;
 };

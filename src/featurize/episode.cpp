@@ -27,7 +27,8 @@ static bool offsets_ok(const std::vector<int64_t> &offsets, size_t steps, size_t
 static bool read_tokens(
     const featurize::RmtbFile &f, const std::string &prefix, size_t steps, TokenArrays *out, std::string *err);
 static bool expand_tokens(const TokenArrays &t, size_t d, const std::vector<Widths> &widths, size_t F, size_t C,
-    size_t K, size_t Q, int64_t menu_type, featurize::Tensors *out, std::string *err, Widths *pos);
+    size_t K, size_t Q, int64_t menu_type, int64_t option_type, featurize::Tensors *out, std::string *err, Widths *pos);
+static int64_t plan_card_of(const featurize::FeatureSpec &spec, const featurize::Tensors &t);
 static bool read_list(const featurize::RmtbFile &f, const std::string &name, size_t steps, std::vector<int64_t> *values,
     std::vector<int64_t> *offsets, std::string *err);
 static void slice(
@@ -101,9 +102,12 @@ static bool read_tokens(
 
 // Decision `d`'s tensors from the compact arrays. `pos` holds the per-type arrays' positions where
 // the decision's values start (the sums of the widths of every token before it); the caller walks
-// the decisions in order and it advances.
+// the decisions in order and it advances. act_tok is the tokens of type `menu_type` or
+// `option_type` (a plan step's rows; -1 in a file without plan steps) in order: a step holds one
+// kind or the other.
 static bool expand_tokens(const TokenArrays &t, size_t d, const std::vector<Widths> &widths, size_t F, size_t C,
-    size_t K, size_t Q, int64_t menu_type, featurize::Tensors *out, std::string *err, Widths *pos) {
+    size_t K, size_t Q, int64_t menu_type, int64_t option_type, featurize::Tensors *out, std::string *err,
+    Widths *pos) {
     const size_t b = static_cast<size_t>(t.tok_offsets[d]), e = static_cast<size_t>(t.tok_offsets[d + 1]);
     const size_t n = e - b;
     out->tok_type.assign(
@@ -133,7 +137,7 @@ static bool expand_tokens(const TokenArrays &t, size_t d, const std::vector<Widt
         pos->cat += w.cat;
         pos->card += w.card;
         pos->ability += w.ability;
-        if (ty == menu_type) out->act_tok.push_back(static_cast<int64_t>(i));
+        if (ty == menu_type || ty == option_type) out->act_tok.push_back(static_cast<int64_t>(i));
     }
     for (size_t k = static_cast<size_t>(t.num_offsets[d]); k < static_cast<size_t>(t.num_offsets[d + 1]); ++k) {
         if (t.num_index[k] < 0 || static_cast<size_t>(t.num_index[k]) >= n * F) {
@@ -165,6 +169,14 @@ static bool read_list(const featurize::RmtbFile &f, const std::string &name, siz
     return true;
 }
 
+// The token the tensors' plan.card relation names (the reserved card's object), -1 without one.
+static int64_t plan_card_of(const featurize::FeatureSpec &spec, const featurize::Tensors &t) {
+    if (!spec.plan.on()) return -1;
+    for (size_t i = 0; i + 2 < t.rel.size(); i += 3)
+        if (t.rel[i + 2] == spec.plan.card_relation) return t.rel[i + 1];
+    return -1;
+}
+
 // Decision `d`'s entries of a ragged list.
 static void slice(
     const std::vector<int64_t> &values, const std::vector<int64_t> &offsets, size_t d, std::vector<int64_t> *out) {
@@ -193,7 +205,7 @@ const char *end_reason_name(EndReason r) {
 
 EpisodeWriter::EpisodeWriter(const FeatureSpec &spec, bool omniscient) : spec_(spec), omniscient_(omniscient) {}
 
-bool EpisodeWriter::compact(const Tensors &t, Tokens *out, std::string *err) const {
+bool EpisodeWriter::compact(const Tensors &t, int64_t act_type, Tokens *out, std::string *err) const {
     const size_t n = t.n();
     if (t.tok_num.size() != n * spec_.F || t.tok_cat.size() != n * spec_.C || t.tok_card.size() != n * spec_.K ||
         t.tok_ability.size() != n * spec_.Q || t.rel.size() % 3 || t.act_mask.size() != t.a()) {
@@ -208,12 +220,12 @@ bool EpisodeWriter::compact(const Tensors &t, Tokens *out, std::string *err) con
             *err = "episode: a token type out of the spec's range";
             return false;
         }
-        if (ty != spec_.menu_type) continue;
+        if (ty != act_type) continue;
         menu_in_order = menu_in_order && menu < t.a() && t.act_tok[menu] == static_cast<int64_t>(i);
         ++menu;
     }
     if (!menu_in_order || menu != t.a()) {
-        *err = "episode: act_tok is not the menu tokens in order";
+        *err = "episode: act_tok is not the menu (or plan step's plan_option) tokens in order";
         return false;
     }
     for (size_t i = 0; i < n; ++i) {
@@ -267,14 +279,18 @@ bool EpisodeWriter::add(const EpisodeStep &s, std::string *err) {
             *err = "episode: a policy's log pi is not over the menu rows";
             return false;
         }
-    if (omniscient_ && s.omniscient.a() != a) {
+    if (s.plan_step && !spec_.plan.on()) {
+        *err = "episode: a plan step under a spec without the plan input";
+        return false;
+    }
+    if (omniscient_ && !s.plan_step && s.omniscient.a() != a) {
         *err = "episode: the omniscient frame's menu is not the seat's";
         return false;
     }
     // Both featurizations are compacted before either is appended, so a refused step leaves no trace.
     Tokens seat_one, omni_one;
-    if (!compact(s.tensors, &seat_one, err)) return false;
-    if (omniscient_ && !compact(s.omniscient, &omni_one, err)) return false;
+    if (!compact(s.tensors, s.plan_step ? spec_.plan.option_type : spec_.menu_type, &seat_one, err)) return false;
+    if (omniscient_ && !compact(s.omniscient, spec_.menu_type, &omni_one, err)) return false;
     append(seat_one, &seat_tokens_);
     if (omniscient_) append(omni_one, &omni_tokens_);
     seat_.push_back(s.seat);
@@ -285,6 +301,8 @@ bool EpisodeWriter::add(const EpisodeStep &s, std::string *err) {
     has_mu_.push_back(s.has_mu ? 1 : 0);
     policy_version_.push_back(s.policy_version);
     teacher_.push_back(s.teacher);
+    plan_step_.push_back(s.plan_step ? 1 : 0);
+    plan_card_.push_back(plan_card_of(spec_, s.tensors));
     menu_offsets_.push_back(menu_offsets_.back() + static_cast<int64_t>(a));
     if (s.has_mu)
         mu_.insert(mu_.end(), s.mu.begin(), s.mu.end());
@@ -331,7 +349,8 @@ RmtbFile EpisodeWriter::file(const std::string &text_model, const std::vector<Rm
     f.vocab_hash = spec_.vocab_hash;
     f.spec_hash = spec_.hash;
     f.model = text_model;
-    f.set_attr("episode_version", EPISODE_VERSION);
+    const bool plan = spec_.plan.on();
+    f.set_attr("episode_version", plan ? EPISODE_PLAN_VERSION : EPISODE_VERSION);
     f.set_attr("layout_hash", hex16(spec_.layout_hash));
     f.set_attr("F", static_cast<int64_t>(spec_.F));
     f.set_attr("C", static_cast<int64_t>(spec_.C));
@@ -339,6 +358,7 @@ RmtbFile EpisodeWriter::file(const std::string &text_model, const std::vector<Rm
     f.set_attr("Q", static_cast<int64_t>(spec_.Q));
     f.set_attr("menu_type", spec_.menu_type);
     f.set_attr("omniscient", omniscient_ ? 1 : 0);
+    if (plan) f.set_attr("plan_option_type", spec_.plan.option_type);
     f.attrs.insert(f.attrs.end(), attrs.begin(), attrs.end());
 
     const uint64_t d = seat_.size(), a = static_cast<uint64_t>(menu_offsets_.back());
@@ -360,6 +380,10 @@ RmtbFile EpisodeWriter::file(const std::string &text_model, const std::vector<Rm
     f.arrays.push_back(rmtb_ints("has_mu", Dtype::U8, {d}, has_mu_));
     f.arrays.push_back(rmtb_ints("policy_version", Dtype::I64, {d}, policy_version_));
     f.arrays.push_back(rmtb_ints("teacher", Dtype::I32, {d}, teacher_));
+    if (plan) {
+        f.arrays.push_back(rmtb_ints("plan_step", Dtype::U8, {d}, plan_step_));
+        f.arrays.push_back(rmtb_ints("plan_card", Dtype::I32, {d}, plan_card_));
+    }
     f.arrays.push_back(rmtb_ints("menu_offsets", Dtype::I64, {d + 1}, menu_offsets_));
     tokens_arrays(seat_tokens_, "", &f);
     f.arrays.push_back(rmtb_floats("mu", Dtype::F32, {a}, mu_));
@@ -399,23 +423,26 @@ RmtbFile EpisodeWriter::file(const std::string &text_model, const std::vector<Rm
 bool read_episode(const RmtbFile &file, Episode *out, std::string *err) {
     *out = Episode();
     out->file = file;
-    int64_t version = 0, F = 0, C = 0, K = 0, Q = 0, menu_type = 0, omniscient = 0;
+    int64_t version = 0, F = 0, C = 0, K = 0, Q = 0, menu_type = 0, omniscient = 0, option_type = -1;
     if (file.kind != EPISODE_KIND) {
         *err = "not an episode file (kind " + file.kind + ")";
         return false;
     }
     if (!int_attr(file, "episode_version", &version, err)) return false;
-    if (version != EPISODE_VERSION) {
-        *err = "episode version " + std::to_string(version) + ", expected " + std::to_string(EPISODE_VERSION);
+    if (version != EPISODE_VERSION && version != EPISODE_PLAN_VERSION) {
+        *err = "episode version " + std::to_string(version) + ", expected " + std::to_string(EPISODE_VERSION) + " or " +
+               std::to_string(EPISODE_PLAN_VERSION);
         return false;
     }
+    const bool plan = version == EPISODE_PLAN_VERSION;
+    if (plan && !int_attr(file, "plan_option_type", &option_type, err)) return false;
     if (!int_attr(file, "F", &F, err) || !int_attr(file, "C", &C, err) || !int_attr(file, "K", &K, err) ||
         !int_attr(file, "Q", &Q, err) || !int_attr(file, "menu_type", &menu_type, err) ||
         !int_attr(file, "omniscient", &omniscient, err))
         return false;
     out->omniscient = omniscient != 0;
     std::vector<int64_t> widths_flat, seat, game, decision, sideboarding, chosen, has_mu, policy_version, teacher,
-        menu_offsets;
+        menu_offsets, plan_step, plan_card;
     std::vector<float> mu;
     if (!int_array(file, "type_widths", &widths_flat, err)) return false;
     if (widths_flat.size() % 4) {
@@ -428,6 +455,8 @@ bool read_episode(const RmtbFile &file, Episode *out, std::string *err) {
         !int_array(file, "policy_version", &policy_version, err) || !int_array(file, "teacher", &teacher, err) ||
         !int_array(file, "menu_offsets", &menu_offsets, err) || !float_array(file, "mu", &mu, err))
         return false;
+    if (plan && (!int_array(file, "plan_step", &plan_step, err) || !int_array(file, "plan_card", &plan_card, err)))
+        return false;
     std::vector<Widths> widths;
     for (size_t i = 0; i < widths_flat.size(); i += 4)
         widths.push_back(Widths{static_cast<size_t>(widths_flat[i]), static_cast<size_t>(widths_flat[i + 1]),
@@ -438,6 +467,10 @@ bool read_episode(const RmtbFile &file, Episode *out, std::string *err) {
             *err = "the per-decision arrays differ in length";
             return false;
         }
+    if (plan && (plan_step.size() != d || plan_card.size() != d)) {
+        *err = "plan_step or plan_card is not one entry per step";
+        return false;
+    }
     if (!offsets_ok(menu_offsets, d, mu.size())) {
         *err = "menu_offsets do not tile mu";
         return false;
@@ -480,14 +513,20 @@ bool read_episode(const RmtbFile &file, Episode *out, std::string *err) {
         s.has_mu = has_mu[i] != 0;
         s.policy_version = policy_version[i];
         s.teacher = teacher[i];
+        s.plan_step = plan && plan_step[i] != 0;
+        s.plan_card = plan ? plan_card[i] : -1;
         const size_t mb = static_cast<size_t>(menu_offsets[i]), me = static_cast<size_t>(menu_offsets[i + 1]);
         if (s.has_mu)
             s.mu.assign(mu.begin() + static_cast<std::ptrdiff_t>(mb), mu.begin() + static_cast<std::ptrdiff_t>(me));
         if (!expand_tokens(seat_tokens, i, widths, static_cast<size_t>(F), static_cast<size_t>(C),
-                static_cast<size_t>(K), static_cast<size_t>(Q), menu_type, &s.tensors, err, &seat_pos))
+                static_cast<size_t>(K), static_cast<size_t>(Q), menu_type, option_type, &s.tensors, err, &seat_pos))
             return false;
         if (s.tensors.a() != me - mb) {
             *err = "decision " + std::to_string(i) + ": its menu tokens are not its menu_offsets rows";
+            return false;
+        }
+        if (s.plan_card < -1 || s.plan_card >= static_cast<int64_t>(s.tensors.n())) {
+            *err = "decision " + std::to_string(i) + ": plan_card names no token of its tensors";
             return false;
         }
         s.tensors.viewer = s.seat;
@@ -505,7 +544,7 @@ bool read_episode(const RmtbFile &file, Episode *out, std::string *err) {
         }
         if (out->omniscient) {
             if (!expand_tokens(omni_tokens, i, widths, static_cast<size_t>(F), static_cast<size_t>(C),
-                    static_cast<size_t>(K), static_cast<size_t>(Q), menu_type, &s.omniscient, err, &omni_pos))
+                    static_cast<size_t>(K), static_cast<size_t>(Q), menu_type, -1, &s.omniscient, err, &omni_pos))
                 return false;
             s.omniscient.viewer = static_cast<uint8_t>(rmstate::Viewer::OMNISCIENT);
             s.omniscient.game = s.game;

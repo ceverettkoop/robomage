@@ -201,7 +201,15 @@ Each stage ends with `make check` green and a commit. Estimates are rough.
 1. ~~Featurizer option, registry entries, `PlanState`, spec (`featurize` tier cases: off is byte-identical,
    shapes, the plan state across zone changes and game boundaries). 2–3 days.~~ Done: `src/featurize/plan.h`,
    `--feature-plan` / `rmfeat --plan`, `tools/robomage_check/featurize_plan.h` (`docs/featurizer.md` §3.8).
-2. `nn:` agent, episodes, the log annotation, replay (`traj`, `actorloop`, `actor` tier cases). 3–4 days.
+2. ~~`nn:` agent, episodes, the log annotation, replay (`traj`, `actorloop`, `actor` tier cases). 3–4 days.~~
+   Done: `nn:` plan steps under `--feature-plan`, version 4 episodes (`plan_step`, `plan_card`,
+   `docs/trajectory_format.md` §1.2), `PLAN` annotation lines in RMLOG v3 (`docs/game_running.md`; no corpus
+   re-record), `rmfeat --plan-policy log:`, actor results' `plans_<outcome>_<x>` (`docs/actor.md` §4),
+   `tools/robomage_check/{traj_plan,tier_actor_plan}.cpp`. §7's engine command-line items (trace, narrative,
+   `stats`, results lines) are done here, so stage 5 is the weight map. Deviations: the trace block's format
+   is `| plan step: …` with one row a line; the results counters are per seat (`plans_a`, `plans_cast_end_step_a`,
+   …) and add `plans_cast_own_turn` and `plans_left_hand`; the actor-loop cases are in the `actor` tier (they
+   need `robomage_nn`), not `actorloop`.
 3. Model option, checkpoint widening, export; the bit-for-bit acceptance and the mirror bench. 1–2 days.
 4. Learner metrics, `rmtrain` status and bench columns, `check_rmtrain.py --smoke` with the option on. 1–2 days.
 5. Command-line logging (§7's engine items), weight map. 1 day.
@@ -222,8 +230,9 @@ Stages 1–5 and 7–8 answer the question; stage 6 can follow the first results
   into an empty hand, Show and Tell with nothing to put in, Terminus) the cause is not a missing plan.
 - **`reserve_margin` exactly or approximately.** The approximation ignores colour, cost reduction and
   alternative costs. If the seed's "keep" rule misfires because of it, move to an engine-filled column.
-- **RMLOG annotations.** Not checked whether v3 readers (engine, `tools/rmwork/rmlog`, the gate's corpus
-  tier) tolerate an unknown record; a version bump re-records the corpus (`make regen`).
+- ~~**RMLOG annotations.**~~ Settled in stage 2: no reader tolerated an unknown record, so the engine,
+  `tools/rmwork/rmlog` and the gate's readers were taught the `PLAN` line; RMLOG stays v3 and the corpus is
+  unchanged.
 - **One plan or several.** One reserved card at a time. Reserving for two (Brainstorm and a counterspell) is
   the natural extension and changes only the plan state and the plan step's menu.
 - **When the plan is made.** Only at the first main-phase priority decision. A hand that changes later in

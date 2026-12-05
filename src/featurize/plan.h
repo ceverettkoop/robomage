@@ -45,6 +45,13 @@
 // row's mana: a CAST_SPELL row its source object's mana_value; an ACTIVATE_ABILITY row the mana its
 // ability's card_ability cost names (CardTables::ability_mana; 0 for an ability with no card row);
 // any other row none. Colour, cost changes, alternative and additional costs and X are not read.
+//
+// **How a plan ended** (PlanOutcome, for the logs and tallies): the seat's reply at a frame with a
+// plan in force (note_reply) that is a CAST_SPELL row whose source is the reserved card marks the
+// plan cast there: CAST_END_STEP in the opponent's turn at its END_STEP with an empty stack,
+// CAST_RESPONSE in the opponent's turn otherwise, CAST_OWN_TURN in the seat's own turn. A plan that
+// ends LEFT_HAND after such a reply ended so; LEFT_HAND without one ended LEFT_HAND (discarded,
+// exiled, …); NEXT_MAIN, GAME_BOUNDARY and end_game() end it DROPPED.
 
 namespace featurize {
 
@@ -57,6 +64,20 @@ enum class PlanEnd : uint8_t {
 };
 
 const char *plan_end_name(PlanEnd e);
+
+// How a plan ended (header comment).
+enum class PlanOutcome : uint8_t {
+    NONE,
+    CAST_END_STEP,
+    CAST_RESPONSE,
+    CAST_OWN_TURN,
+    LEFT_HAND,
+    DROPPED
+};
+const int PLAN_OUTCOMES = 6;
+
+// "cast_end_step", "cast_response", "cast_own_turn", "left_hand", "dropped" ("none").
+const char *plan_outcome_name(PlanOutcome o);
 
 // (game, sideboarding, decision): the state format's decision key of a STATE frame.
 struct DecisionKey {
@@ -105,7 +126,18 @@ class PlanState {
         // already chosen there.
         bool set_plan(size_t row, std::string *err);
 
+        // The seat's reply (a menu row of the last observed frame, `state`) at that frame: marks the
+        // plan in force cast there when the row casts the reserved card (header comment).
+        void note_reply(const FeatureSpec &spec, const rmstate::DecodedFrame &state, int64_t reply);
+        // How the plan that ended at the last observed frame ended (NONE when none did).
+        PlanOutcome outcome() const { return outcome_; }
+        // Ends the plan in force at the end of a game, before any frame shows it: DROPPED, or NONE
+        // when no plan is in force. The next frame then ends nothing.
+        PlanOutcome end_game();
+
     private:
+        void drop_plan();
+
         uint64_t handle_ = 0;
         int64_t card_ = -1;
         uint32_t mana_value_ = 0;
@@ -116,6 +148,8 @@ class PlanState {
         bool point_ = false, chosen_ = false;
         std::vector<PlanCandidate> candidates_;
         PlanEnd ended_ = PlanEnd::NONE;
+        PlanOutcome cast_ = PlanOutcome::NONE;  // the plan in force was cast (a CAST_* outcome)
+        PlanOutcome outcome_ = PlanOutcome::NONE;
         // The (game, turn) whose first empty-stack main-phase priority decision was seen.
         bool considered_ = false;
         int64_t considered_game_ = -1;
@@ -128,6 +162,10 @@ uint32_t seat_mana(const FeatureSpec &spec, const rmstate::DecodedFrame &state, 
 
 // The frame's candidates (header comment), whether or not it is a plan point.
 void plan_candidates(const FeatureSpec &spec, const rmstate::DecodedFrame &state, std::vector<PlanCandidate> *out);
+
+// Per menu row of the frame the mana it would spend (header comment; 0 for a row that spends none).
+std::vector<uint32_t> menu_row_mana(
+    const FeatureSpec &spec, const CardTables &tables, const rmstate::DecodedFrame &state);
 
 // Per menu row of the frame its reserve margin under `plan` (header comment), clipped; all 0
 // without a plan in force.

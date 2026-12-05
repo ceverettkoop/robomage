@@ -93,6 +93,17 @@ void actor_smoke_check(const Options &opt, Report &rep, const ActorSetup &a);
 // <out>/actor/sb_explore/.
 void actor_sb_explore_check(const Options &opt, Report &rep, const ActorSetup &a);
 
+// The actor tier's plan input case (tier_actor_plan.cpp, --feature-plan; docs/featurizer.md §3.8):
+// the reference policy over tables exported with the plan types; an nn: self-play bo3 (seat A dump=,
+// both seats recorded with the omniscient part, --narrative --trace-decisions, stats) whose decision
+// log's PLAN annotations, episodes' plan steps (μ, rows, plan_card), trace blocks, narrative lines and
+// NN-STATS counts agree; a rerun writing the same log; a plain --replay the same match; a --replay
+// --feature-plan writing the same episodes; rmfeat --plan --plan-policy log: over a replay's dump
+// equal to nn:'s live tensors; python/rmtraj.py reading the plan steps; nn:remote: through rmserve
+// playing the in-process argmax match; the exports refused across the option; robomage_nn --actor
+// --feature-plan's results counters; a plan ended at a game's end; under <out>/actor/plan/.
+void actor_plan_check(const Options &opt, Report &rep, const ActorSetup &a);
+
 }  // namespace rmcheck
 
 #endif /* ROBOMAGE_CHECK_ACTOR_H */

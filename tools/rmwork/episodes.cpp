@@ -117,6 +117,10 @@ bool join_episode(Match *m, const std::string &path, JoinReport *report, std::st
             if (!a->is_int && !a->s.empty()) m->agents[s] = a->s;
     report->steps = ep.steps.size();
     for (featurize::EpisodeStep &s : ep.steps) {
+        if (s.plan_step) {
+            ++report->plan_steps;
+            continue;
+        }
         const int at = m->find_decision(static_cast<int>(s.game), s.sideboarding, s.decision);
         const std::string where = "game " + std::to_string(s.game + 1) + (s.sideboarding ? " sideboarding" : "") +
                                   " decision " + std::to_string(s.decision);

@@ -122,6 +122,8 @@ ModelStamp model_stamp(const std::string &path) {
 
 bool NnAgent::begin_match(std::string *err) {
     history_.clear();
+    tally_plan_end(plan_.end_game());
+    plan_.clear();
     if (!opt_.remote.empty()) return true;
     const ModelStamp now = model_stamp(opt_.model);
     if (now == stamp_) return true;
@@ -228,8 +230,8 @@ NnAgent::NnAgent(NnOptions opt, agents::PyRandom *rng, std::unique_ptr<featurize
     finishing().push_back(this);
 }
 
-void NnAgent::distribution(const std::vector<float> &logits) {
-    std::vector<double> &mu = behaviour_.mu;
+void NnAgent::distribution(const std::vector<float> &logits, std::vector<double> *out) const {
+    std::vector<double> &mu = *out;
     const size_t n = logits.size();
     double mx = logits[0];
     for (float l : logits) mx = std::max(mx, static_cast<double>(l));
@@ -251,8 +253,7 @@ void NnAgent::distribution(const std::vector<float> &logits) {
     agents::discretize_policy(&mu, opt_.disc);
 }
 
-int NnAgent::choose() {
-    const std::vector<double> &mu = behaviour_.mu;
+int NnAgent::choose(const std::vector<double> &mu) {
     if (opt_.argmax || mu.size() == 1) {
         size_t best = 0;
         for (size_t i = 1; i < mu.size(); ++i)
@@ -264,6 +265,61 @@ int NnAgent::choose() {
 
 void NnAgent::observe(const agents::Decision &d) {
     history_.observe(featurization_->spec, d.view.frame());
+    plan_.observe(featurization_->spec, d.view.frame());
+    tally_plan_end(plan_.outcome());
+}
+
+void NnAgent::tally_plan_end(featurize::PlanOutcome o) {
+    if (o != featurize::PlanOutcome::NONE) ++plan_outcomes_[static_cast<size_t>(o)];
+}
+
+void NnAgent::record_evaluation(agents::Behaviour *b) const {
+    const PolicyEval &policy = evals_.at(0).policies.at(0);
+    b->policy_version = policy.version;
+    b->policies.resize(evals_.at(0).policies.size());
+    for (size_t i = 0; i < b->policies.size(); ++i) {
+        const PolicyEval &pe = evals_.at(0).policies[i];
+        agents::PolicyEvaluation &out = b->policies[i];
+        out.id = opt_.remote.empty() ? 0 : static_cast<int64_t>(opt_.policies.at(i));
+        out.version = pe.version;
+        out.value = pe.value;
+        out.log_pi = pe.log_pi;
+    }
+    b->spec_hash = featurization_->spec.hash;
+}
+
+const agents::PlanChoice *NnAgent::plan(const agents::Decision &d) {
+    const featurize::FeatureSpec &spec = featurization_->spec;
+    if (!spec.plan.on() || !plan_.plan_point()) return nullptr;
+    std::string err;
+    const auto t0 = std::chrono::steady_clock::now();
+    if (!featurize::featurize_plan_step(
+            spec, featurization_->tables, d.view.frame(), &history_, plan_, &plan_tensors_, &err)) {
+        failure_ = "nn: featurize the plan step: " + err;
+        return nullptr;
+    }
+    const auto t1 = std::chrono::steady_clock::now();
+    featurize_s_ += std::chrono::duration<double>(t1 - t0).count();
+    if (!evaluator_->evaluate({&plan_tensors_}, &evals_, &err)) {
+        failure_ = "nn: " + err;
+        return nullptr;
+    }
+    evaluate_s_ += seconds_since(t1);
+    agents::PlanChoice &c = plan_choice_;
+    distribution(evals_.at(0).policies.at(0).logits, &c.behaviour.mu);
+    record_evaluation(&c.behaviour);
+    c.behaviour.tensors = &plan_tensors_;
+    c.row = static_cast<size_t>(choose(c.behaviour.mu));
+    c.cards.clear();
+    for (const featurize::PlanCandidate &k : plan_.candidates()) c.cards.push_back(k.card);
+    c.card = c.row == 0 ? -1 : c.cards.at(c.row - 1);
+    if (!plan_.set_plan(c.row, &err)) {
+        failure_ = "nn: " + err;
+        return nullptr;
+    }
+    ++plan_steps_;
+    if (c.row > 0) ++plans_;
+    return &c;
 }
 
 int NnAgent::decide(const agents::Decision &d) {
@@ -271,7 +327,7 @@ int NnAgent::decide(const agents::Decision &d) {
     std::string err;
     const auto t0 = std::chrono::steady_clock::now();
     if (!featurize::featurize_seat(
-            featurization_->spec, featurization_->tables, d.view.frame(), &history_, &tensors_, &err)) {
+            featurization_->spec, featurization_->tables, d.view.frame(), &history_, &plan_, &tensors_, &err)) {
         failure_ = "nn: featurize: " + err;
         return agents::AGENT_FAILED;
     }
@@ -288,23 +344,13 @@ int NnAgent::decide(const agents::Decision &d) {
     }
     evaluate_s_ += seconds_since(t1);
     ++decisions_;
-    const PolicyEval &policy = evals_.at(0).policies.at(0);
-    distribution(policy.logits);
-    behaviour_.policy_version = policy.version;
-    behaviour_.policies.resize(evals_.at(0).policies.size());
-    for (size_t i = 0; i < behaviour_.policies.size(); ++i) {
-        const PolicyEval &pe = evals_.at(0).policies[i];
-        agents::PolicyEvaluation &out = behaviour_.policies[i];
-        out.id = opt_.remote.empty() ? 0 : static_cast<int64_t>(opt_.policies.at(i));
-        out.version = pe.version;
-        out.value = pe.value;
-        out.log_pi = pe.log_pi;
-    }
+    distribution(evals_.at(0).policies.at(0).logits, &behaviour_.mu);
+    record_evaluation(&behaviour_);
     behaviour_.tensors = &tensors_;
-    behaviour_.spec_hash = featurization_->spec.hash;
     have_behaviour_ = true;
     if (!opt_.dump.empty()) dumped_.push_back(tensors_);
-    const int row = choose();
+    const int row = choose(behaviour_.mu);
+    plan_.note_reply(featurization_->spec, d.view.frame(), row);
     if (!opt_.evals.empty()) {
         evaluated_.push_back(evals_.at(0));
         evaluated_mu_.insert(evaluated_mu_.end(), behaviour_.mu.begin(), behaviour_.mu.end());
@@ -357,14 +403,25 @@ void NnAgent::finish() {
         std::printf("ERROR: nn: dump: %s\n", err.c_str());
     if (!opt_.evals.empty() && !featurize::rmtb_write_file(opt_.evals, evaluations_file(), &err))
         std::printf("ERROR: nn: evals: %s\n", err.c_str());
-    if (opt_.stats)
+    if (opt_.stats) {
+        std::string plans;
+        if (featurization_->spec.plan.on()) {
+            size_t outcomes[featurize::PLAN_OUTCOMES];
+            std::copy(plan_outcomes_, plan_outcomes_ + featurize::PLAN_OUTCOMES, outcomes);
+            if (plan_.in_force()) ++outcomes[static_cast<size_t>(featurize::PlanOutcome::DROPPED)];
+            plans = " plan_steps=" + std::to_string(plan_steps_) + " plans=" + std::to_string(plans_);
+            for (int o = 1; o < featurize::PLAN_OUTCOMES; ++o)
+                plans += std::string(" plans_") + featurize::plan_outcome_name(static_cast<featurize::PlanOutcome>(o)) +
+                         "=" + std::to_string(outcomes[o]);
+        }
         std::printf(
-            "NN-STATS: seat %s decisions=%zu featurize_s=%.3f evaluate_s=%.3f model=%s format=%s reloads=%zu%s\n",
+            "NN-STATS: seat %s decisions=%zu featurize_s=%.3f evaluate_s=%.3f model=%s format=%s reloads=%zu%s%s\n",
             seat_ == 0   ? "A"
             : seat_ == 1 ? "B"
                          : "-",
             decisions_, featurize_s_, evaluate_s_, evaluator_->info().path.c_str(), evaluator_->info().format.c_str(),
-            reloads_, evaluator_->stats().c_str());
+            reloads_, plans.c_str(), evaluator_->stats().c_str());
+    }
     std::fflush(stdout);
 }
 
