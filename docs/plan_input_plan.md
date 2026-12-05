@@ -6,9 +6,13 @@ get to hold together (`docs/weight_map.md` §9: don't cast the card now, don't s
 else, cast it at the opponent's end step) then hang off one signal, which training can try and credit as one
 choice and which a weight edit can key on directly.
 
-Status: a design, written 2026-12-05. Nothing here is built. It is worth building only if the check of
-`runs/weight-edits/hold2/t7mana/` shows that mana spent earlier in the turn is why release moments rarely
-arise; §9 lists what else is open. The existing checkpoints carry over (§5) and the first network with the
+Status: a design, written 2026-12-05. Nothing here is built. The premise was checked on the edited network's
+4,800 benched matches (`runs/weight-edits/hold2/t7mana/report_tables.md`): at 91% of the opponent's end steps
+it reached with a class card in hand, no held class card was affordable; of those cases 51% had the mana
+earlier in the turn cycle and spent it on its own turn (skipping the cheapest such play would have sufficed
+in 82%), 3% spent it in the opponent's turn and 46% never had it (early turns, one or two lands). So a
+reserve addresses about half of the cases, and a plan must not be offered when the mana will not exist
+(§2's candidates). §9 lists what is open. The existing checkpoints carry over (§5) and the first network with the
 plan input is seeded by a weight edit, not left at zero (§6).
 
 ## 1. What changes, in one paragraph
@@ -41,8 +45,11 @@ unchanged in what it asks; the plan is the agent's, like the event history.
 - **Writing the plan.** No new head. The plan step is a decision like any other: its menu rows are synthetic
   `plan_option` tokens (one "none", one per candidate, each related to its card's object by
   `plan_option.card`), `act_tok` names them, and the existing pointer head scores them and the value head
-  values the state. A candidate is a card in the seat's hand that is an Instant or has Flash. (Not the
-  `hold2` class list: which of them are worth reserving for is what training decides.)
+  values the state. A candidate is a card in the seat's hand that is an Instant or has Flash and that the seat's
+  mana sources, with this turn's land drop when a land is in hand, could pay for (the same approximate count
+  as `reserve_margin`): without that a plan would hold a card that cannot be cast at the end step either,
+  which was 46% of the edited network's uncast holds. (Not the `hold2` class list: which of them are worth
+  reserving for is what training decides.)
 - **Contract.** The network contract's ten inputs are unchanged; only the spec's token types, slots and
   relation types grow.
 
@@ -193,8 +200,13 @@ Stages 1–5 and 7–8 answer the question; stage 6 can follow the first results
 
 ## 9. Open points
 
-- **The premise.** Whether mana spent earlier in the turn is why held cards go uncast
-  (`runs/weight-edits/hold2/t7mana/`). If it is not, this plan does not address the cause.
+- **What a reserve gives up.** The edited network's mana went to Ponder, Tamiyo, Quantum Riddler, Swords to
+  Plowshares and Murktide Regent, not to filler. Whether an end-step Brainstorm is worth more than those is
+  the judgement the plan step has to learn, and "usually not" is a possible answer.
+- **Sorcery-speed deferral is out of scope.** Holding a board-dependent sorcery for a better turn is one
+  decision read from the current board, and the networks already do it for mass removal, targeted removal
+  and reanimation (`runs/weight-edits/hold2/t7defer/report_tables.md`); where they do not (hand disruption
+  into an empty hand, Show and Tell with nothing to put in, Terminus) the cause is not a missing plan.
 - **`reserve_margin` exactly or approximately.** The approximation ignores colour, cost reduction and
   alternative costs. If the seed's "keep" rule misfires because of it, move to an engine-filled column.
 - **RMLOG annotations.** Not checked whether v3 readers (engine, `tools/rmwork/rmlog`, the gate's corpus
