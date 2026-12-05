@@ -32,7 +32,9 @@ ladder record and ratings), the end-of-run benchmark (its policy set, summary, s
 and ``--opponent``), ``run.feature_history`` (not live, fixed at creation, its flags, the start
 check against the tables' history, the actors' argv, the benchmark's default), ``model.pointer_links``
 (not live, fixed at creation, the GPU process seeding R-NaD widened from a checkpoint without the
-links, a resumed learner or BC model of the other setting refused), and ``runs/latest``
+links, a resumed learner or BC model of the other setting refused), ``model.plan_input`` (not live,
+fixed at creation, its flags, the start check against the tables' spec, the benchmark's default, the
+plan window and the benchmark's plan tally), and ``runs/latest``
 (the writer, the export jobs under ``run.latest``, the rebuild after a retable, the reserved name).
 
 **The smoke** (``--smoke``; needs ``bin/release/robomage_nn`` and ``rmfeat``, the learner's venv and
@@ -45,7 +47,10 @@ then run to its end (B5, done); per-iteration SPRT evaluations and one exploiter
 --evaluators exploiter``) run on the way, and the ladder's ratings land in ``state.json``.
 ``--feature-history N`` runs it with ``run.feature_history`` N (its episodes carry history tokens),
 then a short run with it from a checkpoint without history (``--start-from``, else a d 64 network
-built here). Prints per-phase timings and ``RMTRAIN-SMOKE: ok``.
+built here). ``--smoke --plan-input`` runs only a short run with ``model.plan_input`` from a checkpoint
+without it (``--start-from``, else a d 64 network built here; the GPU process widens it): B4's learner
+steps, the actors' plan steps, the metrics' plan block, status.json's plans, an export of the plan spec
+and ``rmtrain bench``'s plans. Prints per-phase timings and ``RMTRAIN-SMOKE: ok``.
 """
 
 import os
@@ -1775,6 +1780,118 @@ def smoke_start_from(args, rmtrain, base, history):
         shutil.rmtree(run.path)
 
 
+def smoke_plan(args, rmtrain):
+    """A tiny run with model.plan_input on, started (run.start_from) from a checkpoint without the plan
+    input (``--start-from``, else a d 64 network built over the engine's tables exported without it), so
+    the GPU process widens it (model.widen_plan_input): its tables of the plan spec, B0 → B3 → B4 with
+    learner steps, the actors' episodes of the plan spec with plan steps, the ``rnad_step`` metrics' plan
+    block and status.json's plans, a fixed point exported and evaluated with --feature-plan; then
+    ``rmtrain bench`` of its final policy (--matches 2): the plans in its summary."""
+    import torch
+    from rmlearn import episodes as EP
+    from rmlearn import model as M
+    from rmlearn import spec as S
+    run = RD.RunDir(args.run or os.path.join(REPO_ROOT, "runs", "smoke-rmtrain-plan"))
+    if os.path.exists(run.path):
+        stop_unit(run)
+        shutil.rmtree(run.path)
+    work = tempfile.mkdtemp(prefix="rmtrain-plan-")
+    bin_dir = os.path.join(REPO_ROOT, "bin")
+    cards, off = os.path.join(work, "cards.rmstate"), os.path.join(work, "tables-off")
+    os.makedirs(off)
+    for argv in ([os.path.join(bin_dir, "release", "robomage"), "--cards-frame", cards],
+                 [os.path.join(bin_dir, "release", "rmfeat"), "--export-tables", cards, off]):
+        r = subprocess.run(argv, cwd=bin_dir, capture_output=True, text=True, timeout=300)
+        if not check(r.returncode == 0, "%s (%s)" % (" ".join(argv[1:2]), r.stderr.strip()[-300:])):
+            return
+    ck = args.start_from
+    if not ck:
+        torch.manual_seed(3)
+        ck = os.path.join(work, "off.pt")
+        M.save_checkpoint(M.RMNet(M.ModelConfig(d=64, heads=2, layers=2), S.load_tables(off)), ck)
+    check(not torch.load(ck, map_location="cpu", weights_only=True)["config"].get("plan_input", False),
+          "the start_from checkpoint has no plan input")
+    t0 = time.time()
+    r = sh([rmtrain, "start", run.path, "--config", _write(os.path.join(work, "plan.toml"), START_FROM_CONFIG),
+            "--set", "run.start_from=" + ck, "--set", "model.plan_input=true"])
+    check(r.returncode == 0 and "started as" in r.stdout, "a run with the plan input starts from %s" % ck)
+
+    def status():
+        try:
+            return CT.request(run.control_sock, {"cmd": "status"}, 15)
+        except (ConnectionError, ValueError):
+            return RD.read_json(run.status) or {}
+
+    end = time.time() + 1200
+    s = {}
+    while time.time() < end:
+        s = status()
+        prog = s.get("progress") or {}
+        if s.get("phase") == "B4" and prog.get("learner_steps", 0) >= 25 and s.get("plans") and \
+                any(f.endswith(".ts.pt") or f.endswith(".pt2") for f in os.listdir(run.exports)):
+            break
+        if not CT.alive(run.control_sock) and s.get("phase") not in (None, "B0", "B3"):
+            break
+        time.sleep(2)
+    check(s.get("phase") == "B4" and (s.get("progress") or {}).get("learner_steps", 0) >= 25,
+          "the plan-input run reached B4 and stepped (%s, %s)" % (s.get("phase"), s.get("progress")))
+    plans = s.get("plans") or {}
+    check(plans.get("games", 0) > 0 and plans.get("plans_per_game") is not None,
+          "status.json's plans: the training actors' plans (%s)" % plans)
+    out = sh([rmtrain, "status", run.path]).stdout
+    check("plans (the training actors'" in out, "rmtrain status shows the plans")
+    print("\n".join(ln for ln in out.splitlines() if "plan" in ln), flush=True)
+    r = sh([rmtrain, "stop", run.path], timeout=900)
+    check(r.returncode == 0 and "stopped" in r.stdout, "stop of the plan-input run")
+    spec = S.load_spec(os.path.join(run.tables, "spec.json"))
+    check(bool(spec.plan_types), "the run's tables are of the plan spec (%s)" % spec.hash)
+    mets = RD.read_jsonl(run.metrics)
+    tr = [(m["from"], m["to"]) for m in mets if m["event"] == "transition"]
+    check(("B0", "B3") in tr and ("B3", "B4") in tr and not any(m["event"] == "fatal" for m in mets),
+          "B0 -> B3 (run.start_from, widened) -> B4, no fatal (%s)" % tr)
+    blocks = [m["plan"] for m in mets if m["event"] == "rnad_step" and m.get("plan")]
+    check(blocks and all(b["steps"] > 0 and 0 <= b["reserve_share"] <= 1 for b in blocks),
+          "rnad_step's plan block (%d of %d reports; last %s)" % (
+              len(blocks), sum(m["event"] == "rnad_step" for m in mets), blocks[-1] if blocks else None))
+    n = with_plan = plan_steps = 0
+    for root, _, files in os.walk(run.episodes):
+        for f in files:
+            if f.endswith(".rmtraj"):
+                ep = EP.read_episode(os.path.join(root, f))
+                n += 1
+                with_plan += ep.plan and ep.spec_hash == spec.hash
+                plan_steps += int(np.asarray(ep.plan_step).sum())
+    check(n > 0 and with_plan == n and plan_steps > 0, "the actors' episodes are of the plan spec with plan steps "
+          "(%d of %d, %d plan steps)" % (with_plan, n, plan_steps))
+    fails = [(m["label"], m.get("error")) for m in mets if m["event"] == "eval_failed"]
+    evs = [m["label"] for m in mets if m["event"] == "eval"]
+    check(not fails, "no evaluation of the plan-input run failed (%s; ran %s)" % (fails, evs))
+    exports = sorted(f for f in os.listdir(run.exports) if f.endswith(".ts.pt") or f.endswith(".pt2"))
+    check(bool(exports), "the plan-input run exported (%s)" % exports[:4])
+    if exports:
+        from rmlearn import export as EX
+        meta = EX.read_metadata(os.path.join(run.exports, exports[0]))
+        check(meta.get("spec_hash") == spec.hash, "its exports are of the plan spec (%s)" % meta.get("spec_hash"))
+    r = sh([rmtrain, "bench", run.path, "--matches", "2", "--actors", "2", "--label", "plan-smoke"], timeout=1800)
+    summary = None
+    for root, _, files in os.walk(os.path.join(run.path, "bench")):
+        if "summary.json" in files and "plan-smoke" in root:
+            summary = RD.read_json(os.path.join(root, "summary.json"))
+    pols = (summary or {}).get("policies") or {}
+    got = {k: v["plans"]["policy"] for k, v in pols.items() if (v.get("plans") or {}).get("policy")}
+    check(r.returncode == 0 and got and all(g["games"] > 0 and g["plan_steps"] > 0 for g in got.values()),
+          "rmtrain bench of the plan-input run: plans per policy (%s; %s)" % (
+              {k: (g["plans_per_game"], g["plan_steps"], g["reserve_share"]) for k, g in got.items()},
+              r.stderr.strip()[-300:]))
+    print("smoke: a plan-input run from %s: B4 at step %s in %.0f s, %d episodes with %d plan steps, plan block %s, "
+          "bench %s" % (ck, (s.get("progress") or {}).get("learner_steps"), time.time() - t0, n, plan_steps,
+                        blocks[-1] if blocks else None, sorted(got)), flush=True)
+    shutil.rmtree(work, ignore_errors=True)
+    if not args.keep and not FAILURES:
+        stop_unit(run)
+        shutil.rmtree(run.path)
+
+
 def _write(path, text):
     with open(path, "w") as fp:
         fp.write(text)
@@ -2269,6 +2386,82 @@ def check_feature_history(tmp):
     print("  feature history: the key off by default, not live, fixed at creation (resume refused), the engines' "
           "and rmfeat's flags, the start check against the tables' history, the actors' argv, bench's default",
           flush=True)
+
+
+def check_plan_input(tmp):
+    """model.plan_input (docs/plan_input_plan.md): off by default, not live, fixed at creation (a resume
+    refusing a change); carried to the tables export (rmfeat --plan), every engine's flags
+    (--feature-plan, with the history's) and rmtrain bench's default; the start check stopping a run whose
+    tables are of the other spec; the training actors' plan window (status.json's plans) and the
+    benchmark's plan tally from results lines and the decision logs' PLAN lines."""
+    from rmlearn import benchmark as BM
+    from rmlearn import plans as PL
+    from rmlearn.orchestrator import retable as RTB
+    d = C.defaults()
+    on = C.resolve(None, ["model.plan_input=true"])
+    both = C.resolve(None, ["model.plan_input=true", "run.feature_history=32"])
+    check(d["model"]["plan_input"] is False and C.engine_feature_args(d) == [] and C.rmfeat_feature_args(d) == [],
+          "model.plan_input is off by default (no engine or rmfeat flag)")
+    check(C.engine_feature_args(on) == ["--feature-plan"] and C.rmfeat_feature_args(on) == ["--plan"] and
+          C.engine_feature_args(both) == ["--feature-history", "32", "--feature-plan"] and
+          C.rmfeat_feature_args(both) == ["--history", "32", "--plan"],
+          "model.plan_input: --feature-plan for the engines, --plan for the tables (beside the history's)")
+    check("model.plan_input" not in C.LIVE and raises(lambda: C.parse_live("model.plan_input", "true"),
+                                                      "not settable"), "set refuses model.plan_input")
+    check(C.fixed_changes(d, on) == [("model.plan_input", False, True)], "fixed_changes names model.plan_input")
+    run, cfg = fake_run(tmp, "plan")
+    try:
+        RT.prepare(run, types.SimpleNamespace(config=None, set=["model.plan_input=true"]))
+        refused = False
+    except SystemExit:
+        refused = True
+    check(refused and RD.read_json(run.config)["model"]["plan_input"] is False,
+          "a resume refuses to change model.plan_input (config.json unchanged)")
+    os.makedirs(run.tables, exist_ok=True)
+    with open(os.path.join(run.tables, "spec.json"), "w") as fp:
+        fp.write('{"plan":{"plan_type":"plan","option_type":"plan_option"}}\n')
+    check(RTB.tables_plan(run.tables) is True, "tables_plan reads spec.json's plan")
+    why = RTB.check_start(run, cfg, "/bin/false", tmp)
+    check("of the plan input" in why and "model.plan_input is false" in why,
+          "the start check stops a run whose tables have the plan input, the run not: %r" % why)
+    other = os.path.join(tmp, "plan_tables")
+    os.makedirs(other)
+    with open(os.path.join(other, "spec.json"), "w") as fp:
+        fp.write('{"vocab_hash":"x"}\n')
+    why = RTB.check_start(run, dict(on, run=dict(on["run"], tables=other)), "/bin/false", tmp)
+    check("without the plan input" in why and "model.plan_input is true" in why,
+          "the start check stops a plan-input run whose run.tables are without it: %r" % why)
+    check(not BM.run_plan_input(run), "rmtrain bench's plan input: the run's (off)")
+    RD.write_json(run.config, dict(cfg, model=dict(cfg["model"], plan_input=True)))
+    check(BM.run_plan_input(run), "rmtrain bench's plan input: the run's (on)")
+    # The plan window and the bench tally.
+    w = PL.PlanWindow(3)
+    check(w.summary() is None, "the plan window is empty before any counters")
+    w.add({"game": 1})
+    lines = [{"game": 1, "side_a_seat": "A", "deck_a": "league/burn", "deck_b": "league/bug", "plans_a": 2,
+              "plans_cast_end_step_a": 1, "plans_dropped_a": 1, "plans_b": 0},
+             {"game": 2, "side_a_seat": "B", "deck_a": "league/bug", "deck_b": "league/burn", "plans_b": 1,
+              "plans_cast_response_b": 1, "plans_a": 3, "plans_left_hand_a": 3}]
+    for ln in lines:
+        w.add(ln)
+    sm = w.summary()
+    check(sm["games"] == 3 and sm["plans"] == 4 and abs(sm["plans_per_game"] - 4 / 3) < 1e-9 and
+          sm["outcomes"]["left_hand"] == 0.75, "the plan window keeps the last seat-games' counters: %s" % sm)
+    log = os.path.join(tmp, "plan.rmlog")
+    with open(log, "w") as fp:
+        fp.write("RMLOG 3\nDECISIONS\n0\nPLAN A 0 0 3 1 7\n0\nPLAN B 0 0 5 0 -1\nPLAN B 1 0 2 2 9\n"
+                 "PLAN A 1 0 4 1 7\n1\n")
+    for ln in lines:
+        ln["rmlog"] = log
+    t = PL.bench_tally(lines, "a", {7: "Brainstorm"})
+    check(t["games"] == 2 and t["plans"] == 3 and t["plan_steps"] == 2 and t["reserves"] == 2 and
+          t["by_card"] == [["Brainstorm", 1], ["9", 1]] and t["by_deck"]["burn"]["plan_steps"] == 2 and
+          t["by_deck"]["burn"]["reserve_share"] == 1.0, "the bench tally of the policy's plans: %s" % t)
+    o = PL.bench_tally(lines, "b")
+    check(o["plans"] == 3 and o["plan_steps"] == 2 and o["reserves"] == 1,
+          "the bench tally of the opponent's plans: %s" % o)
+    print("  plan input: the key off by default, not live, fixed at creation, the engines' and rmfeat's flags, the "
+          "start check against the tables' spec, bench's default, the plan window and the bench tally", flush=True)
 
 
 def check_pointer_links(tmp):
@@ -2994,14 +3187,21 @@ def main():
     ap.add_argument("--feature-history", type=int, default=0, metavar="N",
                     help="--smoke: the run with run.feature_history N (its episodes and learner on the recent-event "
                     "history tokens), then a short run with it started from a checkpoint without history")
-    ap.add_argument("--start-from", help="--smoke --feature-history: that short run's checkpoint (default: a d 64 "
+    ap.add_argument("--start-from", help="--smoke --feature-history / --plan-input: that short run's checkpoint "
+                    "(default: a d 64 "
                     "network built over the run's tables exported without history)")
+    ap.add_argument("--plan-input", action="store_true",
+                    help="--smoke: only the plan-input run (model.plan_input on, started from a checkpoint without "
+                    "it: --start-from, else a d 64 network built here), its plan steps, metrics and bench")
     ap.add_argument("--policy-eval", choices=("remote", "local"),
                     help="--smoke: the actors' and evaluations' policy_eval (actors.policy_eval, eval.policy_eval; "
                     "default: the config's default)")
     args = ap.parse_args()
     t0 = time.time()
-    if args.smoke:
+    if args.smoke and args.plan_input:
+        smoke_plan(args, os.path.join(HERE, "rmtrain"))
+        tag = "RMTRAIN-SMOKE"
+    elif args.smoke:
         smoke(args)
         tag = "RMTRAIN-SMOKE"
     else:
@@ -3025,6 +3225,7 @@ def main():
             check_latest(tmp)
             check_feature_history(tmp)
             check_pointer_links(tmp)
+            check_plan_input(tmp)
             check_benchmark_sideboarding(tmp)
             check_local(tmp)
             check_sb_explore(tmp)

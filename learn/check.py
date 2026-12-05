@@ -18,7 +18,9 @@ the smoothed policy; the TorchScript and ``.pt2`` exports' metadata and outputs;
 (``ModelConfig.pointer_links``: the parameters unchanged without them, the link tokens against loops over
 the relations, a narrow network widened computing its logits and value, the narrowing and a spec
 without the relations refused, the head reading the source token, gradients at the link columns, the
-TorchScript, ``.pt2`` and ONNX exports with them against the network); the seen-card mask
+TorchScript, ``.pt2`` and ONNX exports with them against the network); the plan input (with
+``--engine-dir``: the plan spec's sizes, the network widened bit for bit the source's with and without a
+plan in force, its exports on the plan spec); the seen-card mask
 (an unseen card's folded row is its features plus ``unknown_id``, marking it seen changes that row
 alone, training's marking moves no output, the mask through a checkpoint and the exports); model
 compatibility (``spec.check_compatible``: a checkpoint loads on tables with a card appended and
@@ -467,6 +469,86 @@ def check_pointer_links(args, tables, decs, model):
         de = max(maxdiff(r[0], ref["logits"]), maxdiff(r[1], ref["value"]))
         ok(de <= 1e-4, "pointer_links: the %s export differs from the network: %.3g" % (f, de))
         info("%s export with links vs the network: %.3g" % (f, de))
+
+
+def check_plan_input(args, model):
+    """The plan input (``ModelConfig.plan_input``, docs/plan_input_plan.md): over the game's dump
+    featurized on the plan spec (``rmfeat --export-tables --plan``; ``--featurize --plan --plan-policy
+    none`` and ``first``), the spec's sizes those of the tables without it (a checkpoint loads on either),
+    the pointer links' relation types still found once, the network widened (``model.widen_plan_input``)
+    computing bit for bit the source's logits and value with and without a plan in force (decisions padded
+    alike), its TorchScript (and ``.pt2``) export on the plan spec against eager, the narrowing refused."""
+    print("plan input", flush=True)
+    if not args.engine_dir:
+        info("plan input checks skipped (no --engine-dir)")
+        return
+    w = args.work
+    text = os.path.join(args.bin_dir, "resources", "embeddings", "oracle_text.rmtb")
+    rmfeat = os.path.join(args.engine_dir, "rmfeat")
+    cards, dump = os.path.join(w, "cards.rmstate"), os.path.join(w, "game.dump")
+    ptables = os.path.join(w, "tables_plan")
+    os.makedirs(ptables, exist_ok=True)
+    steps = [[rmfeat, "--export-tables", cards, ptables, "--text-table", text, "--plan"]]
+    for kind in ("none", "first"):
+        steps.append([rmfeat, "--featurize", dump, "--viewer", "A", "--out", os.path.join(w, "plan_%s.rmtb" % kind),
+                      "--cards", cards, "--tables", ptables, "--text-table", text, "--plan", "--plan-policy", kind])
+    for argv in steps:
+        r = subprocess.run(argv, cwd=args.bin_dir, capture_output=True, text=True)
+        if r.returncode != 0:
+            ok(False, "plan input: %s failed (%d): %s" % (" ".join(argv[:2]), r.returncode, r.stderr[-400:]))
+            return
+    pt = S.load_tables(ptables)
+    sp, so = pt.spec, model.spec
+    same = all(getattr(sp, k) == getattr(so, k) for k in ("F", "C", "K", "Q", "G", "categorical_size", "n_types",
+                                                           "n_rel"))
+    ok(bool(sp.plan_types) and same and sp.hash != so.hash,
+       "plan input: the plan spec's sizes are the spec's without it (types %s)" % (sp.plan_types,))
+    try:
+        links = M.link_relation_types(sp)
+    except ValueError as err:
+        links = err
+    ok(links == M.link_relation_types(so), "plan input: the pointer links' relation types on the plan spec: %s"
+       % (links,))
+    cfg = dict(model.cfg.to_dict(), plan_input=True)
+    sd = M.widen_plan_input(model.state_dict(), model.cfg, cfg, sp, "check")
+    wide = M.RMNet(M.ModelConfig.from_dict(cfg), pt)
+    wide.load_state_dict(sd)
+    wide.eval()
+    base = B.Decisions.from_file(args.tensors)
+    got = {k: B.Decisions.from_file(os.path.join(w, "plan_%s.rmtb" % k)) for k in ("none", "first")}
+    n = min(len(base), 96)
+    idx = list(range(n))
+    subs = [base.select(idx)] + [got[k].select(idx) for k in ("none", "first")]
+    md = {k: B.padded(int(max(s.sizes[key].max() for s in subs))) for k, key in (("N", "n"), ("R", "r"), ("A", "a"))}
+    xs = [B.to_torch(B.pad(s, sp, md)) for s in subs]
+    with torch.no_grad():
+        ref = model(*xs[0])
+        outs = [wide(*x) for x in xs[1:]]
+    act = xs[0][9]
+    exact = [torch.equal(o["value"], ref["value"]) and
+             torch.equal(o["logits"].masked_fill(~act, 0), ref["logits"].masked_fill(~act, 0)) for o in outs]
+    in_force = int((xs[2][0] == sp.plan_types[0]).any(1).sum())
+    ok(all(exact) and in_force > 0, "plan input: the widened network's logits and value equal the source's bit for "
+       "bit (no plan %s, a plan in force at %d of %d decisions %s)" % (exact[0], in_force, n, exact[1]))
+    prefix = os.path.join(w, "check_plan_policy")
+    paths = E.export_policy(wide.inference_module(), prefix, 1, formats=("ts",) if args.no_pt2 else ("ts", "pt2"))
+    with torch.no_grad():
+        eager = wide.inference_module()(*xs[2])
+    for f, p in paths.items():
+        meta = E.read_metadata(p)
+        with torch.no_grad():
+            r = E.load(p)(*xs[2])
+        d = max(maxdiff(r[0], eager[0]), maxdiff(r[1], eager[1]))
+        ok(d <= 1e-4 and meta.get("spec_hash") == sp.hash, "plan input: the %s export on the plan spec (spec %s) vs "
+           "eager: %.3g" % (f, meta.get("spec_hash"), d))
+    try:
+        M.widen_plan_input(sd, cfg, model.cfg, sp, "the widened network")
+        refused = False
+    except ValueError:
+        refused = True
+    ok(refused, "plan input: a network with it narrowed is refused")
+    info("plan spec %s (types %s): the widened network bit for bit the source's on %d decisions (%d with a plan in "
+         "force); exports %s" % (sp.hash, sp.plan_types, n, in_force, ", ".join(sorted(paths))))
 
 
 def check_seen(args, tables, model, x):
@@ -1461,6 +1543,7 @@ def main():
     check_event_dropout()
     check_exports(args, model, pol, x)
     check_pointer_links(args, tables, decs, model)
+    check_plan_input(args, model)
     check_seen(args, tables, model, x)
     check_compat(args, tables, model)
     check_migration(args, tables, model, x)

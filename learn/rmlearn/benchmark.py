@@ -18,9 +18,18 @@ plays `matches` matches (side a, both decks of each pair and both seats: ``match
 on `actors` actors with the same run seed, actor ids and match counts, so every policy meets the
 same deck pairs, seats and game seeds (common random numbers): differences between policies are
 the policies'. ``--wait`` waits for the run to stop first (its shutdown finishes the final export).
-The actors run with the run's ``run.feature_history`` (the engine's ``--feature-history``), so the
-run's exports, of its tables' spec, load; ``--feature-history N`` overrides it (exports of another
-spec: every policy of one benchmark is of one).
+The actors run with the run's ``run.feature_history`` (the engine's ``--feature-history``) and its
+``model.plan_input`` (``--feature-plan``), so the run's exports, of its tables' spec, load;
+``--feature-history N`` and ``--feature-plan`` / ``--no-feature-plan`` override them (exports of another
+spec: every policy of one benchmark, and an export opponent, is of one: an engine process featurizes
+with one spec). A network without the plan input plays a plan-input benchmark as its widened copy
+(``python -m rmlearn.migrate CKPT --plan-input --tables <the run's tables> --out W.pt --export W``:
+the same policy at every engine decision; it makes no plan at argmax, docs/rmtrain.md §1.4); an export
+of another spec is refused before the actors start.
+
+**Plans** (a plan-input benchmark, ``plans.bench_tally``): per policy the plans per game and how they
+ended (the results lines), the plan steps and the share that reserved a card, per deck and the
+reserves per card (the kept decision logs' ``PLAN`` lines), and the same of an export opponent.
 
 **Decks** (``--decks``, ``matches.resolve_decks``): the schedule is every pair of the listed decks —
 ``league`` (every deck of ``decks/league/``), ``heldout`` (``decks/heldout/``) or single decks, comma
@@ -53,6 +62,7 @@ import sys
 import time
 
 from . import matches as MT
+from . import plans as PL
 from . import sb_report as SB
 from .corpus import CPU_ENV, LEAGUE
 from .orchestrator.control import alive
@@ -171,6 +181,16 @@ def sideboarding(out_dir, opponent=OPPONENT):
     out = {"policy": SB.report(lines, "a")}
     if normal_opponent(opponent) != OPPONENT:
         out["opponent"] = SB.report(lines, "b")
+    return out
+
+
+def plan_summary(out_dir, names, opponent=OPPONENT):
+    """A policy's plans (``plans.bench_tally``) and its opponent's when that is an export: {"policy", "opponent"}
+    (each None without the plan counters)."""
+    lines = results_lines(out_dir)
+    out = {"policy": PL.bench_tally(lines, "a", names)}
+    if MT.is_export(normal_opponent(opponent)):
+        out["opponent"] = PL.bench_tally(lines, "b", names)
     return out
 
 
@@ -336,11 +356,12 @@ def group_tally(rep, kind, members):
     return {"wins": w, "losses": n - w, "decisive": n, "win_rate": w / n if n else None}
 
 
-def summarize(reports, baseline=None, matches=None, sideboards=None, decks=None):
+def summarize(reports, baseline=None, matches=None, sideboards=None, decks=None, plans=None):
     """The summary dict of {label: report} (in order; the first is the baseline unless named). With
     `matches` ({label: match_records}) the differences from the baseline are paired by match, else
     the two policies' samples are taken as independent (playing a deck only); `sideboards` ({label:
-    ``sideboarding``}) goes into each policy's ``sideboarding``. `decks`: the benchmark's decks in
+    ``sideboarding``}) goes into each policy's ``sideboarding``, `plans` ({label: ``plan_summary``}) into
+    its ``plans``. `decks`: the benchmark's decks in
     order (default the league decks and any other deck played)."""
     labels = list(reports)
     base = baseline or labels[0]
@@ -358,6 +379,8 @@ def summarize(reports, baseline=None, matches=None, sideboards=None, decks=None)
              "delta_plays": {}, "delta_faces": {}, "delta_groups": {}}
         if sideboards and lab in sideboards:
             p["sideboarding"] = sideboards[lab]
+        if plans and lab in plans and plans[lab].get("policy"):
+            p["plans"] = plans[lab]
         if lab != base and matches and lab in matches and base in matches:
             p["paired"] = True
             mb, mo = matches[base], matches[lab]
@@ -469,6 +492,7 @@ def format_summary(s, title):
                 t = p["matchups"].get("%s vs %s" % (x, y))
                 row.append("-" if x == y or not t or t["win_rate"] is None else "%.2f" % t["win_rate"])
             L.append("| %s | " % x + " | ".join(row) + " |")
+    L += plan_section(s, labs)
     sbs = {lab: s["policies"][lab]["sideboarding"] for lab in labs if s["policies"][lab].get("sideboarding")}
     if sbs:
         L += SB.format_section(sbs, s["decks"], opp)
@@ -478,6 +502,47 @@ def format_summary(s, title):
         L += ["- %s: %s, game %d after %d decisions: `%s`" % (lab, f["end"], f["game"], f["decisions"], f["rmlog"])
               for lab, f in fnd]
     return "\n".join(L) + "\n"
+
+
+def _share(x):
+    return "-" if x is None else "%.3f" % x
+
+
+def plan_section(s, labs, top=12):
+    """summary.md's plan tables (policies with the plan input only)."""
+    have = [lab for lab in labs if s["policies"][lab].get("plans")]
+    if not have:
+        return []
+    L = ["", "## Plans", "",
+         "The plan input (docs/plan_input_plan.md): per policy the plans made per game (seat-games), the plan steps "
+         "(its decision logs' `PLAN` lines) and the share that reserved a card, and how the plans ended (shares of "
+         "the plans: cast at the opponent's end step with an empty stack, at another time in the opponent's turn, in "
+         "its own turn; dropped at the next main phase or the game's end; the card left the hand otherwise).", "",
+         "| policy | seat-games | plans / game | plan steps | reserve share | " + " | ".join(PL.OUTCOMES) + " |",
+         "|---|---|---|---|---|" + "---|" * len(PL.OUTCOMES)]
+    rows = []
+    for lab in have:
+        rows.append((lab, s["policies"][lab]["plans"]["policy"]))
+        if s["policies"][lab]["plans"].get("opponent"):
+            rows.append((lab + " (opponent)", s["policies"][lab]["plans"]["opponent"]))
+    for name, t in rows:
+        L.append("| %s | %d | %.2f | %d | %s | %s |" % (name, t["games"], t["plans_per_game"] or 0.0, t["plan_steps"],
+                                                        _share(t["reserve_share"]),
+                                                        " | ".join(_share(t["outcomes"][o]) for o in PL.OUTCOMES)))
+    L += ["", "Per deck (the policy's): plans per game / reserve share of its plan steps.", "",
+          "| deck | " + " | ".join(have) + " |", "|---|" + "---|" * len(have)]
+    for dk in s["decks"]:
+        cells = []
+        for lab in have:
+            t = s["policies"][lab]["plans"]["policy"]["by_deck"].get(PL.short_deck(dk))
+            cells.append("-" if not t else "%.2f / %s" % (t["plans_per_game"], _share(t["reserve_share"])))
+        L.append("| %s | " % dk + " | ".join(cells) + " |")
+    for lab in have:
+        cards = s["policies"][lab]["plans"]["policy"]["by_card"]
+        if cards:
+            L += ["", "Reserves per card, %s: %s" % (lab, ", ".join("%s ×%d" % (c, n) for c, n in cards[:top])) +
+                  (" and %d more cards" % (len(cards) - top) if len(cards) > top else "")]
+    return L
 
 
 def wait_for_run(run, poll=60, settle=600, log=print):
@@ -519,24 +584,34 @@ def run_benchmark(run, policies=None, label="end", matches=DEFAULT_MATCHES, acto
     elif alive(run.control_sock):
         log("note: run %s is running; the benchmark's actors compete with its actors for the CPU" % run.name)
     items = policies or default_policies(run)
+    if MT.is_export(opponent) and ("--feature-plan" in extra_args) == run_plan_input(run):
+        why = export_stale(run, os.path.abspath(opponent))
+        if why is not None:
+            raise SystemExit("benchmark: the opponent %s is not of the run's tables: %s%s" % (
+                opponent, why, PLAN_HINT if run_plan_input(run) else ""))
     root = os.path.join(run.path, "bench", bench_dir(label, opponent))
     os.makedirs(root, exist_ok=True)
-    reports, records, sbs = {}, {}, {}
+    names = PL.card_names(run_tables(run))
+    reports, records, sbs, plans = {}, {}, {}, {}
     for item in items:
         lab, path, opts = resolve_policy(run, item)
         played = read_json(os.path.join(root, slug(lab), "report.json")) is not None
         if not played and not export_missing(run, path, log):
-            log("%s: no export %s; skipped" % (lab, path))
+            log("%s: no export %s of the run's tables; skipped%s" % (lab, path,
+                                                                     PLAN_HINT if run_plan_input(run) else ""))
             continue
         reports[lab] = play_policy(lab, path, opts, os.path.join(root, slug(lab)), matches, actors, seed,
                                    engine=engine, extra_args=extra_args, log=log, opponent=opponent, pairs=pairs)
         records[lab] = match_records(os.path.join(root, slug(lab)))
         sbs[lab] = sideboarding(os.path.join(root, slug(lab)), opponent)
+        plans[lab] = plan_summary(os.path.join(root, slug(lab)), names, opponent)
+        if plans[lab]["policy"]:
+            log("%s: plans %s" % (lab, PL.format_line(plans[lab]["policy"])))
         if sbs[lab]["policy"]["explored"]:
             log("%s: %d explored sideboarding phases (left out of the report)" % (lab, sbs[lab]["policy"]["explored"]))
     if not reports:
         raise SystemExit("benchmark: no policy to play (%s)" % ", ".join(items))
-    s = summarize(reports, matches=records, sideboards=sbs, decks=deck_list if decks else None)
+    s = summarize(reports, matches=records, sideboards=sbs, decks=deck_list if decks else None, plans=plans)
     s.update({"run": run.path, "label": label, "dir": bench_dir(label, opponent), "matches": matches,
               "actors": actors, "seed": seed, "opponent": opponent, "decks_spec": decks or "",
               "focus": list(focus or []), "pairs": [list(p) for p in pairs], "at": time.time()})
@@ -565,6 +640,10 @@ def add_args(ap):
     ap.add_argument("--engine", help="robomage_nn (default bin/release/robomage_nn)")
     ap.add_argument("--feature-history", type=int, help="the policies' recent-event history cap (the engine's "
                                                         "--feature-history; default: the run's run.feature_history)")
+    ap.add_argument("--feature-plan", dest="feature_plan", action="store_true", default=None,
+                    help="the policies' plan input (the engine's --feature-plan; default: the run's model.plan_input)")
+    ap.add_argument("--no-feature-plan", dest="feature_plan", action="store_false",
+                    help="without the plan input, whatever the run's")
     ap.add_argument("--wait", action="store_true", help="wait for the run to stop first")
 
 
@@ -573,9 +652,19 @@ def run_feature_history(run):
     return int(((read_json(run.config) or {}).get("run") or {}).get("feature_history", 0))
 
 
+PLAN_HINT = (" (a network without the plan input plays a plan-input benchmark widened: python -m rmlearn.migrate "
+             "CHECKPOINT --plan-input --tables <the run's tables> --out WIDE.pt --export WIDE, docs/rmtrain.md §1.4)")
+
+
+def run_plan_input(run):
+    """Whether the run has the plan input (model.plan_input of its config)."""
+    return bool(((read_json(run.config) or {}).get("model") or {}).get("plan_input", False))
+
+
 def run_from_args(run, a):
     history = run_feature_history(run) if a.feature_history is None else a.feature_history
-    extra = ["--feature-history", str(history)] if history > 0 else []
+    plan = run_plan_input(run) if getattr(a, "feature_plan", None) is None else a.feature_plan
+    extra = (["--feature-history", str(history)] if history > 0 else []) + (["--feature-plan"] if plan else [])
     pol = [p for p in a.policies.split(",") if p] if a.policies else None
     focus = [f for f in a.focus.split(",") if f] if a.focus else None
     run_benchmark(run, pol, a.label, a.matches, a.actors, a.seed, a.engine, extra, a.wait,

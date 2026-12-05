@@ -487,9 +487,17 @@ def format_status(d):
             e = m[key]
             L.append("%s @ step %s, %s ago: %s" % (key, e.get("step"), _dur(now - e.get("time", now)),
                                                    ", ".join("%s %s" % (f, _n(e.get(f))) for f in fields if f in e)))
+            if key == "rnad_step" and e.get("plan"):
+                p = e["plan"]
+                L.append("  plan steps: %s trained on, reserve share %s, entropy %s, NeuRD loss %s" % (
+                    p.get("steps"), _n(p.get("reserve_share")), _n(p.get("entropy")), _n(p.get("loss_nerd"))))
             if key == "rnad_step" and "value_mse_first_sight" in e:
                 L.append("  value MSE: first sight %s, after the update %s, gap %s" % (
                     _n(e.get("value_mse_first_sight")), _n(e.get("value_mse_after")), _n(e.get("value_mse_gap"))))
+    if d.get("plans"):
+        from .plans import format_line
+        L.append("plans (the training actors' last %d seat-games): %s" % (d["plans"]["games"],
+                                                                         format_line(d["plans"])))
     sx = d.get("sb_explore")
     if sx and (d.get("phase") in ("B4", "B5") or sx.get("explored_phases") or sx.get("policy_phases")):
         L.append(sb_status_line(sx))

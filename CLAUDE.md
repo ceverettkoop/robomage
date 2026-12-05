@@ -983,7 +983,12 @@ handshake JSON, the shared region, request / response layouts.
   ([`docs/rmtrain.md`](docs/rmtrain.md)); checks `learn/check_rmtrain.py` (`--smoke`: a tiny run)
 - `learn/rmlearn/migrate.py` — checkpoints of an earlier layout onto the current one, by name (`--run`: a
   run's `ckpt/`, the originals kept in `ckpt.v1/`; `docs/rmtrain.md` §1.2); `learn/open_vocab_acceptance.py`
-  — its acceptance against S0's fixtures (`full`, the gate's `gate`, `inputs`)
+  — its acceptance against S0's fixtures (`full`, the gate's `gate`, `inputs`). `--plan-input`: a network
+  without the plan input widened to it (`model.widen_plan_input`, bit for bit the same at every engine
+  decision) and exported on the plan spec (`docs/rmtrain.md` §1.3; a run's `model.plan_input` widens a
+  `run.start_from` checkpoint itself); `learn/plan_input_acceptance.py` — its acceptance on recorded matches
+- `learn/rmlearn/plans.py` — the plan input's tallies: the training actors' recent plans (`rmtrain status`)
+  and a benchmark's plans per policy, deck and card (results lines and the logs' `PLAN` lines)
 - `learn/ablate.py` (`rmlearn/ablation.py`, `rmlearn/ablation_plot.py`) — ablations of a network's card
   inputs over a seeded sample of a run's recorded decisions: `identity` (a card's id row replaced by the
   unknown-card vector), `properties` (groups of card / text / ability / part table columns replaced),

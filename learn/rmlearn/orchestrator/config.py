@@ -12,8 +12,8 @@ override may set only known keys, with the default's type (an int where a float 
 accepted; a list's items are not typed beyond being scalars or lists). ``LIVE`` names the keys
 ``rmtrain set`` may change on a running run; the others are read once at start (a resumed run reads
 its resolved ``config.json``, so ``start --set`` changes them for the resumed run), but for ``FIXED``,
-the keys fixed when the run is created (``run.feature_history``, ``model.pointer_links``), which a
-resume refuses to change.
+the keys fixed when the run is created (``run.feature_history``, ``model.pointer_links``,
+``model.plan_input``), which a resume refuses to change.
 """
 
 import copy
@@ -52,7 +52,7 @@ SPEC = {
         ("status_every_s", 2.0, "how often status.json is rewritten"),
         ("start_from", "", "a BC checkpoint (model.save_checkpoint, e.g. another run's ckpt/bc-final.pt): the run "
          "starts at B3, R-NaD seeded from it (B0–B2 skipped; the model's config is the checkpoint's but for "
-         "model.id_dropout, omniscient_critic, critic_layers and pointer_links, the run's)"),
+         "model.id_dropout, omniscient_critic, critic_layers, pointer_links and plan_input, the run's)"),
         ("feature_history", 0, "the recent-event history tokens (docs/featurizer.md §3.7), at most N events (0: off): "
          "the tables' spec (rmfeat --history) and every engine the run starts (--feature-history: the actors' "
          "trajectories and nn: / nn:remote: agents, evaluations, the ladder, the exploiter, rmtrain bench). Fixed "
@@ -109,6 +109,13 @@ SPEC = {
          "pending.source object (their final token states; rmlearn/model.py PointerHead). Fixed when the run is "
          "created; on over a run.start_from checkpoint without it, R-NaD starts from that network widened with "
          "zero link weights (the same policy)"),
+        ("plan_input", False, "the plan input (docs/featurizer.md §3.8, docs/plan_input_plan.md): the tables' spec "
+         "(rmfeat --plan), every engine the run starts (--feature-plan: the actors' nn: agents take a plan step at "
+         "each plan point, evaluations, the ladder, the exploiter, rmtrain bench) and the network (a key bias per "
+         "plan type, rmlearn/model.py Encoder). Fixed when the run is created; on over a run.start_from checkpoint "
+         "without it, R-NaD starts from that network widened (model.widen_plan_input: the plan input's weights "
+         "zero, its key bias closed: the same policy at every engine decision, uniform at a plan step; "
+         "docs/rmtrain.md §1.4)"),
     ],
     "replay": [
         ("max_decisions", 4_000_000, "the window's decisions"),
@@ -312,7 +319,7 @@ LIVE = {
 }
 
 # Keys fixed when the run is created: a resume (``start --set``) may not change them.
-FIXED = {"run.feature_history", "model.pointer_links"}
+FIXED = {"run.feature_history", "model.pointer_links", "model.plan_input"}
 
 # Live keys the GPU process applies (the others are the orchestrator's).
 GPU_LIVE = {"bc.lr", "bc.report_every", "bc.eval_every", "rnad.eta", "rnad.learning_rate",
@@ -564,16 +571,22 @@ def feature_history(cfg):
     return int(cfg["run"].get("feature_history", 0))
 
 
+def plan_input(cfg):
+    """Whether the run has the plan input (model.plan_input)."""
+    return bool(cfg["model"].get("plan_input", False))
+
+
 def engine_feature_args(cfg):
-    """The engine flags every engine process of the run takes: ``--feature-history N`` when on."""
+    """The engine flags every engine process of the run takes: ``--feature-history N`` and
+    ``--feature-plan`` when on."""
     n = feature_history(cfg)
-    return ["--feature-history", str(n)] if n > 0 else []
+    return (["--feature-history", str(n)] if n > 0 else []) + (["--feature-plan"] if plan_input(cfg) else [])
 
 
 def rmfeat_feature_args(cfg):
-    """The rmfeat flags of the run's tables export: ``--history N`` when on."""
+    """The rmfeat flags of the run's tables export: ``--history N`` and ``--plan`` when on."""
     n = feature_history(cfg)
-    return ["--history", str(n)] if n > 0 else []
+    return (["--history", str(n)] if n > 0 else []) + (["--plan"] if plan_input(cfg) else [])
 
 
 def parse_live(key, text):

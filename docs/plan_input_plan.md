@@ -152,8 +152,20 @@ each keyed on the new inputs (rule file `learn/weight_edits/reserve.json`):
   cards cast at the opponent's end step or in response in at least half of plans, casts per game of the
   reserved cards within 10% of the base network's, stranded (game, card) pairs under twice its, win rate
   against the base network no worse than −0.01.
-- **Then** a 12-hour run from the seed and a 12-hour control from the base network widened and not seeded with the
-  same seed and settings, both benched and measured the same way. The control is what `hold2-12h` lacked.
+- **The control network.** Widening closes the plan types' attention keys (`encoder.plan_key_bias` at the
+  padding value, §8 stage 3), and a closed key passes no gradient: a run from the widened network could
+  learn the plan step and the `reserve_margin` column but never the plan token's effect on other tokens. So
+  the control is not the bare widened network. The seed is made in two parts: **opened** (the plan types'
+  keys opened and their embeddings set, the same in both networks, its distance from the widened network
+  measured and kept small) and **rules** (the five rules' units). The seeded network has both, the control
+  only the first, so the two start with the same capacity to read a plan and differ in the rules alone.
+- **Then** a 12-hour run from the seeded network and a 12-hour run from the control with the same seed and
+  settings, both benched and measured the same way. The control is what `hold2-12h` lacked.
+- **Benches are played afresh.** `bin/release` was rebuilt on 2026-12-05; the binary that played every
+  earlier run and bench was built on 2026-11-21 before 937ba530 (the "may search" effects ask first), so
+  its logs do not all replay on today's engine (38 of 240 diverged) and its matches are not today's. Every
+  arm of a comparison (the base, the control, the seeded network, the two trained networks) is benched
+  again on today's engine, each widened to the plan spec, which one engine process needs (§8 stage 3).
 
 ## 7. Logging and inspection
 
@@ -210,8 +222,33 @@ Each stage ends with `make check` green and a commit. Estimates are rough.
    is `| plan step: …` with one row a line; the results counters are per seat (`plans_a`, `plans_cast_end_step_a`,
    …) and add `plans_cast_own_turn` and `plans_left_hand`; the actor-loop cases are in the `actor` tier (they
    need `robomage_nn`), not `actorloop`.
-3. Model option, checkpoint widening, export; the bit-for-bit acceptance and the mirror bench. 1–2 days.
-4. Learner metrics, `rmtrain` status and bench columns, `check_rmtrain.py --smoke` with the option on. 1–2 days.
+3. ~~Model option, checkpoint widening, export; the bit-for-bit acceptance and the mirror bench. 1–2 days.~~
+   Done: `ModelConfig.plan_input` / `model.plan_input` (fixed at creation; `--plan` for the tables,
+   `--feature-plan` for every engine, the start check, `rmtrain bench`, `rmlearn.evaluate` / `sprt` / `corpus`),
+   `model.widen_plan_input` (wired into `run.start_from`, `RNaDLearner.from_bc_checkpoint` and
+   `python -m rmlearn.migrate --plan-input`), `learn/plan_input_acceptance.py`, `check.py` / `check_rnad.py`
+   cases (`docs/rmtrain.md` §1.3). Deviation from §5: zero embeddings alone are not invisible (LayerNorm of a
+   zero vector is its bias, so a zero token still has a key and a value and joins the mean and attention
+   pools), so the option adds a key bias per plan type, layer and head (`encoder.plan_key_bias`, [2, layers,
+   heads], 0 in a fresh network) and keeps the plan types out of the summary; widening sets the key bias to
+   −30000 (the padding's mask). The result is exact, not close: on 202 of the first 240 logs of
+   `runs/hold2-12h/bench/end-vs-final.ts.pt/final` (81,497 seat decisions; 27,041 with a plan in force under
+   `--plan-policy first`), the widened network's logits and value equal the source's bit for bit with no plan and
+   with plans forced, and at the benched seat's 33,669 decisions the argmax is the logged reply for the source and
+   under both. The other 38 logs fail `--replay` ("replay diverged") with the engine from before stage 1 as
+   well: not this work's. A closed key gets no gradient, so training does not open it (the plan token's
+   influence is the seed edit's, stage 7); the plan options' rows and the margin column do train. One engine
+   process holds one spec, so a mirror bench of an old export against a plan-input policy uses the old one's
+   widened export, the same policy at every engine decision. Saved: `runs/hold2-12h/final-model.pt` (the
+   learner's network at step 5251), `runs/plan-input/base-widened.{pt,ts.pt,pt2}`, `runs/plan-input/tables/`.
+4. ~~Learner metrics, `rmtrain` status and bench columns, `check_rmtrain.py --smoke` with the option on. 1–2 days.~~
+   Done: plan steps go through v-trace, NeuRD, the value loss, the regularisation policies and their smoothing,
+   and the fine-tuning projection as decisions do (reward 0, the same seat next); BC labels skip them; the
+   learner's `decisions` count them (the results lines' `decisions` do not). `rnad_step`'s `plan` block (steps,
+   reserve share, entropy, NeuRD loss), `status.json`'s `plans` (the training actors' last 400 seat-games:
+   plans per game, outcome shares), the benchmark's Plans section (per policy, per deck, per card from the logs'
+   `PLAN` lines; `rmlearn/plans.py`), `check_rmtrain.py --smoke --plan-input`. The existing checks needed no
+   change for the fine-tuning defaults.
 5. Command-line logging (§7's engine items), weight map. 1 day.
 6. Workbench: index, Table, Inspector, Game Log first; Policy Compare, Simulate, Play after. 3–5 days.
 7. The seed edit and its checks (§6). 2–3 days.

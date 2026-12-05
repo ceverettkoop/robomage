@@ -96,6 +96,9 @@ class ModelConfig:
     critic_layers: int = 2    # the omniscient critic's encoder depth
     pointer_links: bool = False   # the pointer head reads each row's menu.source and the decision's
     #                               pending.source tokens' final states (PointerHead)
+    plan_input: bool = False      # the plan input's tokens (docs/featurizer.md §3.8; tables exported with
+    #                               rmfeat --plan): a learned key bias per plan type, layer and head
+    #                               (Encoder.plan_key_bias), the plan types out of the summary
 
     def to_dict(self):
         return asdict(self)
@@ -175,7 +178,8 @@ class Layer(nn.Module):
     def forward(self, x, rel_idx, rel_vals, key_bias):
         """`rel_idx` [B, 2R]: the flat score cell (row · N + column) of each relation's bias;
         `rel_vals` [B, 2R, H]: this layer's bias there (0 for a padded relation); `key_bias`
-        [B, 1, 1, N]: 0 at a real key, MASK at a padded one."""
+        [B, 1, 1, N] (or per head [B, H, 1, N]): 0 at a real key, MASK at a padded one (plus, with the
+        plan input, the plan types' key bias)."""
         b, n, d = x.shape
         h = self.heads
         dh = self.dh
@@ -201,7 +205,7 @@ class Layer(nn.Module):
             q, k, v = qkv[0], qkv[1], qkv[2]
             pad = torch.zeros(b, h, n, self.ext - dh - 1, dtype=q.dtype, device=q.device)
             qa = torch.cat([q * self.scale, torch.ones_like(q[:, :, :, :1]), pad], -1)
-            ka = torch.cat([k, key_bias.to(k.dtype).view(b, 1, n, 1).expand(b, h, n, 1), pad], -1)
+            ka = torch.cat([k, key_bias.to(k.dtype).reshape(b, -1, n, 1).expand(b, h, n, 1), pad], -1)
             att = torch.matmul(qa, ka.transpose(-1, -2))
             att.view(b, h, n * n).scatter_add_(2, rel_idx.unsqueeze(1).expand(b, h, r2),
                                                rel_vals.to(att.dtype).permute(0, 2, 1))
@@ -249,16 +253,65 @@ class TokenEmbed(nn.Module):
         return x + Fn.embedding_bag(idx, table, mode="sum", padding_idx=0).view(b, n, -1)
 
 
-class Encoder(nn.Module):
-    """Token embedding + the entity transformer: [B, N, d] token states."""
+KEY_MASK = -30000.0     # a padded key's score bias: its attention weight is exactly 0
+PLAN_KEY_CLOSED = KEY_MASK   # widen_plan_input's plan key bias: the plan tokens attended to by no token
 
-    def __init__(self, spec, d: int, heads: int, layers: int, ff: int):
+
+class Encoder(nn.Module):
+    """Token embedding + the entity transformer: [B, N, d] token states.
+
+    **The plan input** (`plan_types`: the spec's plan and plan-option type ids; ``ModelConfig.plan_input``):
+    ``plan_key_bias`` [len(plan_types), layers, heads] is added, per layer and head, to the attention
+    score of every key of a plan type (0 at initialisation: attended like any token), and the plan types
+    are left out of the summary (``summary_mask``). At ``PLAN_KEY_CLOSED`` (``widen_plan_input``) a plan
+    token's attention weight is exactly 0 in every row, so no other token's state, the summary or the
+    value depend on it: a network widened from one without the plan input computes, at every decision,
+    what it computed without the plan tokens. A closed key gets no gradient (its weight is 0), so only
+    an edit opens it."""
+
+    def __init__(self, spec, d: int, heads: int, layers: int, ff: int, plan_types: Tuple[int, ...] = ()):
         super().__init__()
         self.embed = TokenEmbed(spec, d)
         self.n_rel = spec.n_rel
         self.heads = heads
         self.layers = nn.ModuleList([Layer(d, heads, ff, spec.n_rel) for _ in range(layers)])
         self.ln_f = nn.LayerNorm(d)
+        self.plan_on = len(plan_types) > 0
+        slot = torch.full((spec.n_types,), -1, dtype=torch.int64)
+        for i, t in enumerate(plan_types):
+            slot[int(t)] = i
+        # Per token type id its plan type's row of plan_key_bias, -1 for any other type.
+        self.register_buffer("plan_slot", slot, persistent=False)
+        if self.plan_on:
+            self.plan_key_bias = nn.Parameter(torch.zeros(len(plan_types), layers, heads))
+        else:
+            self.register_buffer("plan_key_bias", torch.zeros(0, layers, heads), persistent=False)
+
+    def key_biases(self, tok_type, tok_mask, dtype: torch.dtype = torch.float32) -> List[torch.Tensor]:
+        """Per layer the additive key bias of its attention scores: [B, 1, 1, N] (``KEY_MASK`` at a
+        padded key, 0 at a real one), or with the plan input [B, H, 1, N] (plus a plan type's
+        ``plan_key_bias`` at its tokens)."""
+        b, n = tok_type.shape
+        key_bias = ((~tok_mask).to(dtype) * -30000.0).view(b, 1, 1, n)      # KEY_MASK
+        out: List[torch.Tensor] = []
+        if not self.plan_on:
+            for _ in self.layers:
+                out.append(key_bias)
+            return out
+        slot = self.plan_slot[tok_type]                                        # [B, N]
+        rows = torch.cat([self.plan_key_bias, torch.zeros_like(self.plan_key_bias[:1])], 0)
+        per = rows.to(dtype)[torch.where(slot >= 0, slot, torch.full_like(slot, rows.shape[0] - 1))]   # [B, N, L, H]
+        i = 0
+        for _ in self.layers:
+            out.append(key_bias + per[:, :, i, :].permute(0, 2, 1).unsqueeze(2))
+            i += 1
+        return out
+
+    def summary_mask(self, tok_type, tok_mask):
+        """The tokens the summary pools: the real ones, but for the plan types with the plan input."""
+        if not self.plan_on:
+            return tok_mask
+        return tok_mask & (self.plan_slot[tok_type] < 0)
 
     def forward(self, tok_type, tok_num, tok_cat, tok_mask, rel, rel_mask, extra):
         """`extra` [B, N, d]: the gathered card and ability parts (plus anything else per token)."""
@@ -276,11 +329,11 @@ class Encoder(nn.Module):
         for layer in self.layers:
             tables.append(layer.rel_bias.weight)
         rel_vals = Fn.embedding(rows, torch.cat(tables, 1)) * rel_mask.repeat(1, 2).unsqueeze(-1).to(x.dtype)
-        key_bias = ((~tok_mask).to(x.dtype) * -30000.0).view(b, 1, 1, n)
+        key_bias = self.key_biases(tok_type, tok_mask, x.dtype)
         h = self.heads
         i = 0
         for layer in self.layers:
-            x = layer(x, rel_idx, rel_vals[:, :, i * h:(i + 1) * h], key_bias)
+            x = layer(x, rel_idx, rel_vals[:, :, i * h:(i + 1) * h], key_bias[i])
             i += 1
         return self.ln_f(x)
 
@@ -381,6 +434,14 @@ def link_relation_types(spec):
     if bad:
         raise ValueError("pointer_links: the spec has no single %s relation type" % " / ".join(bad))
     return ids[LINK_RELATIONS[0]][0], ids[LINK_RELATIONS[1]][0]
+
+
+def plan_types(spec):
+    """(plan, plan_option): the spec's plan input token type ids (docs/featurizer.md §3.8), by name from
+    its ``plan`` key; ValueError when the spec has none (tables exported without ``rmfeat --plan``)."""
+    if not spec.plan_types:
+        raise ValueError("plan_input: the spec has no plan input (export the tables with rmfeat --plan)")
+    return spec.plan_types
 
 
 class ValueHead(nn.Module):
@@ -578,7 +639,8 @@ class RMNet(nn.Module):
         if d % cfg.heads:
             raise ValueError("d %d is not a multiple of heads %d" % (d, cfg.heads))
         self.cards = CardRows(tables, d)
-        self.encoder = Encoder(spec, d, cfg.heads, cfg.layers, cfg.ff_mult * d)
+        self.encoder = Encoder(spec, d, cfg.heads, cfg.layers, cfg.ff_mult * d,
+                               plan_types(spec) if cfg.plan_input else ())
         self.summary = Summary(d)
         self.pointer = PointerHead(d, link_relation_types(spec) if cfg.pointer_links else (-1, -1))
         self.value = ValueHead(d)
@@ -596,7 +658,7 @@ class RMNet(nn.Module):
         none of them)."""
         extra = self.cards.gather(tok_card, tok_ability, self.cfg.id_dropout)
         x = self.encoder(tok_type, tok_num, tok_cat, tok_mask, rel, rel_mask, extra)
-        g = self.summary(x, tok_mask)
+        g = self.summary(x, self.encoder.summary_mask(tok_type, tok_mask))
         out = {"logits": self.pointer(x, g, act_tok, act_mask, rel, rel_mask), "value": self.value(g), "summary": g}
         if self.cfg.aux_heads and aux:
             out.update(self.aux(g))
@@ -719,7 +781,7 @@ class InferencePolicy(nn.Module):
                 act_mask):
         extra = gather_folded(tok_card, tok_ability, self.folded_rows, self.ability_index, self.slot_at, self.K)
         x = self.encoder(tok_type, tok_num, tok_cat, tok_mask, rel, rel_mask, extra)
-        g = self.summary(x, tok_mask)
+        g = self.summary(x, self.encoder.summary_mask(tok_type, tok_mask))
         return self.pointer(x, g, act_tok, act_mask, rel, rel_mask), self.value(g)
 
 
@@ -840,6 +902,48 @@ def widen_pointer_links(sd, held, cfg, what):
                          "cannot hold it" % what)
     w = sd[POINTER_FC1]
     return dict(sd, **{POINTER_FC1: torch.cat([w, torch.zeros_like(w)], 1)})
+
+
+PLAN_KEY_BIAS = "encoder.plan_key_bias"
+
+
+def widen_plan_input(sd, held, cfg, spec, what):
+    """`sd`, the state_dict of a network of config `held` (a ``ModelConfig`` or its dict), for an RMNet
+    of config `cfg` over `spec` (a plan spec): with ``plan_input`` off in `held` and on in `cfg`, the
+    plan input's learned positions (``spec.plan_positions``: the plan and plan-option types' embedding
+    rows, their categorical slots' rows and numeric columns, the menu's ``reserve_margin`` column of the
+    numeric projection, every layer's relation-bias rows of plan.card and plan_option.card both ways)
+    set to zero and ``encoder.plan_key_bias`` added at ``PLAN_KEY_CLOSED``: the network computes the
+    source's logits and value at every engine decision, a plan in force or not, and is uniform over a
+    plan step's rows (Encoder's docstring). The same flag in both, `sd` as it is; on in `held` and off
+    in `cfg` refused (ValueError naming `what`). A new dict, the changed tensors new."""
+    def on(c):
+        return bool((c if isinstance(c, dict) else c.to_dict()).get("plan_input", False))
+    if on(held) == on(cfg):
+        return sd
+    if on(held):
+        raise ValueError("%s: its network reads the plan input (model.plan_input on); a model without it cannot "
+                         "hold it" % what)
+    c = cfg if isinstance(cfg, dict) else cfg.to_dict()
+    pos = spec.plan_positions()
+    out = dict(sd)
+
+    def zeroed(name, rows=None, cols=None):
+        t = out[name].clone()
+        if rows is not None:
+            t[torch.tensor(rows, dtype=torch.int64)] = 0
+        if cols is not None:
+            t[:, torch.tensor(cols, dtype=torch.int64)] = 0
+        out[name] = t
+
+    zeroed("encoder.embed.type_emb.weight", rows=pos["types"])
+    zeroed("encoder.embed.cat_emb.weight", rows=[i for a, b in pos["categorical"] for i in range(a, b)])
+    zeroed("encoder.embed.num_proj.weight", cols=pos["numeric"])
+    for i in range(int(c["layers"])):
+        zeroed("encoder.layers.%d.rel_bias.weight" % i,
+               rows=[r for x in pos["relations"] for r in (x, x + int(spec.n_rel))])
+    out[PLAN_KEY_BIAS] = torch.full((len(pos["types"]), int(c["layers"]), int(c["heads"])), PLAN_KEY_CLOSED)
+    return out
 
 
 def save_checkpoint(model, path, extra=None):

@@ -30,7 +30,8 @@ A layout change (not a vocab expansion) migrates the checkpoints first: §1.2.
   `--set`, validated (an unknown key, wrong type or bad value is refused by name), written as
   `config.json` (the live, resolved config) and `config.toml` (as created, documented).
 - An existing run is **resumed** from its `config.json` (`--config` refused; `--set` may change any
-  key, also non-live ones such as `model.*`, at your own risk — but not `run.feature_history`). Phase
+  key, also non-live ones such as `model.*`, at your own risk — but not `run.feature_history`,
+  `model.pointer_links` or `model.plan_input`, fixed at creation). Phase
   and stage come from `state.json`, the GPU process reloads the last checkpoint, the actors start
   after their last match. A finished run (phase `done`) is refused.
 - Detached (default): `systemd-run --user --unit=rmtrain-<name>-<hash>` with
@@ -51,7 +52,8 @@ A layout change (not a vocab expansion) migrates the checkpoints first: §1.2.
   every export of `state.json` is queued again from its checkpoint, the evaluations' and live exports
   removed (remade on demand), and a `tables_changed` metrics line written. An external `run.tables`
   directory is exempt from both checks. Both kinds of tables must be of the run's
-  `run.feature_history` (their `spec.json`'s `history`), else the start stops.
+  `run.feature_history` (their `spec.json`'s `history`) and `model.plan_input` (its `plan`), else the
+  start stops.
 
 ### 1.1 Adding decks: `rmtrain retable <run>` and `rmtrain add-decks <run>`
 
@@ -144,6 +146,45 @@ tables as `tables.<old spec_hash>/` outside the lineage, so the window takes no 
 layout. A single file: `python -m rmlearn.migrate OLD.pt --tables DIR [--seen IDS] --out NEW.pt`.
 Its acceptance check is `learn/open_vocab_acceptance.py` (the gate's `actor` tier runs a subset).
 
+### 1.3 The plan input from a checkpoint without it
+
+`model.plan_input` (§3; `docs/plan_input_plan.md`) is fixed when a run is created; its tables are
+exported with `rmfeat --plan` and every engine it starts runs with `--feature-plan`. The plan spec has
+the same sizes as the spec without it (every plan position is within the layout registry's
+capacities), so a network without the plan input loads on plan tables unchanged, and the change is a
+**widening**, not a migration (`model.widen_plan_input`):
+
+- the plan input's learned positions — the `plan` and `plan_option` types' embedding rows, their
+  categorical rows and numeric columns, the menu's `reserve_margin` column of the numeric projection,
+  every layer's relation-bias rows of `plan.card` and `plan_option.card` both ways — set to zero;
+- the network's key bias per plan type, layer and head (`encoder.plan_key_bias`, [2, layers, heads])
+  set **closed** (−30000, the padding's mask): no token attends to a plan or plan-option token, and
+  the summary (the mean and the attention pool) never reads them.
+
+The widened network computes the source's logits and value **bit for bit** at every engine decision,
+with a plan in force or not (the plan token takes a padded slot's place with the same mask value; the
+`reserve_margin` column is zero), and is uniform over a plan step's rows (identical inputs; at argmax
+it makes no plan). A closed key gets no gradient (its attention weight is exactly 0), so training does
+not open it: a widened network learns plan steps (the options' rows through their embeddings and
+relation biases) and the margin (its column), not the plan token's own influence on other tokens. A
+fresh network (`model.plan_input` on from the start) has the key bias at 0 and learns it.
+
+- **A run** with `model.plan_input = true` and `run.start_from` a checkpoint without it starts R-NaD
+  from that network widened (the GPU process, `RNaDLearner.from_bc_checkpoint`); the target and
+  regularisation networks are widened with it.
+- **A file**: `python -m rmlearn.migrate SRC.pt --plan-input --tables PLAN_TABLES --out WIDE.pt
+  [--export PREFIX --formats ts,pt2]` (SRC a model checkpoint or an R-NaD learner state; the widened
+  network read back equal; `extra.widened` records the source, its sha256 and the spec).
+- **Benchmarks across the option**: an engine process featurizes with one spec (`--feature-plan` is
+  process-wide, and an `nn:` export loads only on its own spec hash), so a policy without the plan
+  input plays in a plan-input benchmark (or against a plan-input policy) as its widened export, the
+  same policy at every engine decision. `rmtrain bench` refuses an export of another spec, naming the
+  command.
+
+The acceptance on recorded matches is `learn/plan_input_acceptance.py` (the source and widened networks
+on the matches' decisions featurized without a plan, with none made and with the first candidate
+reserved at every plan point; the benched seat's argmax against the logged replies).
+
 ## 2. Inspecting and steering
 
 Every command but `start`, `defaults` and the file-only cases talks to the orchestrator over its
@@ -152,7 +193,7 @@ stay under 108 bytes): one JSON request per connection, one JSON reply (`orchest
 
 | Command | What |
 |---|---|
-| `status <run> [--json]` | phase and stage, hold / pause, phase progress, games and decisions (and per second over the last minute), actor health, the GPU process (mode, inference server stats: rows/s, batch mean, queue p99, clients, served policies and versions; GPU memory; the replay window), the latest metrics of each kind, evaluations running / queued / last (subject, version, options; an error when failed), sideboard exploration in B4–B5 (§6.1), findings (§7), the last checkpoint, recent transitions, the fatal-stop count (§5). When not running: the same from `status.json` and `state.json`, marked NOT RUNNING (FAILED after a crash loop, with the last fatal message and the resume command) |
+| `status <run> [--json]` | phase and stage, hold / pause, phase progress, games and decisions (and per second over the last minute), actor health, the GPU process (mode, inference server stats: rows/s, batch mean, queue p99, clients, served policies and versions; GPU memory; the replay window), the latest metrics of each kind (with the plan input, `rnad_step`'s `plan` block: the plan steps trained on, their reserve share, π's entropy at them, their part of the NeuRD loss), the training actors' plans over their last 400 seat-games (`plans`: plans per game, outcome shares; `rmlearn/plans.py`), evaluations running / queued / last (subject, version, options; an error when failed), sideboard exploration in B4–B5 (§6.1), findings (§7), the last checkpoint, recent transitions, the fatal-stop count (§5). When not running: the same from `status.json` and `state.json`, marked NOT RUNNING (FAILED after a crash loop, with the last fatal message and the resume command) |
 | `tail <run> [component] [-n N] [--no-follow]` | `orchestrator` (default), `gpu`, `export`, `metrics`, `evals`, `a<k>` (an actor), `actors`, `all` |
 | `pause <run>` | actors stopped (SIGTERM: a match in progress is written off; not SIGSTOP, since the engine's teacher and server timeouts are wall-clock), learner stops stepping, evaluations stopped and queued again. Kept across restarts |
 | `resume <run>` | undoes `pause` |
@@ -195,7 +236,7 @@ policy), `rnad.push_every`, `rnad.report_every`, `rnad.games_per_step`, `rnad.va
 | `run.gpu_lock`, `run.gpu_lock_wait` | `/tmp/rm-gpu.lock`, false | the flock the GPU process holds; fail at once or wait |
 | `run.restart_on_failure`, `run.restart_delay_s` | true, 60 | systemd's restart of a failed run |
 | `run.crash_loop_fatals` | 3 | fatal stops in a row without progress before exit status 4 (not restarted; 0: never; §5) |
-| `run.start_from` | `""` | a BC checkpoint (e.g. another run's `ckpt/bc-final.pt`): start at B3 from it, B0–B2 skipped, its model config but for the run's `model.id_dropout`, `omniscient_critic`, `critic_layers` and `pointer_links` |
+| `run.start_from` | `""` | a BC checkpoint (e.g. another run's `ckpt/bc-final.pt`): start at B3 from it, B0–B2 skipped, its model config but for the run's `model.id_dropout`, `omniscient_critic`, `critic_layers`, `pointer_links` and `plan_input` |
 | `run.latest` | true | every fixed point and `final` the run exports is also written into the runs root's `latest/` (§4.1); false: never (the checks' runs and the smoke set it false) |
 | `run.feature_history` | 0 | recent-event history tokens (`docs/featurizer.md` §3.7), at most N events (0: off). Fixed at creation (not live; a resume changing it is refused). Passed to the tables export (`--history N`, at start and in `retable`) and every engine the run starts (`--feature-history N`: training, evaluation, ladder and exploiter actors; `rmtrain bench`'s default). Changes the spec hash, not the layout hash: a checkpoint of either setting can start a run (`run.start_from`); the window keeps only the tables' spec; exports are rebuilt per setting |
 | `league.decks` / `league.pairs` | the eleven decks of `config.py`'s `LEAGUE` (not read from `decks/league/`; add others with `add-decks`) / every pair | matchups and weights (`[[a, b, w], …]`, naming exactly `league.decks`); never a `heldout/` deck; live |
@@ -209,6 +250,7 @@ policy), `rnad.push_every`, `rnad.report_every`, `rnad.games_per_step`, `rnad.va
 | `actors.restart_delay_s`, `crash_loop_restarts`, `crash_loop_window_s`, `max_backoff_s` | 2, 5, 300, 600 | actor crash handling (§5) |
 | `model.d`, `heads`, `layers`, `id_dropout`, `omniscient_critic` | 192, 4, 4, 0.1, false | `ModelConfig`. `id_dropout`: probability a card slot reads the unknown-card vector in training (the path an unseen card plays; 0.2–0.25 for runs meant to generalise to unseen decks); a training lever, not part of the contract; applies to a resumed model and a `run.start_from` checkpoint |
 | `model.pointer_links` | false | `ModelConfig.pointer_links`: the pointer head also reads, per menu row, the final token state of its `menu.source` object and of the decision's `pending.source` object (and their product), each zero when absent; the link tokens come from `rel` inside the model, so the contract's inputs are unchanged. Fixed at creation (a resume changing it is refused). On over a `run.start_from` checkpoint without it, R-NaD starts from that network widened with zero link weights (`model.widen_pointer_links`: the same logits and value); a checkpoint with it cannot start a run without it |
+| `model.plan_input` | false | the plan input (`docs/featurizer.md` §3.8, `docs/plan_input_plan.md`): the tables exported with `rmfeat --plan` (at start and in `retable`), every engine the run starts with `--feature-plan` (training, evaluation, ladder and exploiter actors; `rmtrain bench`'s default), so the actors' `nn:` agents take a plan step at each plan point; the network with a key bias per plan type (`Encoder`). Fixed at creation (a resume changing it is refused; the start check refuses tables of the other spec). On over a `run.start_from` checkpoint without it, R-NaD starts from that network widened (§1.3: the same logits and value at every engine decision); a checkpoint with it cannot start a run without it |
 | `replay.max_decisions`, `replay.max_gb` | 4M, 40 | the window (BC's and R-NaD's) |
 | `replay.heldout_fraction` | 0.05 | BC's held-out games |
 | `replay.max_decision_tokens` | 640 | the window leaves out a whole episode with a decision of more seat tokens (menu included; 0: no cap; live: applies to episodes ingested from then on, a lowered cap drops window episodes over it). Each is logged once in `gpu.log` and counted (`skipped_oversize`, `oversize_max_tokens` in `bc_eval`, `rnad_step`, `status`; `bc_train`'s `window_skipped_oversize`). Actors still play such games (§5 Memory) |
@@ -541,7 +583,8 @@ learn/rmtrain bench r1 --opponent scripted:hard+sb       # against the sideboard
   sides`. Every policy uses the same seed, actor ids and per-actor match count, so all meet the same
   deck pairs, seats and game seeds (common random numbers). At 480 matches over the 55 league pairs
   a deck is the policy's in ~48 matches: about ±0.09 (two match-clustered SEs) per deck, ±0.03
-  overall. `--engine` (default `bin/release/robomage_nn`), `--feature-history` (default the run's).
+  overall. `--engine` (default `bin/release/robomage_nn`), `--feature-history` and `--feature-plan` /
+  `--no-feature-plan` (default the run's: every policy and an export opponent are of one spec, §1.3).
 - **Decks** (`--decks`, `--focus`). Every pair of the listed decks: comma-separated `league` (every
   deck of `decks/league/`, `LEAGUE`'s first), `heldout` (every deck of `decks/heldout/`) or single
   decks (`x` = `league/x`, `heldout/x`); `--focus D[,…]` keeps only pairs holding one of them
@@ -576,6 +619,13 @@ learn/rmtrain bench r1 --opponent scripted:hard+sb       # against the sideboard
   line's `first` (without it, the previous game's loser; the same player after a draw). Card names
   compare by front face, accents folded. Explored phases and games 2–3 without `sb` are left out and
   counted.
+- **Plans** (a plan-input benchmark, `rmlearn/plans.py` `bench_tally`; `summary.json`'s per-policy
+  `plans`: `policy`, and `opponent` when it is an export; `summary.md`'s Plans section). Per policy
+  the **plans per game** (its seat-games) and the **outcome shares** of its plans (`cast_end_step`,
+  `cast_response`, `cast_own_turn`, `dropped`, `left_hand`: the results lines' `plans_*`,
+  `docs/actor.md` §4); from its kept decision logs' `PLAN` lines the **plan steps** and the **reserve
+  share** (plan steps choosing a card); **per deck** (the policy's) plans per game and reserve share;
+  **per card** the reserve counts (the most reserved twelve in `summary.md`).
 
 Read the per-deck tables before the overall rate: the league decks are far from even, so an overall
 rate near 0.5 can hide a policy that pilots the simple decks well and the complex ones badly.
@@ -611,6 +661,7 @@ learn/.venv/bin/python learn/check_rmtrain.py            # CPU, no engine, secon
 learn/.venv/bin/python learn/check_rmtrain.py --smoke    # GPU + bin/release: RMTRAIN-SMOKE: ok
 learn/.venv/bin/python learn/check_rmtrain.py --smoke --policy-eval remote   # the server path
 learn/.venv/bin/python learn/check_rmtrain.py --smoke --feature-history 32   # with run.feature_history
+learn/.venv/bin/python learn/check_rmtrain.py --smoke --plan-input           # only a short model.plan_input run
 ```
 
 The CPU checks cover: config parsing and validation; local evaluation (in-process specs, the save
@@ -629,7 +680,8 @@ the request split, ladder ratings; resume rollback (lost rungs, evaluations and 
 non-fresh episodes); evaluation subjects, failures, collisions and options; draws as findings; the
 benchmark (default policies, summary, sideboarding report, `--opponent`, `--decks`, `--focus`);
 `add-decks` and live `league.*`; `run.feature_history` (not live, resume refusal, the engines'
-and `rmfeat`'s flags, the start check, `bench`'s default); and `runs/latest` (the writer's files,
+and `rmfeat`'s flags, the start check, `bench`'s default); `model.plan_input` (the same, the plan
+window and the benchmark's plan tally from results lines and `PLAN` lines); and `runs/latest` (the writer's files,
 order, `latest.json` and sha256s, a learner state's network as `model.pt`, the last write winning;
 the export jobs that carry `--latest` and `run.latest` false writing nothing; the rebuild after a
 retable or a re-export; the reserved name refused by `start`, `status`, `retable` and the
@@ -649,4 +701,16 @@ episode left is of their spec. `--feature-history N` runs it with history N, the
 (`<run>-from`: three decks, R-NaD to step 20) started (`run.start_from`) from a checkpoint without
 history (`--start-from CKPT`, default a d 64 network over tables exported without history): the
 checkpoint accepted, an export of it refused (`spec_hash`), B0 → B3 → B4 with no fatal, its
-self-play episodes carrying history tokens. The smoke takes several minutes.
+self-play episodes carrying history tokens. The smoke takes several minutes. `--plan-input` runs
+instead only a short run (`runs/smoke-rmtrain-plan`, the same three decks, R-NaD to step 25) with
+`model.plan_input` from a checkpoint without it (`--start-from CKPT`, default a d 64 network over
+tables exported without it), widened by the GPU process: its tables of the plan spec, B0 → B3 → B4
+with no fatal, the actors' episodes of the plan spec with plan steps, `rnad_step`'s `plan` block,
+`status.json`'s `plans` and `rmtrain status`'s line, an export of the plan spec, no failed
+evaluation, and `rmtrain bench --matches 2` with each policy's plans in `summary.json`.
+
+The learner's own checks (`learn/check_rnad.py`) cover plan steps on fabricated plan tables: the
+widening bit for bit with and without a plan in force, uniform at a plan step, a step's `plan`
+block, the closed key bias left where it is, BC labels skipping plan steps; `learn/check.py
+--engine-dir` the same widening on a real game's decisions featurized on the plan spec and its
+exports.

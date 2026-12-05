@@ -2,6 +2,7 @@
 
     python -m rmlearn.migrate OLD.pt --tables NEW_TABLES [--seen IDS] --out NEW.pt [--old-tables DIR]
     python -m rmlearn.migrate --run runs/league24h-sb [--seen IDS] --tables NEW_TABLES [--keep v1]
+    python -m rmlearn.migrate SRC.pt --plan-input --tables PLAN_TABLES --out WIDE.pt [--export PREFIX --formats ts,pt2]
 
 **What moves.** A network's parameters are indexed by the layout (docs/featurizer.md §6.1): the
 token type rows of ``type_emb``, the categorical ids of ``cat_emb``, the numeric columns of
@@ -42,6 +43,11 @@ counter, generator and the configs kept, and the replay window emptied: the old 
 old layout and are not migrated (a resumed run refills the window by self-play). Every migrated file
 carries the current tables' model manifest (``hashes``), not the old one, and is loaded back through
 the ordinary loaders before it is written.
+
+**The plan input** (``--plan-input``, docs/rmtrain.md §1.4): one checkpoint, of the same layout,
+widened to ``model.plan_input`` over plan tables (``model.widen_plan_input``; ``widen_plan_file``):
+not a layout migration (the plan input's positions are within the registry's capacities), the path
+from a network without the plan input to a run or a bench with it.
 
 **A run** (``--run DIR``): every ``DIR/ckpt/**/*.pt`` but TorchScript exports (and BC ``.opt`` files) migrated into
 ``DIR/ckpt.migrating/``, then the originals moved aside to ``DIR/ckpt.<keep>/`` (``--keep``: ``v1`` for
@@ -579,6 +585,40 @@ def migrate_run(run_dir, tables_dir, seen, log=print, old_tables=None, old_cards
     return doc
 
 
+def widen_plan_file(src, out, tables, export_prefix=None, formats=("ts",)):
+    """The network of `src` (a model checkpoint, or an R-NaD learner state's current network) widened to
+    the plan input over `tables` (a plan spec; ``model.widen_plan_input``: the same logits and value at
+    every engine decision, plan or not), saved as the model checkpoint `out` (its ``extra`` kept, with
+    ``widened``: the source, its sha256, the tables' spec hash) and read back equal; with `export_prefix`
+    also exported in `formats`. The record ``extra["widened"]`` plus the export paths."""
+    from . import export as EX
+    data = torch.load(src, map_location="cpu", weights_only=False)
+    if "learner" in data:
+        ls = data["learner"]
+        cfg, hashes, state = ls["model_config"], ls["hashes"], ls["model"]
+        extra = {"version": int(ls["policy_version"]), "learner_steps": int(ls["learner_steps"])}
+    else:
+        cfg, hashes, state = data["config"], data["hashes"], data["state_dict"]
+        extra = dict(data.get("extra") or {})
+    state = M.checkpoint_state(hashes, state, tables, src)
+    wide = dict(cfg, plan_input=True)
+    state = M.widen_plan_input(state, cfg, wide, tables.spec, src)
+    model = M.RMNet(M.ModelConfig.from_dict(wide), tables)
+    model.load_state_dict(state)
+    rec = {"tool": "rmlearn.migrate --plan-input", "source": os.path.abspath(src), "source_sha256": sha256_file(src),
+           "spec_hash": tables.hashes["spec_hash"], "at": time.time()}
+    extra["widened"] = rec
+    M.save_checkpoint(model, out, extra)
+    back = M.load_checkpoint(out, tables)
+    if not all(torch.equal(v, back.state_dict()[k]) for k, v in model.state_dict().items()):
+        raise SystemExit("migrate --plan-input: %s does not read back as written" % out)
+    out_rec = dict(rec, exports={})
+    if export_prefix:
+        model.eval()
+        out_rec["exports"] = EX.export_policy(model, export_prefix, int(extra.get("version", 0)), formats=formats)
+    return out_rec
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("checkpoint", nargs="?", help="one checkpoint to migrate (with --out)")
@@ -592,9 +632,22 @@ def main(argv=None):
     ap.add_argument("--keep", default="v1", help="--run: the originals go to ckpt.<KEEP>/, the old exports to "
                                                  "exports.<KEEP>/ (default v1)")
     ap.add_argument("--out", help="the migrated checkpoint (one checkpoint)")
+    ap.add_argument("--plan-input", action="store_true", help="widen the checkpoint (a model checkpoint or a learner "
+                    "state's current network) to the plan input over --tables (a plan spec) instead: --out the "
+                    "model checkpoint (model.widen_plan_input)")
+    ap.add_argument("--export", help="--plan-input: also export the widened network to EXPORT.ts.pt (and --formats)")
+    ap.add_argument("--formats", default="ts", help="--plan-input --export: the export formats (ts, pt2, onnx)")
     a = ap.parse_args(argv)
     if bool(a.checkpoint) == bool(a.run):
         ap.error("give one checkpoint or --run")
+    if a.plan_input:
+        if a.run or not a.out:
+            ap.error("--plan-input takes one checkpoint and --out")
+        rec = widen_plan_file(a.checkpoint, a.out, S.load_tables(a.tables), a.export,
+                              tuple(f for f in a.formats.split(",") if f))
+        print("widened %s -> %s (plan input, spec %s)%s" % (a.checkpoint, a.out, rec["spec_hash"],
+                                                             "; exports %s" % rec["exports"] if a.export else ""))
+        return 0
     seen = read_seen(a.seen) if a.seen else None
     try:
         if a.run:

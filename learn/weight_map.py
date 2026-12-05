@@ -249,7 +249,7 @@ def trace(net, items, layout, batch, attention=True, keep=True, progress=None):
         rel_idx = torch.cat([src_ * n + dst_, dst_ * n + src_], 1)
         rows = torch.cat([rt, rt + n_rel], 1)
         rm2 = rmask.repeat(1, 2)
-        key_bias = ((~mask).to(h.dtype) * -30000.0).view(b, 1, 1, n)
+        key_bias = enc.key_biases(tt, mask, h.dtype)                             # per layer
         linked = torch.zeros(b, n * n).scatter_add_(1, rel_idx, rm2.float()).view(b, n, n) > 0
         has_link = linked.any(-1) & mask
         n_real = mask.sum(1).clamp(min=2).float()
@@ -258,7 +258,7 @@ def trace(net, items, layout, batch, attention=True, keep=True, progress=None):
             dh = layer.dh
             qkv = layer.qkv(layer.ln1(h)).view(b, n, 3, H, dh).permute(2, 0, 3, 1, 4)
             q, k, v = qkv[0], qkv[1], qkv[2]
-            att = torch.matmul(q, k.transpose(-1, -2)) * layer.scale + key_bias
+            att = torch.matmul(q, k.transpose(-1, -2)) * layer.scale + key_bias[li]
             rv = Fn.embedding(rows, layer.rel_bias.weight) * rm2.unsqueeze(-1).to(h.dtype)
             att.view(b, H, n * n).scatter_add_(2, rel_idx.unsqueeze(1).expand(b, H, -1), rv.permute(0, 2, 1))
             att = torch.softmax(att, -1)
@@ -284,7 +284,7 @@ def trace(net, items, layout, batch, attention=True, keep=True, progress=None):
             out["att_link_n"] += float(has_link.sum())
             out["att_q"] += float(mask.sum())
         x = enc.ln_f(h)
-        g = net.summary(x, mask)
+        g = net.summary(x, enc.summary_mask(tt, mask))
         a = at.shape[1]
         acts = x.gather(1, at.unsqueeze(-1).expand(b, a, d))
         ge = g.unsqueeze(1).expand(b, a, d)

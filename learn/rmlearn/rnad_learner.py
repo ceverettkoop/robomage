@@ -67,14 +67,24 @@ v-trace targets (``critic_trains_value_head``) so the exported policy's value st
 **Pointer links** (``ModelConfig.pointer_links``) are part of the network's shape: ``from_bc_checkpoint``
 with ``model_cfg`` turning them on starts from the widened network (``model.widen_pointer_links``), and
 the target and regularisation networks, ``state_dict`` / ``from_state_dict`` and the saved fixed
-points carry the flag with the network.
+points carry the flag with the network. The **plan input** (``ModelConfig.plan_input``) is carried the
+same way (``model.widen_plan_input``).
+
+**Plan steps** (the plan input, docs/plan_input_plan.md §6) are steps like any other: their μ, legal
+rows and chosen row are the plan step's, their reward 0, and the next step of the same seat is the
+decision they precede, so v-trace bootstraps through them, NeuRD and the value loss train them, the
+regularisation policies, their smoothing (``reg_eps``; a plan step is never a sideboarding step) and
+the fine-tuning projection apply to them as to a decision. ``decisions`` (the metrics and totals)
+counts them. When a batch holds any, the metrics have a ``plan`` block: ``steps``, ``reserve_share``
+(the share of them choosing a card, row > 0), ``entropy`` (π's mean entropy at them) and ``loss_nerd``
+(their part of ``loss_nerd``).
 
 **Steps without μ** cannot be trained on (v-trace's importance ratios divide by μ(a)):
 ``trainable_episodes`` raises or drops them, and ``step`` raises if one reaches it.
 
 **The batch** is ``replay.TrajectoryBatch`` (full games time-major, ``[T, G]``, T a multiple of
 ``chunk_len``); ``step`` reads only its ``valid``, ``seat``, ``legal``, ``mu``, ``has_mu``,
-``chosen``, ``reward``, ``sideboarding``, ``policy_version``, ``evals[p]`` (``present``, ``version``,
+``chosen``, ``reward``, ``sideboarding``, ``plan_step`` (optional), ``policy_version``, ``evals[p]`` (``present``, ``version``,
 ``log_pi``), ``G``, ``T``, ``A``, ``chunk_len``, ``chunks``, ``omniscient`` and
 ``chunk_inputs(c, viewer)``. ``trainable_episodes`` keeps the games R-NaD can train on (counts per
 reason): an ``end_reason`` in ``drop_end_reasons`` (default ``cap``, ``quit``: a truncated game's
@@ -117,7 +127,7 @@ from . import spec as S
 from .replay import spec_accepted
 from .batch import INPUTS, attention_cells, forward_groups, padded
 from .model import (ModelConfig, RMNet, appended_positions, checkpoint_state, inherit_values, load_checkpoint,
-                    smoothed_log_policy, widen_pointer_links)
+                    smoothed_log_policy, widen_plan_input, widen_pointer_links)
 
 
 @dataclass
@@ -329,7 +339,8 @@ class RNaDLearner:
         checkpoint's config fields that do not change the parameters' shapes (e.g. id_dropout); a
         critic absent from the checkpoint starts from its initialisation; ``pointer_links`` on over a
         checkpoint without it widens the pointer head with zero link columns (model.widen_pointer_links:
-        the same function to start from), off over a checkpoint with it is refused."""
+        the same function to start from), off over a checkpoint with it is refused; ``plan_input`` the
+        same (model.widen_plan_input: the plan input's positions zero, its key bias closed)."""
         model = load_checkpoint(path, tables) if model_cfg is None else _load_with_config(path, tables, model_cfg)
         return cls(model, cfg, device)
 
@@ -546,6 +557,10 @@ class RNaDLearner:
                    "reg_recorded": recorded, "reg_recomputed": recomputed, "games_dropped_stale": dropped_games,
                    "policy_lag": float(self.learner_steps - pv.mean()) if len(pv) and (pv >= 0).all() else -1.0,
                    "seconds": time.time() - t_start}
+        if sums["plan_steps"] > 0:
+            n_plan = sums["plan_steps"]
+            metrics["plan"] = {"steps": int(n_plan), "reserve_share": sums["plan_reserves"] / n_plan,
+                               "entropy": sums["plan_entropy"] / n_plan, "loss_nerd": sums["plan_loss_nerd"]}
         if value_after is not None:
             metrics["value_mse_after"] = value_after
             metrics["value_mse_gap"] = metrics["value_mse_first_sight"] - value_after
@@ -574,6 +589,7 @@ class RNaDLearner:
         chosen = nt(batch.chosen)
         reward = nt(batch.reward)
         sideboarding = nt(batch.sideboarding)
+        plan_step = nt(getattr(batch, "plan_step", np.zeros(batch.valid.shape, np.bool_)))
         outcome = _deciding_seat_result(reward, seat)
         if bool(((chosen < 0) & valid).any()):
             raise ValueError("R-NaD step: a valid step without a chosen menu row")
@@ -617,7 +633,8 @@ class RNaDLearner:
         carry = [None, None]
         sums = {k: torch.zeros((), device=dev) for k in ("loss_v", "loss_nerd", "loss_value_head", "kl_reg",
                                                          "entropy", "adv_abs", "v_target", "ratio",
-                                                         "value_se")}
+                                                         "value_se", "plan_steps", "plan_reserves",
+                                                         "plan_entropy", "plan_loss_nerd")}
         for p in self.params:
             p.grad = None
         scale = self.loss_scale
@@ -713,6 +730,15 @@ class RNaDLearner:
                 sums["adv_abs"] += adv.sum()
                 sums["v_target"] += sum((v_targets[p].squeeze(-1) * own[p]).sum() for p in range(2))
                 sums["ratio"] += (((actions_oh[sl] * pi_d).sum(-1) / (actions_oh[sl] * mu[sl]).sum(-1)) * vf).sum()
+                plan_c = val_c & plan_step[sl]
+                if bool(plan_c.any()):
+                    pf = plan_c.float()
+                    sums["plan_steps"] += pf.sum()
+                    sums["plan_reserves"] += ((chosen[sl] > 0).float() * pf).sum()
+                    sums["plan_entropy"] += (-(pi_d * log_pi.detach()).sum(-1) * pf).sum()
+                    sums["plan_loss_nerd"] += R.get_loss_nerd(
+                        [logits.detach()] * 2, [pi_d] * 2, q, plan_c, seat_c, lg, [is_vector] * 2,
+                        clip=cfg.nerd_clip, threshold=cfg.nerd_beta, normalization=n_player)
         return {"sums": sums, "decisions": n_valid, "reg_recorded": recorded, "reg_recomputed": recomputed,
                 "games_dropped_stale": dropped_games, "valid": valid}
 
@@ -883,6 +909,7 @@ def _load_with_config(path, tables, model_cfg):
     cfg = ModelConfig.from_dict({**data["config"], **(model_cfg if isinstance(model_cfg, dict) else
                                                       model_cfg.to_dict())})
     sd = widen_pointer_links(sd, data["config"], cfg, path)
+    sd = widen_plan_input(sd, data["config"], cfg, tables.spec, path)
     model = RMNet(cfg, tables)
     missing, unexpected = model.load_state_dict(sd, strict=False)
     bad = [k for k in missing if not k.startswith("critic.")] + list(unexpected)

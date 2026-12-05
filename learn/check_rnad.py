@@ -513,20 +513,36 @@ def check_projection(work):
 
 # ── fabricated tables, tokens and games through a real RMNet ─────────────────────────────────
 
-def fake_tables(n_cards=12, seed=0, links=False):
+def fake_tables(n_cards=12, seed=0, links=False, plan=False):
     """The fabricated tables; with `links` the relation type 0 (each menu row to the player token,
-    ``step_tokens``) is ``menu.source`` and a type 1 ``pending.source`` exists (the pointer links' types)."""
+    ``step_tokens``) is ``menu.source`` and a type 1 ``pending.source`` exists (the pointer links' types).
+    With `plan` the plan input's (``plan_tokens``): the menu's ``reserve_margin`` slot (column 3), a
+    ``plan`` type 2 and a ``plan_option`` type 3 (categorical ids 24–25 and 26–27, numeric columns 4 and
+    5, relations 1 plan.card and 2 plan_option.card)."""
     rels = [{"id": 0, "table": "menu", "column": "player", "target": "of"}] if not links else \
         [{"id": 0, "table": "menu", "column": "source", "target": "handle"},
          {"id": 1, "table": "pending", "column": "source", "target": "handle"}]
+    types = [{"name": "player", "id": 0, "num_at": 0, "num_capacity": 2,
+              "numeric": [{"name": "x", "at": 0}, {"name": "y", "at": 1}]},
+             {"name": "menu", "id": 1, "num_at": 2, "num_capacity": 1, "numeric": [{"name": "z", "at": 0}]}]
+    extra = {}
+    if plan:
+        n0 = len(rels)
+        rels = rels + [{"id": n0, "table": "plan", "column": "card", "target": "card"},
+                       {"id": n0 + 1, "table": "plan_option", "column": "card", "target": "card"}]
+        types[1] = dict(types[1], num_capacity=2, numeric=[{"name": "z", "at": 0}, {"name": "reserve_margin", "at": 1}])
+        types += [{"name": "plan", "id": 2, "num_at": 4, "num_capacity": 1, "numeric": [{"name": "age", "at": 0}],
+                   "categorical": [{"name": "kind", "offset": 24, "size": 2}], "relations": [n0]},
+                  {"name": "plan_option", "id": 3, "num_at": 5, "num_capacity": 1,
+                   "numeric": [{"name": "cost", "at": 0}],
+                   "categorical": [{"name": "kind", "offset": 26, "size": 2}], "relations": [n0 + 1]}]
+        extra = {"plan": {"kinds": ["RESERVE"], "plan_type": "plan", "option_type": "plan_option",
+                          "margin": {"type": "menu", "slot": "reserve_margin", "clip": 3}}}
     doc = {"vocab_hash": "00000000000000aa", "layout_hash": "00000000000000bb", "F": 2, "C": 2, "K": 1, "Q": 1,
-           "G": 3, "categorical_size": 24, "type_capacity": 2, "relation_capacity": len(rels),
-           "token_types": [{"name": "player", "id": 0, "num_at": 0, "num_capacity": 2,
-                            "numeric": [{"name": "x", "at": 0}, {"name": "y", "at": 1}]},
-                           {"name": "menu", "id": 1, "num_at": 2, "num_capacity": 1,
-                            "numeric": [{"name": "z", "at": 0}]}],
-           "relation_types": rels, "menu": "menu",
+           "G": 6 if plan else 3, "categorical_size": 28 if plan else 24, "type_capacity": len(types),
+           "relation_capacity": len(rels), "token_types": types, "relation_types": rels, "menu": "menu",
            "library_depth": 2, "card_tables": {"card": {"rows": n_cards + 1}}}
+    doc.update(extra)
     spec = S.Spec(json.dumps(doc).encode())
     rng = np.random.RandomState(seed)
     f32 = lambda a: np.ascontiguousarray(a, np.float32)  # noqa: E731
@@ -561,8 +577,41 @@ def step_tokens(obs, menu, rng=None):
 
 
 TENSOR_NAMES = ("tok_type", "tok_num", "tok_cat", "tok_card", "tok_ability", "tok_mask", "rel", "act_tok", "act_mask")
-# The fabricated spec's per-type slot widths (num, cat, card, ability): the player token, a menu row.
+# The fabricated spec's per-type slot widths (num, cat, card, ability): the player token, a menu row
+# (and with the plan input the plan token and a plan option).
 FAKE_WIDTHS = np.array([[2, 2, 1, 1], [1, 2, 1, 1]], np.int64)
+PLAN_WIDTHS = np.array([[2, 2, 1, 1], [2, 2, 1, 1], [1, 2, 1, 1], [1, 2, 1, 1]], np.int64)
+
+
+def plan_tokens(obs, menu, rng=None, margin=0.5):
+    """``step_tokens``'s decision with a plan in force (``fake_tables(plan=True)``): a plan token (type
+    2, categorical 24, age 1, related to the player token by plan.card) appended and each menu row's
+    ``reserve_margin`` set to `margin`."""
+    t = step_tokens(obs, menu, rng)
+    n = len(t["tok_type"])
+    out = {k: v.copy() for k, v in t.items()}
+    out["tok_num"][1:, 1] = margin
+    out["tok_type"] = np.append(t["tok_type"], 2)
+    out["tok_num"] = np.concatenate([out["tok_num"], np.array([[1.0, 0.0]], np.float32)])
+    out["tok_cat"] = np.concatenate([t["tok_cat"], np.array([[24, 0]], np.int64)])
+    out["tok_card"] = np.concatenate([t["tok_card"], np.array([[obs % 12]], np.int64)])
+    out["tok_ability"] = np.concatenate([t["tok_ability"], np.full((1, 1), -1, np.int64)])
+    out["tok_mask"] = np.ones(n + 1, np.uint8)
+    out["rel"] = np.concatenate([t["rel"], np.array([[n, 0, 1]], np.int64)])
+    return out
+
+
+def plan_step_tokens(obs, options):
+    """A plan step (``fake_tables(plan=True)``): the player token, then the step's rows, plan options
+    (type 3; row 0 no plan, categorical 26, the others a card, 27), each related to the player token."""
+    t = step_tokens(obs, options)
+    t["tok_type"][1:] = 3
+    t["tok_cat"][1:, 0] = 26
+    t["tok_cat"][2:, 0] = 27
+    t["tok_cat"][1:, 1] = 0
+    t["tok_num"][1:, 0] = 0
+    t["rel"][:, 2] = 2
+    return t
 
 
 def make_decisions(steps):
@@ -579,9 +628,8 @@ def _starts(sizes):
     return out
 
 
-def _compact(tokens, prefix):
+def _compact(tokens, prefix, w=FAKE_WIDTHS):
     """Per-step token dicts → an episode file's compact arrays (docs/trajectory_format.md §3.2)."""
-    w = FAKE_WIDTHS
     types = np.concatenate([t["tok_type"] for t in tokens])
     num_i, num_v, num_n, cat, card, ab = [], [], [], [], [], []
     for t in tokens:
@@ -607,21 +655,26 @@ def _compact(tokens, prefix):
 
 
 def make_episode(spec_hash, seats, tokens, mus, chosen, result, sideboarding=None, evals=None, omni_tokens=None,
-                 versions=None, has_mu=None, end_reason="win"):
+                 versions=None, has_mu=None, end_reason="win", plan_step=None):
     """An episodes.Episode (the episode reader's) of an episode file written from per-step lists.
-    `evals`: per step a list of (policy id, version, log π over the menu)."""
+    `evals`: per step a list of (policy id, version, log π over the menu). `plan_step` (per step 0 / 1):
+    a version 4 episode of ``fake_tables(plan=True)``'s spec."""
     d = len(seats)
+    widths = PLAN_WIDTHS if plan_step is not None else FAKE_WIDTHS
     menus = np.array([len(m) for m in mus], np.int64)
     menu_off = _starts(menus)
     p = max((len(e) for e in evals), default=0) if evals else 0
-    arrays = {"type_widths": FAKE_WIDTHS.astype(np.int32), "seat": np.array(seats, np.uint8),
+    arrays = {"type_widths": widths.astype(np.int32), "seat": np.array(seats, np.uint8),
               "game": np.zeros(d, np.int32), "decision": np.arange(1, d + 1, dtype=np.int32),
               "sideboarding": np.array(sideboarding if sideboarding is not None else [0] * d, np.uint8),
               "chosen": np.array(chosen, np.int32),
               "has_mu": np.array(has_mu if has_mu is not None else [1] * d, np.uint8),
               "policy_version": np.array(versions if versions is not None else [0] * d, np.int64),
               "teacher": np.full(d, -1, np.int32), "menu_offsets": menu_off}
-    arrays.update(_compact(tokens, ""))
+    arrays.update(_compact(tokens, "", widths))
+    if plan_step is not None:
+        arrays["plan_step"] = np.array(plan_step, np.uint8)
+        arrays["plan_card"] = np.full(d, -1, np.int32)
     arrays["mu"] = np.concatenate([np.asarray(m, np.float32) for m in mus])
     if p:
         ev_id = np.full((d, p), -1, np.int64)
@@ -638,10 +691,13 @@ def make_episode(spec_hash, seats, tokens, mus, chosen, result, sideboarding=Non
         for n in ("opp_hand", "own_library", "opp_library"):
             arrays[n] = np.zeros(0, np.int16)
             arrays[n + "_offsets"] = np.zeros(d + 1, np.int64)
-    attrs = {"episode_version": EP.VERSION, "F": 2, "C": 2, "K": 1, "Q": 1, "menu_type": 1,
+    attrs = {"episode_version": EP.PLAN_VERSION if plan_step is not None else EP.VERSION,
+             "F": 2, "C": 2, "K": 1, "Q": 1, "menu_type": 1,
              "omniscient": int(omni_tokens is not None), "format": "bo1", "game": 0, "engine_seed": 0,
              "rmlog": "fabricated", "result_a": int(result[0]), "result_b": int(result[1]),
              "end_reason": end_reason, "decisions": d}
+    if plan_step is not None:
+        attrs["plan_option_type"] = 3
     meta = {"kind": "episode", "vocab_hash": "00000000000000aa", "spec_hash": spec_hash, "model": "fake@0",
             "attrs": attrs}
     return EP.Episode(rmtb.write_bytes(meta, arrays))
@@ -1165,6 +1221,112 @@ def check_pointer_links(work):
          "links off over a checkpoint with them refused" % (same, moved))
 
 
+def outputs_of(model, tokens):
+    """(per decision its menu's logits, values [D]) of `model` (eval mode, no gradient), the decisions
+    padded together."""
+    from rmlearn.batch import pad, to_torch
+    decs = make_decisions(tokens)
+    was = model.training
+    model.eval()
+    with torch.no_grad():
+        out = model(*to_torch(pad(decs, {"F": 2, "C": 2, "K": 1, "Q": 1})))
+    model.train(was)
+    return [out["logits"][i, :a].numpy() for i, a in enumerate(decs.sizes["a"])], out["value"].numpy()
+
+
+def check_plan_input(work):
+    """``ModelConfig.plan_input`` through the learner: B3 seeding with it on over a checkpoint without it
+    starts from the widened network (``model.widen_plan_input``): bit for bit the source's logits and
+    value at decisions without a plan and with one in force (padded alike), uniform at a plan step; a
+    learner step over episodes with plan steps reports the ``plan`` block, leaves the closed key bias
+    where it is (no gradient reaches it) and moves the plan option's embedding; BC labels skip plan
+    steps; the flag kept by ``from_state_dict``; on → off refused."""
+    print("plan input: widening, plan steps in the learner, BC labels", flush=True)
+    pt = fake_tables(plan=True)
+    narrow = tiny_model(pt, seed=11)
+    narrow.cards.set_seen(range(narrow.cards.n_cards - 1))
+    path = os.path.join(work, "narrow-plan.pt")
+    M.save_checkpoint(narrow, path)
+    cfg = RL.RNaDConfig(chunk_len=4, learning_rate=1e-3)
+    s = RL.RNaDLearner.from_bc_checkpoint(path, pt, cfg, model_cfg={"plan_input": True})
+    wide = s.model
+    ok(wide.cfg.plan_input and s.target.cfg.plan_input and s.regs[0].model.cfg.plan_input and
+       float(wide.encoder.plan_key_bias.detach().max()) == M.PLAN_KEY_CLOSED,
+       "plan input: B3 from a checkpoint without it widens the network, target and π_reg (key bias closed)")
+    rng = np.random.RandomState(11)
+    shape = [(1 + rng.randint(7), int(m)) for m in rng.randint(1, 7, size=12)]
+    plain = [step_tokens(o, m, np.random.RandomState(i)) for i, (o, m) in enumerate(shape)]
+    planned = [plan_tokens(o, m, np.random.RandomState(i), margin=0.25 * (i % 5)) for i, (o, m) in enumerate(shape)]
+    k = len(shape)
+    ln, vn = outputs_of(narrow, plain + planned)
+    lw, vw = outputs_of(wide, plain + planned)
+    same_none = all(np.array_equal(ln[i], lw[i]) for i in range(k)) and np.array_equal(vn[:k], vw[:k])
+    same_first = all(np.array_equal(ln[i], lw[k + i]) for i in range(k)) and np.array_equal(vn[:k], vw[k:])
+    ok(same_none and same_first, "plan input: the widened network's logits and value equal the source's bit for bit "
+       "(no plan %s, a plan in force %s)" % (same_none, same_first))
+    steps = [plan_step_tokens(o, max(m, 2)) for o, m in shape]
+    uni = max(float(np.abs(p - 1.0 / len(p)).max()) for p in policy_of(wide, steps))
+    ok(uni <= 1e-6, "plan input: the widened network is uniform at a plan step (max %.3g)" % uni)
+    # Episodes with plan steps: each a plan step of the seat to act, then its decision under the plan.
+    eps, n_plan = [], 0
+    for g in range(6):
+        seats, tokens, mus, chosen, flags = [], [], [], [], []
+        for i in range(1 + rng.randint(6)):
+            seat, (o, m) = int(rng.randint(2)), shape[rng.randint(k)]
+            if rng.rand() < 0.5:
+                seats.append(seat)
+                tokens.append(plan_step_tokens(o, 3))
+                mus.append(np.full(3, 1.0 / 3, np.float32))
+                chosen.append(int(rng.randint(3)))
+                flags.append(1)
+                n_plan += 1
+            seats.append(seat)
+            tokens.append(plan_tokens(o, m, rng) if flags and flags[-1] and chosen[-1] else step_tokens(o, m, rng))
+            x = rng.rand(m) + 0.05
+            mus.append(x / x.sum())
+            chosen.append(int(rng.choice(m, p=mus[-1])))
+            flags.append(0)
+        res = float(rng.choice([-1.0, 1.0]))
+        eps.append(make_episode(pt.hashes["spec_hash"], seats, tokens, mus, chosen, (res, -res), plan_step=flags))
+    batch = RP.TrajectoryBatch(eps, chunk_len=4, policies=(1, 2))
+    opt0 = wide.encoder.embed.type_emb.weight.detach()[3].clone()
+    m = s.step(batch)
+    pb = m.get("plan") or {}
+    moved = float((wide.encoder.embed.type_emb.weight.detach()[3] - opt0).abs().max())
+    closed = float(wide.encoder.plan_key_bias.detach().max()) == M.PLAN_KEY_CLOSED and \
+        float(wide.encoder.plan_key_bias.detach().min()) == M.PLAN_KEY_CLOSED
+    ok(pb.get("steps") == n_plan and 0 <= pb.get("reserve_share", -1) <= 1 and pb.get("entropy", 0) > 0 and
+       pb.get("loss_nerd") is not None and m["decisions"] == int(batch.valid.sum()),
+       "plan input: a learner step's plan block (%s; %d plan steps in the batch, decisions %s)" % (pb, n_plan,
+                                                                                                    m["decisions"]))
+    ok(closed and moved > 0, "plan input: a step leaves the closed key bias where it is (%s) and moves the plan "
+       "option's type embedding (max %.3g)" % (closed, moved))
+    ep = eps[0]
+    ep.teacher = ep.chosen.astype(np.int32).copy()
+    lab = RP.step_labels(ep, RP.LabelConfig(teacher=True, chosen_without_mu=False))
+    ok(bool((lab[ep.plan_step == 1] == -1).all()) and bool((lab[ep.plan_step == 0] >= 0).all()),
+       "plan input: BC labels skip plan steps")
+    buf = io.BytesIO()
+    torch.save(s.state_dict(), buf)
+    back = RL.RNaDLearner.from_state_dict(torch.load(io.BytesIO(buf.getvalue()), weights_only=False), pt)
+    ok(back.model.cfg.plan_input and torch.equal(params_of(back.model), params_of(s.model)),
+       "plan input: from_state_dict keeps the flag and the network")
+    fixed = os.path.join(work, "fixed-plan.pt")
+    M.save_checkpoint(s.model, fixed)
+    try:
+        RL.RNaDLearner.from_bc_checkpoint(fixed, pt, cfg, model_cfg={"plan_input": False})
+        refused = False
+    except ValueError as err:
+        refused = "plan input" in str(err) or "plan_input" in str(err)
+    ok(refused, "plan input: a start without it from a checkpoint with it is refused")
+    fresh = tiny_model(pt, seed=3, plan_input=True)
+    ok(float(fresh.encoder.plan_key_bias.detach().abs().max()) == 0.0 and fresh.encoder.plan_key_bias.requires_grad,
+       "plan input: a fresh network's key bias is 0 and learnable")
+    info("B3 with the plan input over a checkpoint without it: bit for bit the same logits and value with and "
+         "without a plan in force, uniform at plan steps (max %.3g); a step trains %d plan steps (%s), the closed key "
+         "bias unmoved; BC labels skip plan steps" % (uni, n_plan, pb))
+
+
 def check_value_diagnostic(tables):
     print("value diagnostic: first-sight and after-update value MSE", flush=True)
     eps = random_episodes(tables, np.random.RandomState(21), 6)
@@ -1271,6 +1433,7 @@ def main():
             check_bookkeeping(tables, work)
             check_seen_cards(tables)
             check_pointer_links(work)
+            check_plan_input(work)
             check_value_diagnostic(tables)
         if "games" in parts:
             check_games(tables, args.quick)

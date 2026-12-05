@@ -144,7 +144,7 @@ def trace(net, b, selector, acc, attention=True):
     for li, layer in enumerate(enc.layers):
         H = layer.heads
         u, q, k, v = ET.layer_qkv(layer, h)
-        att = torch.matmul(q, k.transpose(-1, -2)) * layer.scale + key_bias
+        att = torch.matmul(q, k.transpose(-1, -2)) * layer.scale + key_bias[li]
         rv = Fn.embedding(rows, layer.rel_bias.weight) * rm2
         att.view(bsz, H, n * n).scatter_add_(2, rel_idx.unsqueeze(1).expand(bsz, H, -1), rv.permute(0, 2, 1))
         att = torch.softmax(att, -1)
@@ -185,7 +185,7 @@ def trace(net, b, selector, acc, attention=True):
                 f["n"][li] += float(m.sum())
         h = h + layer.ff2(Fn.gelu(pre))
     x = enc.ln_f(h)
-    g = net.summary(x, mask)
+    g = net.summary(x, enc.summary_mask(t["tok_type"], mask))
     act_tok, act_mask = t["act_tok"], t["act_mask"]
     a = act_tok.shape[1]
     d = x.shape[2]

@@ -31,7 +31,7 @@ def _relations(enc, t):
     rel_idx = torch.cat([src * n + dst, dst * n + src], 1)
     rows = torch.cat([rt, rt + enc.n_rel], 1)
     rm2 = t["rel_mask"].repeat(1, 2).unsqueeze(-1).float()
-    key_bias = ((~t["tok_mask"]).float() * -30000.0).view(b, 1, 1, n)
+    key_bias = enc.key_biases(t["tok_type"], t["tok_mask"], torch.float32)     # per layer
     return rel_idx, rows, rm2, key_bias
 
 
@@ -60,7 +60,7 @@ def forward(net, t, bias=None, keep=(), layers=None):
         H = layer.heads
         want = layers is None or li in layers
         u, q, k, v = layer_qkv(layer, h)
-        att = torch.matmul(q, k.transpose(-1, -2)) * layer.scale + key_bias
+        att = torch.matmul(q, k.transpose(-1, -2)) * layer.scale + key_bias[li]
         rv = Fn.embedding(rows, layer.rel_bias.weight) * rm2
         att.view(b, H, n * n).scatter_add_(2, rel_idx.unsqueeze(1).expand(b, H, -1), rv.permute(0, 2, 1))
         if bias is not None and li in bias:
@@ -75,7 +75,7 @@ def forward(net, t, bias=None, keep=(), layers=None):
         h = h + layer.out(torch.matmul(att, v).transpose(1, 2).reshape(b, n, -1))
         h = h + layer.ff2(Fn.gelu(layer.ff1(layer.ln2(h))))
     x = enc.ln_f(h)
-    g = net.summary(x, mask)
+    g = net.summary(x, enc.summary_mask(t["tok_type"], mask))
     out["x"] = x
     out["g"] = g
     out["logits"] = net.pointer(x, g, t["act_tok"], t["act_mask"], t["rel"], t["rel_mask"])

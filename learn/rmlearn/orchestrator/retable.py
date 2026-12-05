@@ -8,8 +8,8 @@ export bakes the card rows in, so a run must not resume on stale tables: ``check
 orchestrator, at every start) stops it with the command to run, and ``retable`` (a stopped run):
 
 1. writes the engine's cards frame and exports its tables (``rmfeat --export-tables``, with ``--history
-   N`` for a run with ``run.feature_history`` N) into ``<run>/tables.new/``; when the frame is the run's
-   and the tables' spec hash too, nothing changed;
+   N`` for a run with ``run.feature_history`` N and ``--plan`` for one with ``model.plan_input``) into
+   ``<run>/tables.new/``; when the frame is the run's and the tables' spec hash too, nothing changed;
 2. checks the new tables against the old ones (the old tables' manifest compatible with the new:
    the same layout and text model, every old card id present under its name; across a layout bump the
    same but for the layout) and every checkpoint of the run (``ckpt/**/*.pt``) against the new tables
@@ -30,7 +30,8 @@ orchestrator, at every start) stops it with the command to run, and ``retable`` 
    ``retable`` line).
 
 ``check_start`` also stops a run whose tables (its own or ``run.tables``) were exported with another
-recent-event history than its ``run.feature_history`` (``history_mismatch``).
+recent-event history than its ``run.feature_history``, or with the plan input when its ``model.plan_input``
+is off or without it when on (``history_mismatch``).
 
 At start, when the run's tables differ from the ones ``state.json`` records (``same_tables``: the
 tables were replaced by hand, or a retable's exports did not finish), the orchestrator re-exports
@@ -88,14 +89,28 @@ def tables_history(tables_dir):
     return int((json.loads(raw).get("history") or {}).get("events", 0))
 
 
+def tables_plan(tables_dir):
+    """Whether a tables directory's spec.json has the plan input (None: no spec.json)."""
+    raw = _read_bytes(os.path.join(tables_dir, "spec.json"))
+    if raw is None:
+        return None
+    return bool(json.loads(raw).get("plan"))
+
+
 def history_mismatch(tables_dir, cfg):
-    """"" when the tables at `tables_dir` were exported with the run's run.feature_history, else why not."""
+    """"" when the tables at `tables_dir` were exported with the run's run.feature_history and its
+    model.plan_input, else why not."""
     have, want = tables_history(tables_dir), C.feature_history(cfg)
-    if have is None or have == want:
-        return ""
-    return ("the tables %s are of recent-event history %s, the run's run.feature_history is %d (the history is fixed "
-            "when a run is created: its tables, episodes and exports are of one spec)" % (tables_dir, have or "off",
-                                                                                         want))
+    if have is not None and have != want:
+        return ("the tables %s are of recent-event history %s, the run's run.feature_history is %d (the history is "
+                "fixed when a run is created: its tables, episodes and exports are of one spec)"
+                % (tables_dir, have or "off", want))
+    plan, want_plan = tables_plan(tables_dir), C.plan_input(cfg)
+    if plan is not None and plan != want_plan:
+        return ("the tables %s are %s the plan input, the run's model.plan_input is %s (fixed when a run is created: "
+                "its tables, episodes and exports are of one spec; rmfeat --export-tables --plan)"
+                % (tables_dir, "of" if plan else "without", json.dumps(want_plan)))
+    return ""
 
 
 def engine_paths(cfg):

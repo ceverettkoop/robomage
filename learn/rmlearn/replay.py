@@ -51,7 +51,12 @@ steps; ``decision_batch`` expands them (``DecisionBatch``).
 decisions interleaved in decision order (an episode's steps are in that order, the sideboarding
 before the game first); the network inputs come chunk by chunk (``chunk_inputs``), since a whole
 batch expanded would not fit. The terminal reward (each seat's result, +1 / -1 / 0) sits on each
-game's last step; every other step's reward is 0.
+game's last step; every other step's reward is 0. A plan step (the plan input) is a step of its own,
+before the decision it precedes and of the same seat: reward 0, and its v-trace bootstrap is that
+decision's value; every count of decisions here (``max_decisions``, ``decisions``) counts plan steps.
+
+**Plan steps in BC**: never labels (``step_labels``): a plan step has no teacher label and the plan
+is not the engine's decision.
 """
 
 import collections
@@ -107,7 +112,7 @@ def step_labels(ep, cfg):
         use = (lab < 0) & (ep.has_mu == 0) & ok_seat[ep.seat.astype(np.int64)]
         lab = np.where(use, ep.chosen.astype(np.int64), lab)
     size = np.diff(ep.menu_off)
-    return np.where((lab >= 0) & (lab < size), lab, -1)
+    return np.where((lab >= 0) & (lab < size) & (ep.plan_step == 0), lab, -1)
 
 
 def heldout(ep, fraction, seed, by="game", salt=""):
@@ -442,7 +447,8 @@ class TrajectoryBatch:
     """G full games, time-major. Arrays (numpy), T = the longest game rounded up to ``chunk_len``:
 
     - ``valid`` [T, G] bool: a real step; ``length`` [G]; ``result`` [G, 2] (seat A, B)
-    - ``seat`` [T, G] i64 (0 = A; 0 at padding), ``sideboarding``, ``has_mu`` [T, G] bool
+    - ``seat`` [T, G] i64 (0 = A; 0 at padding), ``sideboarding``, ``has_mu``, ``plan_step`` [T, G] bool
+  (``plan_step``: a plan step of the plan input, docs/trajectory_format.md §1.2; a step like any other)
     - ``chosen`` [T, G] i64 (the reply; -1 at padding and for a concession sentinel), ``teacher``,
       ``policy_version`` [T, G] i64
     - ``legal`` [T, G, A] bool (the menu rows), ``mu`` [T, G, A] f32 (0 without μ)
@@ -479,6 +485,7 @@ class TrajectoryBatch:
         self.seat = grid("seat", np.int64)
         self.sideboarding = grid("sideboarding", np.int64).astype(np.bool_)
         self.has_mu = grid("has_mu", np.int64).astype(np.bool_)
+        self.plan_step = grid("plan_step", np.int64).astype(np.bool_)
         self.chosen = grid("chosen", np.int64, -1)
         self.chosen[self.chosen < 0] = -1
         self.teacher = grid("teacher", np.int64, -1)
