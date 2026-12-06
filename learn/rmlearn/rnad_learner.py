@@ -165,7 +165,7 @@ class RNaDConfig:
     chunk_len: int = 32
     forward_tokens: int = 65536
     attention_budget: int = 1 << 26
-    checkpoint_tokens: int = 1 << 17
+    checkpoint_tokens: int = 200000
     # π_0,reg's smoothing (B3) and the served ids of the regularisation policies.
     reg_eps: float = 0.1
     reg_eps_sideboarding: float = 0.25

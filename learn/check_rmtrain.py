@@ -239,6 +239,12 @@ def check_orchestrator(tmp):
         check(not r.get("ok") and "not settable" in r["error"], "fake run: set refuses a non-live key")
         r = req(cmd="set", key="actors.count", value="-3")
         check(not r.get("ok") and "actors.count" in r["error"], "fake run: set refuses an invalid value")
+        r = req(cmd="set", key="rnad.checkpoint_tokens", value="131072")
+        check(r.get("ok") and r["value"] == 131072 and r["old"] == 200000 and
+              RD.read_json(run.config)["rnad"]["checkpoint_tokens"] == 131072, "fake run: set rnad.checkpoint_tokens")
+        r = req(cmd="set", key="rnad.checkpoint_tokens", value="0")
+        check(not r.get("ok") and "checkpoint_tokens" in r["error"] and o.cfg["rnad"]["checkpoint_tokens"] == 131072,
+              "fake run: set refuses a non-positive rnad.checkpoint_tokens")
         r = req(cmd="phase", what="hold")
         check(r.get("ok") and r["hold"], "fake run: phase hold")
         r = req(cmd="phase", what="status")
@@ -255,7 +261,7 @@ def check_orchestrator(tmp):
         r = req(cmd="stop")
         check(r.get("ok") and o.stopping, "fake run: stop")
         mets = RD.read_jsonl(run.metrics)
-        check([m["event"] for m in mets] == ["pause", "resume", "set", "hold", "release"],
+        check([m["event"] for m in mets] == ["pause", "resume", "set", "set", "hold", "release"],
               "fake run: the steering events in metrics.jsonl (%s)" % [m["event"] for m in mets])
     finally:
         stop.set()
@@ -671,6 +677,19 @@ def check_attention_budget(tmp):
           all(len(r) == 1 or B.attention_cells(len(r), xg["tok_type"].shape[1]) <= cfg.attention_budget
               for r, xg, _ in gs) and RL._checkpointed(gs, RL.RNaDConfig(checkpoint_tokens=1)) and
           not RL._checkpointed(gs, RL.RNaDConfig()), "rnad: forwards within the budget; the checkpoint test")
+    # rnad.checkpoint_tokens: the config's default the learner's, live, applied by the GPU process at the next step.
+    check(C.defaults()["rnad"]["checkpoint_tokens"] == RL.RNaDConfig().checkpoint_tokens == 200000 and
+          "rnad.checkpoint_tokens" in C.LIVE and "rnad.checkpoint_tokens" in C.GPU_LIVE and
+          C.parse_live("rnad.checkpoint_tokens", "131072") == ("rnad.checkpoint_tokens", 131072) and
+          raises(lambda: C.set_key(C.defaults(), "rnad.checkpoint_tokens", 0), "checkpoint_tokens"),
+          "rnad.checkpoint_tokens: default 200000 in both configs, live, the GPU's, positive")
+    learner = RL.RNaDLearner(CR.tiny_model(tables, seed=3), RL.RNaDConfig(chunk_len=4, forward_tokens=64))
+    worker = types.SimpleNamespace(cfg=C.defaults(), trainer=None, learner=learner, link=None, bc_window=None,
+                                   window=None)
+    before = RL._checkpointed(gs, learner.cfg)
+    G.Worker.set(worker, "rnad.checkpoint_tokens", 1)
+    check(not before and learner.cfg.checkpoint_tokens == 1 and worker.cfg["rnad"]["checkpoint_tokens"] == 1 and
+          RL._checkpointed(gs, learner.cfg), "the GPU process sets rnad.checkpoint_tokens on the learner live")
 
 
 def check_schedules(tmp):

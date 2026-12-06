@@ -196,9 +196,11 @@ SPEC = {
         ("forward_tokens", 65536, "the most padded tokens (rows × tokens) of one forward of a chunk"),
         ("attention_budget", 1 << 26, "the most attention cells (rows × padded tokens², per head and layer) of one "
          "forward of a chunk; a chunk whose forwards hold more together checkpoints them"),
-        ("checkpoint_tokens", 1 << 17, "a chunk whose forwards hold more padded tokens together checkpoints them: "
+        ("checkpoint_tokens", 200000, "a chunk whose forwards hold more padded tokens together checkpoints them: "
          "each forward's activations recomputed in the backward, one forward at a time (the same gradients, one "
-         "more forward; a chunk of 1024 decisions of ~150 tokens peaks at ~7.6 GiB without, ~2.8 GiB with)"),
+         "more forward; a chunk of 1024 decisions of ~150 tokens peaks at ~7.6 GiB without, ~2.8 GiB with); the "
+         "default is above a full chunk of 32 games × 32 steps (~199k measured), lower (e.g. 131072) trades step "
+         "time for GPU memory (live)"),
         ("precision", "fp16", "fp32, fp16 or bf16"),
         ("reg_eps", 0.1, "π_0,reg's smoothing ε (live)"),
         ("reg_eps_sideboarding", 0.25, "π_0,reg's smoothing ε at sideboarding steps; about 0 with a sideboarding "
@@ -309,8 +311,8 @@ LIVE = {
     "b2.rounds_min", "b2.rounds_max", "b2.decisions_per_round", "b2.min_steps_per_round", "b2.min_improvement",
     "rnad.eta", "rnad.learning_rate", "rnad.entropy_schedule_sizes", "rnad.entropy_schedule_repeats",
     "rnad.reg_eps", "rnad.reg_eps_sideboarding", "rnad.push_every", "rnad.report_every", "rnad.games_per_step",
-    "rnad.value_after_every", "rnad.max_policy_lag", "rnad.fresh_order", "actors.export_every_s",
-    "actors.export_every_steps", "actors.local_count", "b4.iterations", "b4.max_learner_steps", "b4.nn_options", "b5.max_learner_steps",
+    "rnad.value_after_every", "rnad.max_policy_lag", "rnad.fresh_order", "rnad.checkpoint_tokens",
+    "actors.export_every_s", "actors.export_every_steps", "actors.local_count", "b4.iterations", "b4.max_learner_steps", "b4.nn_options", "b5.max_learner_steps",
     "actors.count", "eval.matches", "eval.ladder", "eval.ladder_matches", "eval.actors", "eval.every_minutes",
     "eval.per_iteration", "eval.also_sampled", "eval.sprt_max_games", "eval.exploiter_every_minutes",
     "eval.exploiter_minutes", "checkpoint.every_minutes", "sb_explore.p_start", "sb_explore.p_end",
@@ -325,8 +327,8 @@ FIXED = {"run.feature_history", "model.pointer_links", "model.plan_input"}
 GPU_LIVE = {"bc.lr", "bc.report_every", "bc.eval_every", "rnad.eta", "rnad.learning_rate",
             "rnad.entropy_schedule_sizes", "rnad.entropy_schedule_repeats", "rnad.reg_eps",
             "rnad.reg_eps_sideboarding", "rnad.push_every", "rnad.report_every", "rnad.games_per_step",
-            "rnad.value_after_every", "rnad.max_policy_lag", "rnad.fresh_order", "actors.export_every_s",
-            "actors.export_every_steps", "replay.max_decision_tokens"}
+            "rnad.value_after_every", "rnad.max_policy_lag", "rnad.fresh_order", "rnad.checkpoint_tokens",
+            "actors.export_every_s", "actors.export_every_steps", "replay.max_decision_tokens"}
 
 
 def defaults():

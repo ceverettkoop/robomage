@@ -219,9 +219,9 @@ stay under 108 bytes): one JSON request per connection, one JSON reply (`orchest
 change can move α and the next boundary), `rnad.entropy_schedule_repeats`, `rnad.reg_eps`,
 `rnad.reg_eps_sideboarding` (also applied to the smoothed π_0,reg while it is a regularisation
 policy), `rnad.push_every`, `rnad.report_every`, `rnad.games_per_step`, `rnad.value_after_every`,
-`rnad.max_policy_lag`, `rnad.fresh_order`; `replay.max_decision_tokens`; `actors.count`,
-`actors.local_count`, `actors.export_every_s`, `actors.export_every_steps`; the phase limits
-(`b0.decisions`, `b1.*` but `play_eval`, `b2.rounds_*`, `b2.decisions_per_round`,
+`rnad.max_policy_lag`, `rnad.fresh_order`, `rnad.checkpoint_tokens`; `replay.max_decision_tokens`;
+`actors.count`, `actors.local_count`, `actors.export_every_s`, `actors.export_every_steps`; the phase
+limits (`b0.decisions`, `b1.*` but `play_eval`, `b2.rounds_*`, `b2.decisions_per_round`,
 `b2.min_steps_per_round`, `b2.min_improvement`, `b4.iterations`, `b4.max_learner_steps`,
 `b4.nn_options`, `b5.max_learner_steps`); `league.decks`, `league.pairs` (set together, §1.1);
 `eval.matches`, `eval.ladder`, `eval.ladder_matches`, `eval.actors`, `eval.every_minutes`,
@@ -273,7 +273,7 @@ policy), `rnad.push_every`, `rnad.report_every`, `rnad.games_per_step`, `rnad.va
 | `b2.decisions_per_round`, `min_steps_per_round`, `min_improvement` | 1M, 2000, 0.01 | |
 | `rnad.eta`, `learning_rate`, `entropy_schedule_sizes` | 0.2, 5e-5, [10000] | `RNaDConfig` |
 | `rnad.games_per_step`, `chunk_len`, `precision` | 32, 32, fp16 | G × chunk (fits d 192 in 12 GB) |
-| `rnad.forward_tokens`, `attention_budget`, `checkpoint_tokens` | 65536, 2^26, 2^17 | a chunk's forwards group rows of similar token counts, each at most `forward_tokens` padded tokens and `attention_budget` cells; a chunk over `checkpoint_tokens` tokens or `attention_budget` cells in all checkpoints each forward (recomputed in the backward; same gradients, ~15% slower step; §5 Memory) |
+| `rnad.forward_tokens`, `attention_budget`, `checkpoint_tokens` | 65536, 2^26, 200000 | a chunk's forwards group rows of similar token counts, each at most `forward_tokens` padded tokens and `attention_budget` cells; a chunk over `checkpoint_tokens` tokens or `attention_budget` cells in all checkpoints each forward (recomputed in the backward; same gradients, ~15% slower step; §5 Memory). The default `checkpoint_tokens` is just above a full chunk of the default 32 games × 32 steps (about 199k padded tokens measured), so such chunks back-propagate without checkpointing; lowering it (e.g. to 131072) trades step time for GPU memory (`checkpoint_tokens` live) |
 | `rnad.reg_eps`, `reg_eps_sideboarding` | 0.1, 0.25 | π_0,reg's smoothing (B3), the latter at sideboarding steps. With `actors.teacher_tier = "hard+sb"` set `reg_eps_sideboarding` to about 0 (π_0,reg is then the taught sideboarding; exploration is the actors'). 0 is valid |
 | `rnad.push_every` | 50 | learner steps between pushes of policy 0 |
 | `rnad.max_policy_lag` | 0 | drop a self-play game whose oldest step's policy is more than this many learner steps old (0: off; live) |
@@ -443,7 +443,11 @@ On the GPU attention is quadratic in a batch's padded token count. Almost every 
 cap; the inference server still evaluates them, `server.attention_budget` putting long decisions in
 forwards of their own. An R-NaD chunk (G × `chunk_len` decisions) back-propagates as one; past
 `rnad.checkpoint_tokens` or `rnad.attention_budget` its forwards are checkpointed so the backward
-holds one forward's activations at a time.
+holds one forward's activations at a time. The activations of the largest chunk that is not
+checkpointed set the learner's GPU peak: `learn/bench_rnad.py --chunk 32 --checkpoint-tokens N` (a
+comma list) measures it on recorded episodes, printing the chunks checkpointed and the peak memory
+for each N, and `rmtrain set <run> rnad.checkpoint_tokens N` lowers it on a live run (from the next
+learner step).
 
 ## 6. The phases
 
