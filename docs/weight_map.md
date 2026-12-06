@@ -746,6 +746,7 @@ states under `<out>/locate/<name>`. `wedit_check.py class | hold | smoke` are th
 
 | date | snapshot | name | edit | measured |
 |---|---|---|---|---|
+| 2026-12-05 | `seeded` (v2, kept in `seed/v2-nokeep/`) | `seeded` (installed) | the pointer head's keep term at −3 per margin point (`pointer.keep_weight`, a model parameter) and release unit 79 refitted with end-step rows of keep games; below, "The keep term and the release refit" | bit-identical without a plan on 60,000 decisions; −0.007 ± 0.006 against the base (keep −4: −0.012, over the limit); end step or response 36.9% of plans, 48.3% of the plans that could have been (aim 50%) |
 | 2026-12-05 | hold2-12h final, widened (`base-widened`) | `control`, `seeded` | the plan input opened (`control`), then pointer units 60, 79, 90, 94, 104: hold, release, respond, choose and its class tilt keyed on a plan in force (`seeded`); below, "`reserve`: a plan-keyed seed" | bit-identical to the base on 60,000 decisions without a plan; against the base, control +0.001 ± 0.001 and seeded −0.004 ± 0.004 (paired, 2,400 matches); keep not installed; 17% of plans end in an end-step or response cast (aim 50%) |
 | 2026-11-29 | pointer-links-12h-2 final | `hold-upkeep-l4` | pointer units 79, 126, 121: −4 logits on a cast of an instant-speed card (Instant or Flash, no mana rituals) in the caster's own upkeep or draw step with an empty stack | those casts' share of all instant-speed casts 48.7% → 6.7%, moved mostly to the main phase (600 argmax matches on ten instant-heavy decks against the unedited network); against scripted:hard +0.000 ± 0.007 |
 | 2026-11-29 | pointer-links-12h-2 final | `hold-all-l4` | pointer units 79, 126, 121, 181, 190, 124: −4 logits on such a cast at any moment but a non-empty stack, the opponent's declare-attackers, declare-blockers and end steps, and the caster's own declare-blockers step | own upkeep, draw and main casts nearly gone, but 42.5% of casts became responses on the caster's own turn and held cards stayed uncast at the opponent's end step (Brainstorm 0 of 294 chances); casts per game −18%; against scripted:hard −0.025 ± 0.008 |
@@ -924,8 +925,78 @@ the missing keep rule: nothing stops the mana going to other spells. This was no
 
 **Not verified**:
 - The seeded network's behaviour after training (stage 8).
-- The cause of the low end-step reach, decision by decision.
 - The exact check beyond the 60,000 test decisions.
 - Sculpted states.
+
+#### The keep term and the release refit (the installed seeded network)
+
+The network above is kept as `runs/plan-input/seed/v2-nokeep/`. The installed `seeded.pt` / `.ts.pt` is that
+network with two changes. Tables are in `runs/plan-input/seed/keep/report_tables.md` (`reserve_keep.py report`).
+
+**Why plans were dropped** (`reserve_diagnose.py`). Each plan of the v2 network's 870 argmax self-play matches
+was followed to its end. Of 3,739 plans:
+- 59%: the seat spent the mana in its own turn (bucket 2). The spend that broke the plan had a negative
+  `reserve_margin` in most of these.
+- 19% ended otherwise, 387 of them with the game ending while the plan was in force.
+- 18% were cast.
+- 1%: castable in the opponent's turn and passed (bucket 5). There the release unit sat near 0 at the
+  opponent's end step, against +4 on the rows it was fitted on.
+
+Not every plan could have ended in a cast. Those that could not are left out of the second counting below:
+- the game ended with the plan in force;
+- the seat was short of the card's mana at the plan step (colours included);
+- buckets 4 and 6;
+- pure counterspells with nothing to counter.
+
+**Keep** is a model term, not a unit (`PointerHead.keep_weight`, `docs/plan_input_plan.md` §2). It is −3 per
+margin point, on the seat's own turn, and never on the reserved card's own rows. It is exactly 0 without a plan,
+so the exact check stays bit-identical. The unit-based keep rule could not be fitted (above).
+
+`reserve_keep.py flip` measured, on the v2 network's games, how strong keep must be. At decisions with a plan in
+force on the seat's own turn, the argmax row had a shortfall at 5.5% of them; the shortfall was usually 1 point.
+The fraction of those argmaxes that a keep weight moves to another row:
+
+| keep weight | argmaxes moved |
+|---|---|
+| −1 | 57% |
+| −2 | 86% |
+| −3 | 98% |
+
+The rows they move to are mostly PASS_PRIORITY, then PLAY_LAND.
+
+**Release refitted** (`reserve_units.py release_refit`). The same probe terms were refitted with the end-step rows
+of a self-play set at keep −3 added: 76 fit rows, beside 1,137 from near and sampled. Same unit (79), output
+weight 1.0.
+- Rows without a plan: largest pre-activation −12.1 on fit, −14.6 held out; mined rows −10.1.
+- Release rows of the new set held out: the cast row is the argmax at 64% (14 rows; 21% before the refit).
+- In the installed network's own games: the cast row is the argmax at 53% of 45 release rows (16% before the
+  refit).
+- These rows are rare. End-step casts went from 14 to 24 per ~3,300 plans.
+
+**Frontier.** Benchmarked against `base-widened`: 2,400 matches, argmax, paired with the mirror (0.497).
+
+| keep | release | Δ win rate | plans / game | reserve share | end step or response (all plans) | self-play: all / counted |
+|---|---|---|---|---|---|---|
+| 0 (v2) | v2 | −0.004 ± 0.004 | 0.85 | 0.297 | 17.9% | 17.1% / 22.1% |
+| −1 | v2 | −0.002 ± 0.005 | 0.86 | 0.299 | 22.4% | 21.1% / 26.7% (237 matches) |
+| −2 | v2 | −0.009 ± 0.005 | 0.79 | 0.283 | 32.4% | — |
+| −3 | v2 | — | — | — | — | 35.8% / 46.7% |
+| **−3** | refit | **−0.007 ± 0.006** | 0.77 | 0.278 | 37.6% | **36.9% / 48.3%** |
+| −4 | refit | −0.012 ± 0.006 | 0.73 | 0.269 | 43.2% | 41.3% / 55.1% |
+
+−3 with the refitted release is installed. Keep −4 meets the 50% aim on the counted plans but breaks the −0.010
+win-rate limit.
+
+**Checks of the installed network:**
+
+| check | result |
+|---|---|
+| exact | Bit-identical to the base on 60,000 test decisions without a plan. **Pass** |
+| sampled reserve share | 0.516 (870 matches). **Pass** |
+| reserved cards' casts per game, argmax | 2.218 against base 2.180 (+1.8%). **Pass** |
+| reserved cards' casts per game, sampled | 2.833 against 2.792. **Pass** |
+| casts per game of every other spell | 5.995 against 6.074 at argmax (−1.3%); sampled +0.4% |
+| learner | `start_from` keeps the keep weight in the network, target and π_reg. Gradient norm 0.11, and one step moves it. **Pass** |
+| end step or response | 36.9% of all plans, 48.3% of the counted plans. **Aim 50%: not met** |
 
 <!-- notes:end -->

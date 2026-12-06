@@ -1009,8 +1009,10 @@ handshake JSON, the shared region, request / response layouts.
   and `hold2.json` (the timing rules being written into the weights: the card class, hold, release, the
   link exemptions, the pass limits of each task); the plan input's seed edit `reserve.json` and its
   stages (`reserve_games.py` the self-play sets, `reserve_open.py` the opened control, `reserve_units.py`
-  the rules' pointer-head units, `reserve_check.py` the exact, plan-step, learner and game checks;
-  `reserve_common.py` shared; outputs under `runs/plan-input/`); datasets, fitted units and edited
+  the rules' pointer-head units, the release unit's refit and the keep weight, `reserve_check.py` the exact,
+  plan-step, learner and game checks, `reserve_diagnose.py` each plan followed to its end, `reserve_keep.py`
+  the keep weight's flips, the release unit at end steps and the report; `reserve_common.py` shared; outputs
+  under `runs/plan-input/`); datasets, fitted units and edited
   networks stay under `runs/weight-edits/` (git-ignored); results go into `docs/weight_map.md` §9
 
 **Python (`python/`, stdlib only)**

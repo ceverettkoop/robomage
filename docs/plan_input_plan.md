@@ -42,6 +42,15 @@ unchanged in what it asks; the plan is the agent's, like the event history.
     §1), so it is listed among the spec's overrides (§3.4). It ignores colour and cost changes; the exact
     alternative is a frame column the engine fills with `can_pay` (`src/queries/costs.h`), a state-format
     change, left for later (§9).
+- **Keeping the plan** (the keep term, added with the stage 7 seed's diagnosis: most dropped plans were
+  the plan's mana spent on the seat's own turn). The pointer head adds `keep_weight · relu(−reserve_margin)
+  · own_turn` to each menu row's logit: the row's shortfall in margin points (`signed_log1p` undone) on the
+  seat's own turn, 0 at the reserved card's own rows (their `menu.source` is the `plan.card` object; their
+  margin counts the card's mana twice, and the seed's hold rule already weighs casting it) and exactly 0
+  with no plan in force. `keep_weight` is one trainable scalar (`PointerHead.keep_weight`): a vector per
+  action category would buy little, as the rows with a shortfall are almost all casts and activations, the
+  two categories whose mana the margin counts. The slots and relations are found by name in the spec; it
+  is 0 in `widen_plan_input`'s output and in a checkpoint saved without it.
 - **Writing the plan.** No new head. The plan step is a decision like any other: its menu rows are synthetic
   `plan_option` tokens (one "none", one per candidate, each related to its card's object by
   `plan_option.card`), `act_tok` names them, and the existing pointer head scores them and the value head
@@ -128,7 +137,7 @@ each keyed on the new inputs (rule file `learn/weight_edits/reserve.json`):
 |---|---|---|---|
 | choose | the plan step | raise "reserve X" over "none" for the candidates listed in the rule file, when the seat has more untapped sources than X costs | `plan_option.card` → the card's class direction (`hold2` task 3's read) |
 | hold | own turn, a plan in force, X's own cast row | −3 | the row's source is the `plan.card` object |
-| keep | own turn, a plan in force, another row that spends mana | −3 when `reserve_margin` < 0, nothing otherwise | `reserve_margin` |
+| keep | own turn, a plan in force, another row that spends mana | −3 per point of shortfall when `reserve_margin` < 0, nothing otherwise (the pointer head's keep term, §2, not a unit) | `reserve_margin`, the plan token's `own_turn` |
 | release | opponent's end step, empty stack, X's cast row | +4 | the `plan` token, the turn token |
 | respond | opponent's turn, a stack object of the opponent's, X's cast row | +2 | the `plan` token, the stack tokens (`hold2`'s stack dial) |
 
@@ -309,6 +318,18 @@ Each stage ends with `make check` green and a commit. Estimates are rough.
 
    Release and respond also lift the reserved card's cast row at the opponent's other moments (6.7% of
    rule-free cast rows by more than 0.5).
+
+   **Second build: keep as a model term.** The first build is kept in `runs/plan-input/seed/v2-nokeep/`.
+   - The diagnosis: each plan followed to its end (`reserve_diagnose.py`). 59% of plans had their mana spent in
+     the seat's own turn; at the end step the release unit did not fire.
+   - Keep became the pointer head's keep term (§2). It is installed at −3 per margin point.
+   - The release unit was refitted with the end-step rows of games played at keep −3.
+   - Results, the frontier and the counting: `docs/weight_map.md` §9, "The keep term and the release refit",
+     and `runs/plan-input/seed/keep/report_tables.md`.
+   - Against the base: −0.007 ± 0.006. Exact without a plan; casts within 2%; sampled reserve share 0.516.
+   - End step or response: 36.9% of all plans, 48.3% of the plans that could have been cast (aim 50%, not
+     met).
+   - Keep −4 reaches 55.1% of the counted plans but costs −0.012, past the −0.010 limit.
 8. The two 12-hour runs, their benches and measurements. 2 days of machine time.
 
 Stages 1–5 and 7–8 answer the question; stage 6 can follow the first results.

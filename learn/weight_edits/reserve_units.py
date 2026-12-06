@@ -3,6 +3,8 @@
 
     learn/.venv/bin/python learn/weight_edits/reserve_units.py collect     # the control's states on the sets
     learn/.venv/bin/python learn/weight_edits/reserve_units.py fit         # reads, units, seeded.pt / .ts.pt
+    learn/.venv/bin/python learn/weight_edits/reserve_units.py release_refit --sets near,sampled,SET --src N --out M
+    learn/.venv/bin/python learn/weight_edits/reserve_units.py keep --weight W --src N --out M   # the keep term
 
 **Reads** (each a linear read of the pointer head's input, its scale set so its positive class sits near 1 and its
 negative class near 0; fitted on the fit folds, scored on the held-out ones):
@@ -575,14 +577,92 @@ def build(a):
                                  "units": out, "rules": CFG["rules"]})
 
 
+def keep(a):
+    """The pointer head's keep term (``pointer.keep_weight``, the model's exact keep: a row's logit gains the weight
+    times its mana shortfall under the plan in force, own turn only) set to ``--weight`` on the network at
+    ``--src`` (default the seeded network without it, ``seed/v2-nokeep/seeded.pt``), saved at ``--out`` with its
+    TorchScript export."""
+    net = R.load_net(a.src)
+    with torch.no_grad():
+        net.pointer.keep_weight.fill_(float(a.weight))
+    from reserve_open import save_network
+    save_network(net, a.out, {"name": "reserve/seeded with keep", "keep_weight": float(a.weight), "from": a.src})
+
+
+def release_refit(a):
+    """The release unit refitted with the rows of `--sets` (the fit sets and a set played with the keep term, whose
+    end steps the unit was fitted without), from the installed unit (``--src``'s, ``seed/v2-nokeep``'s probe): the
+    same probe terms as ``fit`` (``probe_release``; the rows without a plan and the mined ones held far below 0, the
+    reserved card's other cast rows in the opponent's turn as hard negatives), its output weight the smallest reaching
+    the argmax at ``release_frac`` of the fit release rows of the last set of `--sets` (at most ``release_v_max``).
+    The unit replaces the release unit of ``--src``, saved at ``--out``; ``release-refit.json`` the report."""
+    U = CFG["units"]
+    sets = a.sets.split(",")
+    tr, he = gather(sets, "fit"), gather(sets, "held")
+    last = gather(sets[-1:], "fit")
+    lasth = gather(sets[-1:], "held")
+    units = json.load(open(os.path.join(R.OUT, "v2-nokeep", "units", "units.json")))
+    u = units["units"]["release"]
+    net = R.load_net(a.src)
+    init = (net.pointer.fc1.weight[u].detach().float().cpu(), net.pointer.fc1.bias[u].detach().float().cpu())
+    mp = os.path.join(DIR, "states-mined.pt")
+    mined = torch.load(mp, map_location="cpu", weights_only=False)["x"].to(DEV).float() if os.path.exists(mp) else None
+    pc = dict(U["probe"])
+    pc.update(U.get("probe_release", {}))
+    pos = tr["cls"]["release"].to(DEV)
+    neg_plan = (~tr["cls"]["release"] & ~tr["noplan"]).to(DEV)
+    hard = (tr["cls"]["opp_res"] & ~tr["cls"]["release"]).to(DEV)
+    log("release refit over %s: %d positive rows (%d of %s), %d plan negatives, %d hard, %d without a plan" % (
+        sets, int(pos.sum()), int(last["cls"]["release"].sum()), sets[-1], int(neg_plan.sum()), int(hard.sum()),
+        int(tr["noplan"].sum())))
+    rep = {"sets": sets, "unit": u,
+           "before": {"held": probe_report(pre_of(he["x"], *init), he["cls"]["release"], he["noplan"]),
+                      "held_last": probe_report(pre_of(lasth["x"], *init), lasth["cls"]["release"], lasth["noplan"])}}
+    ak, bk = fit_probe(tr["x"].to(DEV), pos, neg_plan, tr["noplan"].to(DEV), pc, init=init, neg_hard=hard, mined=mined)
+    ak, bk = ak.cpu(), bk.cpu()
+    rep["after"] = {"fit": probe_report(pre_of(tr["x"], ak, bk), tr["cls"]["release"], tr["noplan"]),
+                    "held": probe_report(pre_of(he["x"], ak, bk), he["cls"]["release"], he["noplan"]),
+                    "held_last": probe_report(pre_of(lasth["x"], ak, bk), lasth["cls"]["release"], lasth["noplan"])}
+    if mined is not None:
+        rep["after"]["mined_max"] = float(pre_of(mined.cpu(), ak, bk).max())
+    ph = pre_of(he["x"], ak, bk)
+    hm = he["cls"]["opp_res"] & ~he["cls"]["release"]
+    rep["after"]["held_hard_neg_above_0"] = float((ph[hm] > 0).float().mean()) if bool(hm.any()) else None
+    v, share, need = release_size(last, pre_of(last["x"], ak, bk), U["release_frac"], U["release_v_max"])
+    vh = gelu(pre_of(lasth["x"], ak, bk)[lasth["cls"]["release"]])
+    needh = release_need(lasth)[lasth["cls"]["release"]] + 0.05
+    rep["weight"] = v
+    rep["argmax_share_fit_last"] = share
+    rep["argmax_share_held_last"] = float((v * vh > needh).float().mean()) if len(vh) else None
+    rep["argmax_share_held_last_before"] = float((units["magnitudes"]["release"] * gelu(
+        pre_of(lasth["x"], *init)[lasth["cls"]["release"]]) > needh).float().mean()) if len(vh) else None
+    for k in ("before", "after"):
+        for kk, r in rep[k].items():
+            log("  %s %s %s" % (k, kk, json.dumps(r)))
+    log("release: output weight %.3f; the cast row the argmax at %.3f of %s's fit release rows, %.3f held (%.3f "
+        "before)" % (v, share, sets[-1], rep["argmax_share_held_last"] or 0, rep["argmax_share_held_last_before"] or 0))
+    with torch.no_grad():
+        net.pointer.fc1.weight[u] = ak.to(net.pointer.fc1.weight.dtype)
+        net.pointer.fc1.bias[u] = bk.to(net.pointer.fc1.bias.dtype)
+        net.pointer.fc2.weight[0, u] = v
+    json.dump(R.json_safe(rep), open(os.path.join(DIR, "release-refit.json"), "w"), indent=1)
+    torch.save({"release": (ak, bk), "weight": v, "sets": sets}, os.path.join(DIR, "release-refit.pt"))
+    from reserve_open import save_network
+    save_network(net, a.out, {"name": "reserve/seeded, release refitted", "from": a.src, "release": rep})
+
+
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("stage", choices=("collect", "fit", "opp", "mine", "build"))
+    ap.add_argument("stage", choices=("collect", "fit", "opp", "mine", "build", "keep", "release_refit"))
+    ap.add_argument("--weight", type=float, default=-1.0)
+    ap.add_argument("--src", default=os.path.join(R.OUT, "v2-nokeep", "seeded.pt"))
+    ap.add_argument("--out", default=R.SEEDED)
     ap.add_argument("--sets", default="near,sampled")
     ap.add_argument("--rules", default="")
     ap.add_argument("--only", default="", help="collect: only these of plan, steps, noplan, opp")
     a = ap.parse_args()
-    {"collect": collect, "fit": fit, "opp": fit_opp, "mine": mine, "build": build}[a.stage](a)
+    {"collect": collect, "fit": fit, "opp": fit_opp, "mine": mine, "build": build, "keep": keep,
+     "release_refit": release_refit}[a.stage](a)
 
 
 if __name__ == "__main__":

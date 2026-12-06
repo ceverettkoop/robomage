@@ -40,6 +40,15 @@ built, so the contract's ten inputs are unchanged. ``widen_pointer_links`` turns
 the links into one with them computing the same logits and value (the link columns of the head's
 first layer zero), the path a run with the flag takes from a checkpoint without it.
 
+**The keep term** (with ``plan_input``): the pointer head adds ``keep_weight · keep_gate`` to every
+menu row's logit, ``keep_gate`` read straight from the inputs (``keep_gate``): the row's mana shortfall
+under the plan in force (``relu(-reserve_margin)`` in margin points, the menu slot's ``signed_log1p``
+undone) times the plan token's ``own_turn``, 0 at a row acting with the reserved card itself (its
+``menu.source`` the plan's ``plan.card`` token: its margin counts the card's mana twice). Both are
+exactly 0 when no plan is in force (no plan token, every margin 0), so the term adds exactly 0 there;
+``keep_weight`` is one trainable scalar, 0 in ``widen_plan_input``'s output and in a checkpoint saved
+without it.
+
 **Auxiliary heads** (training only, never exported) predict the learner targets from ``g``: the
 opponent's hand as a distribution over card ids and each seat's library tops (``library_depth``
 positions) as card ids. The card-id heads score
@@ -98,7 +107,8 @@ class ModelConfig:
     #                               pending.source tokens' final states (PointerHead)
     plan_input: bool = False      # the plan input's tokens (docs/featurizer.md §3.8; tables exported with
     #                               rmfeat --plan): a learned key bias per plan type, layer and head
-    #                               (Encoder.plan_key_bias), the plan types out of the summary
+    #                               (Encoder.plan_key_bias), the plan types out of the summary, the
+    #                               pointer head's keep term (PointerHead.keep_weight)
 
     def to_dict(self):
         return asdict(self)
@@ -365,17 +375,48 @@ class PointerHead(nn.Module):
     ``ctx`` that of the token the decision's ``pending.source`` relation points to (the same for every
     row), each zero where there is none (``link_tokens``, ``linked_states``). The three link blocks
     follow the first three in ``fc1``'s columns, so a head without links is the head with links whose
-    link columns are zero (``widen_pointer_links``)."""
+    link columns are zero (``widen_pointer_links``).
 
-    def __init__(self, d: int, links: Tuple[int, int] = (-1, -1)):
+    With `keep` (``keep_slots``: the menu type id and its ``reserve_margin`` slot, the plan type id and
+    its ``own_turn`` slot, the menu.source and plan.card relation type ids; ``ModelConfig.plan_input``)
+    every row's logit gains ``keep_weight ·
+    keep_gate`` (the module docstring), ``keep_weight`` a trainable scalar initialised to 0. A
+    checkpoint of a plan-input network saved without it loads with it 0."""
+
+    def __init__(self, d: int, links: Tuple[int, int] = (-1, -1),
+                 keep: Tuple[int, int, int, int, int, int] = (-1, -1, -1, -1, -1, -1)):
         super().__init__()
         self.links = links[0] >= 0
         self.row_rel = int(links[0])
         self.ctx_rel = int(links[1])
         self.fc1 = Linear((6 if self.links else 3) * d, d)
         self.fc2 = nn.Linear(d, 1)
+        self.keep_on = keep[0] >= 0
+        self.keep_menu_type, self.keep_margin_slot, self.keep_plan_type, self.keep_own_slot = (int(v) for v in keep[:4])
+        self.keep_source_rel, self.keep_card_rel = int(keep[4]), int(keep[5])
+        if self.keep_on:
+            self.keep_weight = nn.Parameter(torch.zeros(()))
+        else:
+            self.register_buffer("keep_weight", torch.zeros(()), persistent=False)
 
-    def forward(self, x, g, act_tok, act_mask, rel, rel_mask):
+    def _load_from_state_dict(self, state_dict, prefix, local_metadata, strict, missing_keys, unexpected_keys,
+                              error_msgs):
+        # A plan-input network saved before the keep term: its weight 0 (the term adds nothing).
+        if self.keep_on and prefix + "keep_weight" not in state_dict:
+            state_dict[prefix + "keep_weight"] = torch.zeros(())
+        super()._load_from_state_dict(state_dict, prefix, local_metadata, strict, missing_keys, unexpected_keys,
+                                      error_msgs)
+
+    def keep_term(self, tok_type, tok_num, act_tok, act_mask, rel, rel_mask):
+        """[B, A] f32: the keep term each row's logit gains (zeros without ``keep``)."""
+        if not self.keep_on:
+            return torch.zeros(act_tok.shape, dtype=torch.float32, device=act_tok.device)
+        gate = keep_gate(tok_type, tok_num, act_tok, act_mask, rel, rel_mask, self.keep_menu_type,
+                         self.keep_margin_slot, self.keep_plan_type, self.keep_own_slot, self.keep_source_rel,
+                         self.keep_card_rel)
+        return self.keep_weight.float() * gate
+
+    def forward(self, x, g, act_tok, act_mask, rel, rel_mask, tok_type, tok_num):
         b, a = act_tok.shape
         d = x.shape[2]
         acts = x.gather(1, act_tok.unsqueeze(-1).expand(b, a, d))
@@ -390,7 +431,26 @@ class PointerHead(nn.Module):
             parts.append(src * cx)
         hid = Fn.gelu(self.fc1(torch.cat(parts, -1)))
         logits = (hid * self.fc2.weight[0].to(hid.dtype)).sum(-1, dtype=torch.float32) + self.fc2.bias.float()
+        if self.keep_on:
+            logits = logits + self.keep_term(tok_type, tok_num, act_tok, act_mask, rel, rel_mask)
         return torch.where(act_mask, logits, torch.full_like(logits, -1e9))
+
+
+def keep_gate(tok_type, tok_num, act_tok, act_mask, rel, rel_mask, menu_type: int, margin_slot: int,
+              plan_type: int, own_slot: int, source_rel: int, card_rel: int):
+    """[B, A] f32: per menu row its mana shortfall under the plan in force, in margin points
+    (``expm1(relu(-v))``, `v` the row token's ``reserve_margin`` slot as ``signed_log1p`` stores it; 0 at
+    a row whose token is not of the menu type, a plan step's options), times the decision's plan token's
+    ``own_turn`` (0 without a plan token); 0 at a row whose ``menu.source`` (`source_rel`) is the token the
+    plan's ``plan.card`` (`card_rel`) points to, the reserved card's own rows. Exactly 0 at every row of a
+    decision with no plan in force."""
+    row_type = tok_type.gather(1, act_tok)
+    v = tok_num[:, :, margin_slot].gather(1, act_tok).float()
+    short = torch.expm1(torch.relu(-v)) * (row_type == menu_type).float()
+    own = (tok_num[:, :, own_slot].float() * (tok_type == plan_type).float()).amax(1)
+    src, reserved = link_tokens(act_tok, act_mask, rel, rel_mask, tok_type.shape[1], source_rel, card_rel)
+    other = ((src < 0) | (src != reserved.unsqueeze(1))).float()
+    return short * other * own.unsqueeze(1)
 
 
 def link_tokens(act_tok, act_mask, rel, rel_mask, n: int, row_rel: int, ctx_rel: int):
@@ -434,6 +494,31 @@ def link_relation_types(spec):
     if bad:
         raise ValueError("pointer_links: the spec has no single %s relation type" % " / ".join(bad))
     return ids[LINK_RELATIONS[0]][0], ids[LINK_RELATIONS[1]][0]
+
+
+def keep_slots(spec):
+    """(menu type id, its reserve_margin slot, plan type id, its own_turn slot, the menu.source and
+    plan.card relation type ids): the keep term's inputs, the types from the spec's ``plan`` key (the
+    margin's type, the plan type), the slots by name, the relations by (table, column); ValueError when
+    the spec has no plan input or any of them is missing."""
+    if not spec.plan:
+        raise ValueError("plan_input: the spec has no plan input (export the tables with rmfeat --plan)")
+    m = spec.plan["margin"]
+    out = []
+    for tname, slot in ((m["type"], m["slot"]), (spec.plan["plan_type"], "own_turn")):
+        t = spec.type_by_id[spec.type_ids[tname]]
+        at = [s["at"] for s in t["numeric"] if s["name"] == slot]
+        if len(at) != 1:
+            raise ValueError("plan_input: the spec's %s type has no single %s slot" % (tname, slot))
+        out += [int(t["id"]), int(at[0])]
+    ids = {}
+    for r in spec.doc.get("relation_types", []):
+        ids.setdefault((r["table"], r["column"]), []).append(int(r["id"]))
+    for key in ((m["type"], "source"), (spec.plan["plan_type"], "card")):
+        if len(ids.get(key, [])) != 1:
+            raise ValueError("plan_input: the spec has no single %s.%s relation type" % key)
+        out.append(ids[key][0])
+    return tuple(out)
 
 
 def plan_types(spec):
@@ -642,7 +727,8 @@ class RMNet(nn.Module):
         self.encoder = Encoder(spec, d, cfg.heads, cfg.layers, cfg.ff_mult * d,
                                plan_types(spec) if cfg.plan_input else ())
         self.summary = Summary(d)
-        self.pointer = PointerHead(d, link_relation_types(spec) if cfg.pointer_links else (-1, -1))
+        self.pointer = PointerHead(d, link_relation_types(spec) if cfg.pointer_links else (-1, -1),
+                                   keep_slots(spec) if cfg.plan_input else (-1,) * 6)
         self.value = ValueHead(d)
         if cfg.aux_heads:
             self.aux_hand = nn.Linear(d, d)
@@ -659,7 +745,8 @@ class RMNet(nn.Module):
         extra = self.cards.gather(tok_card, tok_ability, self.cfg.id_dropout)
         x = self.encoder(tok_type, tok_num, tok_cat, tok_mask, rel, rel_mask, extra)
         g = self.summary(x, self.encoder.summary_mask(tok_type, tok_mask))
-        out = {"logits": self.pointer(x, g, act_tok, act_mask, rel, rel_mask), "value": self.value(g), "summary": g}
+        out = {"logits": self.pointer(x, g, act_tok, act_mask, rel, rel_mask, tok_type, tok_num), "value": self.value(g),
+               "summary": g}
         if self.cfg.aux_heads and aux:
             out.update(self.aux(g))
         if self.critic is not None and omni is not None:
@@ -782,7 +869,7 @@ class InferencePolicy(nn.Module):
         extra = gather_folded(tok_card, tok_ability, self.folded_rows, self.ability_index, self.slot_at, self.K)
         x = self.encoder(tok_type, tok_num, tok_cat, tok_mask, rel, rel_mask, extra)
         g = self.summary(x, self.encoder.summary_mask(tok_type, tok_mask))
-        return self.pointer(x, g, act_tok, act_mask, rel, rel_mask), self.value(g)
+        return self.pointer(x, g, act_tok, act_mask, rel, rel_mask, tok_type, tok_num), self.value(g)
 
 
 def _fold_rows(cards):
@@ -905,6 +992,7 @@ def widen_pointer_links(sd, held, cfg, what):
 
 
 PLAN_KEY_BIAS = "encoder.plan_key_bias"
+KEEP_WEIGHT = "pointer.keep_weight"
 
 
 def widen_plan_input(sd, held, cfg, spec, what):
@@ -913,7 +1001,8 @@ def widen_plan_input(sd, held, cfg, spec, what):
     plan input's learned positions (``spec.plan_positions``: the plan and plan-option types' embedding
     rows, their categorical slots' rows and numeric columns, the menu's ``reserve_margin`` column of the
     numeric projection, every layer's relation-bias rows of plan.card and plan_option.card both ways)
-    set to zero and ``encoder.plan_key_bias`` added at ``PLAN_KEY_CLOSED``: the network computes the
+    set to zero, ``pointer.keep_weight`` added at 0 and ``encoder.plan_key_bias`` added at
+    ``PLAN_KEY_CLOSED``: the network computes the
     source's logits and value at every engine decision, a plan in force or not, and is uniform over a
     plan step's rows (Encoder's docstring). The same flag in both, `sd` as it is; on in `held` and off
     in `cfg` refused (ValueError naming `what`). A new dict, the changed tensors new."""
@@ -943,6 +1032,7 @@ def widen_plan_input(sd, held, cfg, spec, what):
         zeroed("encoder.layers.%d.rel_bias.weight" % i,
                rows=[r for x in pos["relations"] for r in (x, x + int(spec.n_rel))])
     out[PLAN_KEY_BIAS] = torch.full((len(pos["types"]), int(c["layers"]), int(c["heads"])), PLAN_KEY_CLOSED)
+    out[KEEP_WEIGHT] = torch.zeros(())
     return out
 
 

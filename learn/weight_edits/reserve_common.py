@@ -271,7 +271,8 @@ def forward(net, t, grad=False):
         ce = cx.unsqueeze(1).expand(b, a, d)
         pre = p.fc1(torch.cat([row, ge, row * ge, src, ce, src * ce], -1))
         hid = Fn.gelu(pre)
-        logits = (hid * p.fc2.weight[0]).sum(-1) + p.fc2.bias
+        keep = p.keep_term(t["tok_type"], t["tok_num"], at, am, t["rel"], t["rel_mask"])
+        logits = (hid * p.fc2.weight[0]).sum(-1) + p.fc2.bias + keep
         logits = torch.where(am, logits, torch.full_like(logits, -1e9))
         return {"x": x, "g": g, "row": row, "src": src, "ctx": cx, "link": link, "ctx_tok": ctx_tok, "pre": pre,
                 "hid": hid, "logits": logits, "value": net.value(g)}

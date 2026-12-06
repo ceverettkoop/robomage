@@ -138,6 +138,18 @@
      "steps": 4000,
      "noplan": 5000
     }
+   },
+   "keep3_argmax": {
+    "fit": {
+     "plan": 20000,
+     "steps": 4000,
+     "noplan": 10000
+    },
+    "held": {
+     "plan": 6000,
+     "steps": 2000,
+     "noplan": 4000
+    }
    }
   },
   "probe": {
@@ -157,6 +169,8 @@
   "keep": -3.0,
   "respond": 2.0,
   "release_frac": 0.8,
+  "release_refit_sets": "near,sampled,keep3_argmax",
+  "keep_weight": -3.0,
   "choose_sampled": 0.5,
   "choose_argmax": [
    0.25,

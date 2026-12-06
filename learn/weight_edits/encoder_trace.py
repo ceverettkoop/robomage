@@ -78,7 +78,8 @@ def forward(net, t, bias=None, keep=(), layers=None):
     g = net.summary(x, enc.summary_mask(t["tok_type"], mask))
     out["x"] = x
     out["g"] = g
-    out["logits"] = net.pointer(x, g, t["act_tok"], t["act_mask"], t["rel"], t["rel_mask"])
+    out["logits"] = net.pointer(x, g, t["act_tok"], t["act_mask"], t["rel"], t["rel_mask"], t["tok_type"],
+                                t["tok_num"])
     out["value"] = net.value(g)
     return out
 

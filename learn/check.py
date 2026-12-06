@@ -426,8 +426,11 @@ def check_pointer_links(args, tables, decs, model):
         b, a = rows[0]
         h2 = h.clone()
         h2[b, int(want_r[b, a])] += torch.randn(d)
-        dw = (wide.pointer(h2, g, *xp[8:10], xp[6], xp[7]) - wide.pointer(h, g, *xp[8:10], xp[6], xp[7]))[b, a]
-        dn = (model.pointer(h2, g, *xp[8:10], xp[6], xp[7]) - model.pointer(h, g, *xp[8:10], xp[6], xp[7]))[b, a]
+        tt = (xp[0], xp[1])
+        dw = (wide.pointer(h2, g, *xp[8:10], xp[6], xp[7], *tt) -
+              wide.pointer(h, g, *xp[8:10], xp[6], xp[7], *tt))[b, a]
+        dn = (model.pointer(h2, g, *xp[8:10], xp[6], xp[7], *tt) -
+              model.pointer(h, g, *xp[8:10], xp[6], xp[7], *tt))[b, a]
     ok(abs(float(dw)) > 1e-6 and float(dn) == 0.0, "pointer_links: the head does not read the source token "
        "(wide %.3g, narrow %.3g)" % (float(dw), float(dn)))
     info("the source token's final state perturbed alone: the row's logit moves %.3g with links, %.3g without"
@@ -541,6 +544,7 @@ def check_plan_input(args, model):
         d = max(maxdiff(r[0], eager[0]), maxdiff(r[1], eager[1]))
         ok(d <= 1e-4 and meta.get("spec_hash") == sp.hash, "plan input: the %s export on the plan spec (spec %s) vs "
            "eager: %.3g" % (f, meta.get("spec_hash"), d))
+    check_keep_term(args, wide, pt, sd, xs, sp, prefix)
     try:
         M.widen_plan_input(sd, cfg, model.cfg, sp, "the widened network")
         refused = False
@@ -549,6 +553,68 @@ def check_plan_input(args, model):
     ok(refused, "plan input: a network with it narrowed is refused")
     info("plan spec %s (types %s): the widened network bit for bit the source's on %d decisions (%d with a plan in "
          "force); exports %s" % (sp.hash, sp.plan_types, n, in_force, ", ".join(sorted(paths))))
+
+
+def check_keep_term(args, wide, pt, sd, xs, sp, prefix):
+    """The pointer head's keep term (``PointerHead.keep_weight``): 0 in the widened network; a state without it
+    loading with it 0; its gate ``relu(-reserve_margin) · own_turn`` (the margin in points; 0 at the reserved
+    card's own rows) recomputed here from the spec's slots and relations by name; at a nonzero weight the logits
+    of decisions with no plan in force bit for bit unchanged and the others moved by exactly weight · gate, a
+    gradient reaching the weight, the exports against eager."""
+    ok(float(sd[M.KEEP_WEIGHT]) == 0.0 and float(wide.pointer.keep_weight.detach()) == 0.0,
+       "keep: the widened network's keep weight is 0")
+    old = {k: v for k, v in sd.items() if k != M.KEEP_WEIGHT}
+    back = M.RMNet(wide.cfg, pt)
+    back.load_state_dict(old)
+    ok(float(back.pointer.keep_weight.detach()) == 0.0,
+       "keep: a plan-input state saved without the keep weight loads with 0")
+    tt, tn, rel, rm, at, am = xs[2][0], xs[2][1], xs[2][6], xs[2][7], xs[2][8], xs[2][9]
+    menu_t, plan_t = sp.type_ids["menu"], sp.plan_types[0]
+    slot = {t["name"]: {s["name"]: s["at"] for s in t["numeric"]} for t in sp.token_types}
+    margin = tn[:, :, slot["menu"]["reserve_margin"]].gather(1, at)
+    margin = torch.sign(margin) * torch.expm1(margin.abs())
+    own = (tn[:, :, slot["plan"]["own_turn"]] * (tt == plan_t)).amax(1)
+    rid = {(r["table"], r["column"]): r["id"] for r in sp.doc["relation_types"]}
+    want = torch.relu(-margin) * (tt.gather(1, at) == menu_t) * own.unsqueeze(1)
+    own_rows = 0
+    for b in range(at.shape[0]):
+        card = [int(r[1]) for r, m in zip(rel[b], rm[b]) if m and int(r[2]) == rid[("plan", "card")]]
+        src = {int(r[0]): int(r[1]) for r, m in zip(rel[b], rm[b]) if m and int(r[2]) == rid[("menu", "source")]}
+        for a in range(at.shape[1]):
+            if am[b, a] and card and src.get(int(at[b, a])) == card[0]:
+                own_rows += int(want[b, a] > 0)
+                want[b, a] = 0
+    gate = M.keep_gate(tt, tn, at, am, rel, rm, *M.keep_slots(sp))
+    ok(torch.allclose(gate, want, atol=1e-5) and float(gate.max()) > 0,
+       "keep: the gate from the spec's slots and relations (max diff %.3g, %d rows with a gate, %d of the reserved "
+       "card's own left out)" % (maxdiff(gate, want), int((gate > 0).sum()), own_rows))
+    with torch.no_grad():
+        before = [wide(*x)["logits"] for x in xs[1:]]
+        wide.pointer.keep_weight.fill_(-1.5)
+        after = [wide(*x)["logits"] for x in xs[1:]]
+    act = xs[2][9]
+    moved = (after[1] - before[1]).masked_fill(~act, 0)
+    ok(torch.equal(after[0], before[0]) and torch.allclose(moved, (-1.5 * gate).masked_fill(~act, 0), atol=1e-4),
+       "keep: at weight -1.5 the logits without a plan unchanged, with one moved by weight · gate (max diff %.3g)"
+       % maxdiff(moved, (-1.5 * gate).masked_fill(~act, 0)))
+    wide.train()
+    wide.zero_grad()
+    out = wide(*xs[2])
+    (out["logits"].masked_fill(~act, 0).float() * torch.randn_like(out["logits"].float())).sum().backward()
+    gw = wide.pointer.keep_weight.grad
+    ok(gw is not None and float(gw.abs()) > 0, "keep: a gradient reaches the keep weight (%s)" % gw)
+    wide.eval()
+    paths = E.export_policy(wide.inference_module(), prefix + "_keep", 1,
+                            formats=("ts",) if args.no_pt2 else ("ts", "pt2"))
+    with torch.no_grad():
+        eager = wide.inference_module()(*xs[2])
+        for f, p in paths.items():
+            r = E.load(p)(*xs[2])
+            d = max(maxdiff(r[0], eager[0]), maxdiff(r[1], eager[1]))
+            ok(d <= 1e-4, "keep: the %s export at weight -1.5 vs eager: %.3g" % (f, d))
+    info("keep: %d rows with a gate over %d decisions with a plan in force on the seat's turn (%d of the reserved "
+         "card's own rows left out); weight gradient %.3g"
+         % (int((gate > 0).sum()), int((own > 0).sum()), own_rows, float(gw.abs()) if gw is not None else 0.0))
 
 
 def check_seen(args, tables, model, x):

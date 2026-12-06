@@ -159,15 +159,22 @@ capacities), so a network without the plan input loads on plan tables unchanged,
   every layer's relation-bias rows of `plan.card` and `plan_option.card` both ways — set to zero;
 - the network's key bias per plan type, layer and head (`encoder.plan_key_bias`, [2, layers, heads])
   set **closed** (−30000, the padding's mask): no token attends to a plan or plan-option token, and
-  the summary (the mean and the attention pool) never reads them.
+  the summary (the mean and the attention pool) never reads them;
+- the pointer head's **keep weight** (`pointer.keep_weight`, one scalar) set to 0. A plan-input network
+  adds `keep_weight · relu(−reserve_margin) · own_turn` to each menu row's logit (the margin in points,
+  read from the row's `reserve_margin` slot; `own_turn` from the plan token; 0 at the reserved card's
+  own rows, whose `menu.source` is the plan's `plan.card` object), so it is exactly 0 with no plan in
+  force. It is an ordinary parameter (the optimizer, the target and regularisation networks, the
+  exports); a plan-input checkpoint or learner state saved without it loads with it 0.
 
 The widened network computes the source's logits and value **bit for bit** at every engine decision,
 with a plan in force or not (the plan token takes a padded slot's place with the same mask value; the
 `reserve_margin` column is zero), and is uniform over a plan step's rows (identical inputs; at argmax
 it makes no plan). A closed key gets no gradient (its attention weight is exactly 0), so training does
 not open it: a widened network learns plan steps (the options' rows through their embeddings and
-relation biases) and the margin (its column), not the plan token's own influence on other tokens. A
-fresh network (`model.plan_input` on from the start) has the key bias at 0 and learns it.
+relation biases), the margin (its column) and the keep weight, not the plan token's own influence on
+other tokens. A fresh network (`model.plan_input` on from the start) has the key bias and the keep weight
+at 0 and learns them.
 
 - **A run** with `model.plan_input = true` and `run.start_from` a checkpoint without it starts R-NaD
   from that network widened (the GPU process, `RNaDLearner.from_bc_checkpoint`); the target and

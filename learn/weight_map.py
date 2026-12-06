@@ -299,7 +299,8 @@ def trace(net, items, layout, batch, attention=True, keep=True, progress=None):
             has_src = row >= 0
         inp = torch.cat(parts, -1)
         ppre = net.pointer.fc1(inp)
-        logits = (Fn.gelu(ppre) * w2).sum(-1) + net.pointer.fc2.bias
+        logits = (Fn.gelu(ppre) * w2).sum(-1) + net.pointer.fc2.bias + \
+            net.pointer.keep_term(tt, t["tok_num"], at, am, rel, rmask)
         vpre = net.value.fc1(g)
         value = torch.tanh(net.value.fc2(Fn.gelu(vpre))).squeeze(-1)
         ref = net(*[t[k] for k in EP.INPUTS], aux=False)

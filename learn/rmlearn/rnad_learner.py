@@ -126,8 +126,8 @@ from . import rnad as R
 from . import spec as S
 from .replay import spec_accepted
 from .batch import INPUTS, attention_cells, forward_groups, padded
-from .model import (ModelConfig, RMNet, appended_positions, checkpoint_state, inherit_values, load_checkpoint,
-                    smoothed_log_policy, widen_plan_input, widen_pointer_links)
+from .model import (KEEP_WEIGHT, ModelConfig, RMNet, appended_positions, checkpoint_state, inherit_values,
+                    load_checkpoint, smoothed_log_policy, widen_plan_input, widen_pointer_links)
 
 
 @dataclass
@@ -352,6 +352,7 @@ class RNaDLearner:
         S.require_compatible(sd["hashes"], tables, "learner state")
         model = RMNet(ModelConfig.from_dict(sd["model_config"]), tables)
         learner = cls(model, RNaDConfig.from_dict(sd["config"]), device)
+        sd = _keep_weight_added(sd, model)
         learner.load_state_dict(_inherited_learner_state(sd, appended_positions(sd["hashes"], tables), model))
         return learner
 
@@ -901,6 +902,21 @@ def _inherited_learner_state(sd, positions, model):
     adam = dict(sd["adam"], m=moments(sd["adam"]["m"]), v=moments(sd["adam"]["v"]))
     return dict(sd, model=inherit_values(sd["model"], positions), target=inherit_values(sd["target"], positions),
                 regs=regs, adam=adam)
+
+
+def _keep_weight_added(sd, model):
+    """A learner ``state_dict()`` of a plan-input network saved before the pointer head's keep term, for
+    `model` (which has it): Adam's moments get a zero entry at the keep weight's place in `model`'s
+    parameter order (the networks' own states take it as 0 when loaded, model.PointerHead). Other
+    states as they are."""
+    names = [k for k, _ in model.named_parameters()]
+    if KEEP_WEIGHT not in names or KEEP_WEIGHT in sd["model"] or len(sd["adam"]["m"]) != len(names) - 1:
+        return sd
+    i = names.index(KEEP_WEIGHT)
+
+    def added(xs):
+        return list(xs[:i]) + [torch.zeros(())] + list(xs[i:])
+    return dict(sd, adam=dict(sd["adam"], m=added(sd["adam"]["m"]), v=added(sd["adam"]["v"])))
 
 
 def _load_with_config(path, tables, model_cfg):

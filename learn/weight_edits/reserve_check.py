@@ -397,7 +397,8 @@ def games(a):
                      "end_step_or_response": (r["outcomes"]["cast_end_step"] + r["outcomes"]["cast_response"]) /
                      max(1, plans_out),
                      "held_to_end_per_game": r["held_to_end"] / n,
-                     "reserved_cards_casts_per_game": sum(r["casts"][c] for c in cards) / n}
+                     "reserved_cards_casts_per_game": sum(r["casts"][c] for c in cards) / n,
+                     "other_casts_per_game": sum(v for c, v in r["casts"].items() if c not in cards) / n}
     ratio = doc["subject"]["reserved_cards_casts_per_game"] / max(1e-9, doc["reference"]["reserved_cards_casts_per_game"])
     doc["casts_ratio"] = ratio
     doc["casts_within_10pct"] = abs(ratio - 1) <= 0.10
@@ -430,7 +431,10 @@ def games(a):
             t["held_to_end_per_game"], t["reserved_cards_casts_per_game"]))
     md += ["", "Casts per game of the reserved cards: %s %.3f, %s %.3f (ratio %.3f, %s 10%%)." % (
         a.subject, S_["reserved_cards_casts_per_game"], a.reference, F_["reserved_cards_casts_per_game"], ratio,
-        "within" if doc["casts_within_10pct"] else "NOT within"), "",
+        "within" if doc["casts_within_10pct"] else "NOT within"),
+        "Casts per game of every other spell: %s %.3f, %s %.3f (ratio %.3f)." % (
+        a.subject, S_["other_casts_per_game"], a.reference, F_["other_casts_per_game"],
+        S_["other_casts_per_game"] / max(1e-9, F_["other_casts_per_game"])), "",
         "| deck | seat-games | plans / game | reserve share | end step or response | held to end / game | "
         "reserved cards' casts / game | reference |", "|---|---|---|---|---|---|---|---|"]
     for dk, t in doc["by_deck"].items():
@@ -450,8 +454,9 @@ def games(a):
 def learner(a):
     """For the control and the seeded network: a learner started as ``run.start_from`` starts one (B3,
     ``RNaDLearner.from_bc_checkpoint`` with the run's model keys, plan input and pointer links on) holds the
-    checkpoint's network unchanged (no re-widening, the key biases not closed); the gradient of one learner step's
-    loss over recorded episodes with plan steps reaches the plan inputs (and the seeded units); one step moves them."""
+    checkpoint's network unchanged (no re-widening, the key biases not closed, the keep weight the checkpoint's, in
+    the network, target and regularisation networks); the gradient of one learner step's loss over recorded episodes
+    with plan steps reaches the plan inputs, the keep weight (and the seeded units); one step moves them."""
     from rmlearn import model as M
     from rmlearn import replay as RP
     from rmlearn import rnad_learner as RL
@@ -482,7 +487,9 @@ def learner(a):
         r = {"same_as_checkpoint": not diff, "differing": diff[:10], "key_bias_min": float(kb.min()),
              "key_bias_max": float(kb.max()), "key_bias_closed": float(kb.max()) == M.PLAN_KEY_CLOSED,
              "targets_same": all(torch.equal(s_.target.state_dict()[k].cpu(), rs[k]) for k in rs
-                                 if k in s_.target.state_dict())}
+                                 if k in s_.target.state_dict()),
+             "keep_weight": [float(x.pointer.keep_weight.detach()) for x in (ref, s_.model, s_.target,
+                                                                              s_.regs[0].model)]}
         batch = RP.TrajectoryBatch(eps, chunk_len=cfg.chunk_len, policies=cfg.reg_policy_ids)
         alpha, _ = s_.schedule(s_.learner_steps)
         s_.accumulate_gradients(batch, alpha, False)
@@ -494,31 +501,38 @@ def learner(a):
                  "cat_emb option kinds": float(g("encoder.embed.cat_emb.weight")[[O.KIND_NONE, O.KIND_RESERVE]].norm()),
                  "num_proj own_turn": float(g("encoder.embed.num_proj.weight")[:, O.OWN_COL].norm()),
                  "num_proj reserve_margin": float(g("encoder.embed.num_proj.weight")[:, R.MARGIN_COL].norm()),
-                 "rel_bias plan.card (layer 3)": float(g("encoder.layers.3.rel_bias.weight")[[R.REL_PLAN, R.REL_PLAN + R.N_REL]].norm())}
+                 "rel_bias plan.card (layer 3)": float(g("encoder.layers.3.rel_bias.weight")[[R.REL_PLAN, R.REL_PLAN + R.N_REL]].norm()),
+                 "keep_weight": float(g(M.KEEP_WEIGHT).abs())}
         if units:
             us = sorted(units.values())
             grads["seeded units fc1"] = float(g("pointer.fc1.weight")[us].norm())
             grads["seeded units fc2"] = float(g("pointer.fc2.weight")[0, us].norm())
         r["grad_norms"] = grads
-        before = {k: P[k].detach().clone() for k in ("encoder.plan_key_bias", "encoder.embed.type_emb.weight")}
+        before = {k: P[k].detach().clone() for k in ("encoder.plan_key_bias", "encoder.embed.type_emb.weight",
+                                                      M.KEEP_WEIGHT)}
         m = s_.step(batch)
         r["step_moved"] = {"plan_key_bias": float((P["encoder.plan_key_bias"].detach() - before["encoder.plan_key_bias"]).abs().max()),
                            "type_emb plan": float((P["encoder.embed.type_emb.weight"].detach()[R.T_PLAN] -
-                                                   before["encoder.embed.type_emb.weight"][R.T_PLAN]).abs().max())}
+                                                   before["encoder.embed.type_emb.weight"][R.T_PLAN]).abs().max()),
+                           "keep_weight": float((P[M.KEEP_WEIGHT].detach() - before[M.KEEP_WEIGHT]).abs())}
         r["step_plan_block"] = m.get("plan")
         r["pass"] = r["same_as_checkpoint"] and not r["key_bias_closed"] and grads["plan_key_bias"] > 0 and \
-            grads["type_emb plan"] > 0
+            grads["type_emb plan"] > 0 and len(set(r["keep_weight"])) == 1 and \
+            (grads["keep_weight"] > 0 or r["keep_weight"][0] == 0.0)
         doc[name] = r
         log("%s: %s" % (name, json.dumps(R.json_safe(r))))
-    md = ["| network | start_from keeps it | key bias (min / max) | grad: key bias | grad: plan embedding | "
-          "grad: option embedding | grad: margin column | moved by one step (key bias / plan embedding) |",
-          "|---|---|---|---|---|---|---|---|"]
+    md = ["| network | start_from keeps it | keep weight (checkpoint, network, target, π_reg) | key bias (min / max) | "
+          "grad: key bias | grad: plan embedding | grad: option embedding | grad: margin column | grad: keep weight | "
+          "moved by one step (key bias / plan embedding / keep weight) |",
+          "|---|---|---|---|---|---|---|---|---|---|"]
     for name in ("control", "seeded"):
         r = doc[name]
-        md.append("| %s | %s | %.1f / %.1f | %.3g | %.3g | %.3g | %.3g | %.3g / %.3g |" % (
-            name, "yes" if r["same_as_checkpoint"] else "NO", r["key_bias_min"], r["key_bias_max"],
+        md.append("| %s | %s | %s | %.1f / %.1f | %.3g | %.3g | %.3g | %.3g | %.3g | %.3g / %.3g / %.3g |" % (
+            name, "yes" if r["same_as_checkpoint"] else "NO", " / ".join("%g" % v for v in r["keep_weight"]),
+            r["key_bias_min"], r["key_bias_max"],
             r["grad_norms"]["plan_key_bias"], r["grad_norms"]["type_emb plan"], r["grad_norms"]["type_emb plan_option"],
-            r["grad_norms"]["num_proj reserve_margin"], r["step_moved"]["plan_key_bias"], r["step_moved"]["type_emb plan"]))
+            r["grad_norms"]["num_proj reserve_margin"], r["grad_norms"]["keep_weight"], r["step_moved"]["plan_key_bias"],
+            r["step_moved"]["type_emb plan"], r["step_moved"]["keep_weight"]))
     save("learner", doc, "\n".join(md))
 
 
@@ -539,7 +553,11 @@ def main():
     ap.add_argument("--limit", type=int, default=0, help="exact: a seeded sample of this many decisions (0 all)")
     ap.add_argument("--workers", type=int, default=6)
     ap.add_argument("--threads", type=int, default=8)
+    ap.add_argument("--out", default="", help="the directory the results go to (default OUT/check)")
     a = ap.parse_args()
+    if a.out:
+        global DIR
+        DIR = a.out
     {"exact": exact, "plan": distance_rows_plansteps, "learner": learner, "games": games}[a.what](a)
 
 

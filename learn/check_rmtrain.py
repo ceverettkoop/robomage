@@ -49,8 +49,8 @@ then run to its end (B5, done); per-iteration SPRT evaluations and one exploiter
 then a short run with it from a checkpoint without history (``--start-from``, else a d 64 network
 built here). ``--smoke --plan-input`` runs only a short run with ``model.plan_input`` from a checkpoint
 without it (``--start-from``, else a d 64 network built here; the GPU process widens it): B4's learner
-steps, the actors' plan steps, the metrics' plan block, status.json's plans, an export of the plan spec
-and ``rmtrain bench``'s plans. Prints per-phase timings and ``RMTRAIN-SMOKE: ok``.
+steps, the actors' plan steps, the metrics' plan block, status.json's plans, the pointer head's keep
+weight (0 in the seed, in the final state), an export of the plan spec and ``rmtrain bench``'s plans. Prints per-phase timings and ``RMTRAIN-SMOKE: ok``.
 """
 
 import os
@@ -1784,7 +1784,7 @@ def smoke_plan(args, rmtrain):
     """A tiny run with model.plan_input on, started (run.start_from) from a checkpoint without the plan
     input (``--start-from``, else a d 64 network built over the engine's tables exported without it), so
     the GPU process widens it (model.widen_plan_input): its tables of the plan spec, B0 → B3 → B4 with
-    learner steps, the actors' episodes of the plan spec with plan steps, the ``rnad_step`` metrics' plan
+    learner steps (the keep weight 0 in the seed's learner state and present in the final one), the actors' episodes of the plan spec with plan steps, the ``rnad_step`` metrics' plan
     block and status.json's plans, a fixed point exported and evaluated with --feature-plan; then
     ``rmtrain bench`` of its final policy (--matches 2): the plans in its summary."""
     import torch
@@ -1845,6 +1845,15 @@ def smoke_plan(args, rmtrain):
     check(r.returncode == 0 and "stopped" in r.stdout, "stop of the plan-input run")
     spec = S.load_spec(os.path.join(run.tables, "spec.json"))
     check(bool(spec.plan_types), "the run's tables are of the plan spec (%s)" % spec.hash)
+    later = sorted((os.path.join(run.ckpt, f) for f in os.listdir(run.ckpt)
+                    if f.startswith("rnad-") and f.endswith(".pt") and f != "rnad-seed.pt"), key=os.path.getmtime)
+    keeps = []
+    for f in [os.path.join(run.ckpt, "rnad-seed.pt")] + later[-1:]:
+        if os.path.exists(f):
+            lr = torch.load(f, map_location="cpu", weights_only=False)["learner"]
+            keeps.append(float(lr["model"].get(M.KEEP_WEIGHT, float("nan"))))
+    check(len(keeps) == 2 and keeps[0] == 0.0 and keeps[1] == keeps[1],
+          "the pointer head's keep weight: 0 in the widened seed, present in the newest learner state (%s)" % keeps)
     mets = RD.read_jsonl(run.metrics)
     tr = [(m["from"], m["to"]) for m in mets if m["event"] == "transition"]
     check(("B0", "B3") in tr and ("B3", "B4") in tr and not any(m["event"] == "fatal" for m in mets),
