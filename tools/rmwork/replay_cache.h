@@ -3,12 +3,17 @@
 
 #include <cstdint>
 #include <string>
+#include <vector>
+
+#include "rmlog.h"
 
 // ── The replay cache: $XDG_CACHE_HOME/robomage/workbench/replays/ (default ~/.cache/…) ─────────
 //
 // A replayed decision log's frames and narrative are kept so a second open skips the engine. An
 // entry is a directory named by its key, the log's content hash and the engine binary's identity
-// (its resolved path, size and modification time), so an engine rebuild replays again:
+// (its resolved path, size and modification time) with the replay's extra arguments
+// (replay_arguments: --feature-plan for a log with plan annotations), so an engine rebuild replays
+// again:
 //
 //   <root>/<key>/dump.rmst      --rmstate-dump: every viewer's frames
 //   <root>/<key>/narrative.txt  the engine's stdout: the --narrative log and its result lines
@@ -37,8 +42,14 @@ EngineIdentity engine_identity(const std::string &binary);
 std::string replay_cache_root();
 // 64-bit FNV-1a.
 uint64_t fnv1a64(const std::string &data, uint64_t h = 0xcbf29ce484222325ull);
-// "<16 hex of the log's hash>-<16 hex of the engine identity's hash>".
-std::string replay_cache_key(const std::string &log_bytes, const EngineIdentity &engine);
+// The engine's arguments for replaying `log` beyond --replay, --rmstate-dump and --narrative:
+// --feature-plan when the log holds PLAN annotations (the replay applies them, so the narrative has
+// the plan lines, docs/game_running.md), else none.
+std::vector<std::string> replay_arguments(const RmlogInfo &log);
+// "<16 hex of the log's hash>-<16 hex of the engine identity's hash>"; `args` (replay_arguments)
+// join the identity's hash when there are any, so a log without them keeps its key.
+std::string replay_cache_key(
+    const std::string &log_bytes, const EngineIdentity &engine, const std::vector<std::string> &args = {});
 
 struct CacheEntry {
         std::string dir, dump, narrative, stderr_path, entry_json, index;

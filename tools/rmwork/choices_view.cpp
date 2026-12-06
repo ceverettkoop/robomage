@@ -2,6 +2,7 @@
 
 #include <cstdio>
 
+#include "plan_view.h"
 #include "theme.h"
 #include "tool_widgets.h"
 #include "widgets.h"
@@ -82,7 +83,11 @@ void ChoicesView::draw(ToolData &data, LinkState *links, bool play) {
             (ImGui::IsKeyPressed(ImGuiKey_Enter) || ImGui::IsKeyPressed(ImGuiKey_KeypadEnter)))
             submitted_ = highlight_;
     }
-    const int columns = 4 + (mu ? 1 : 0);
+    const DecisionPlanView plan = decision_plan_view(*f.match, f.index, f.view);
+    draw_plan_step(plan, "##choices_plan");
+    draw_plan_in_force(plan);
+    const bool margins = !plan.margins.empty();
+    const int columns = 4 + (mu ? 1 : 0) + (margins ? 1 : 0);
     const float foot = ImGui::GetTextLineHeightWithSpacing() + 4;
     if (begin_grid("##choices", columns, ImVec2(0, -foot), true)) {
         ImGui::TableSetupScrollFreeze(0, 1);
@@ -92,6 +97,8 @@ void ChoicesView::draw(ToolData &data, LinkState *links, bool play) {
         ImGui::TableSetupColumn("\xCF\x80", ImGuiTableColumnFlags_WidthFixed, ImGui::CalcTextSize("0.00").x + 4);
         if (mu)
             ImGui::TableSetupColumn("\xCE\xBC", ImGuiTableColumnFlags_WidthFixed, ImGui::CalcTextSize("0.000").x + 4);
+        if (margins)
+            ImGui::TableSetupColumn("Margin", ImGuiTableColumnFlags_WidthFixed, ImGui::CalcTextSize("Margin").x + 4);
         ImGui::TableHeadersRow();
         for (size_t r = 0; r < n; ++r) {
             const int row = static_cast<int>(r);
@@ -146,6 +153,10 @@ void ChoicesView::draw(ToolData &data, LinkState *links, bool play) {
             if (mu) {
                 ImGui::TableNextColumn();
                 ImGui::TextUnformatted(number(e->mu[r], 3).c_str());
+            }
+            if (margins) {
+                ImGui::TableNextColumn();
+                draw_margin_cell(plan, r);
             }
             ImGui::PopID();
         }

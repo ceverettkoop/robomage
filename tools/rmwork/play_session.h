@@ -77,6 +77,7 @@ struct PlayConfig {
         std::string deck;  // the human's deck, relative to resources/decks (no .dk)
         Opponent opponent = Opponent::EXPLORE;
         std::string model;  // MODEL: the export's path; SERVER: the socket
+        bool plan_input = false;  // MODEL: the export is on the plan input's spec (model_spec.h)
         std::string opponent_deck;
         bool bo3 = false;
         uint64_t seed = 1;  // the engine's --game-seed
@@ -88,7 +89,8 @@ struct PlayConfig {
         std::vector<std::string> setup;
 };
 
-// The configuration of the New Game dialog's choices (false with `why` for an unknown opponent).
+// The configuration of the New Game dialog's choices (false with `why` for an unknown opponent); a
+// model opponent's spec read from its tables (model_spec.h).
 bool play_config_from(const NewGameSettings &g, PlayConfig *out, std::string *why);
 
 // Where a session runs.
@@ -111,13 +113,16 @@ struct SeatAgent {
         Opponent kind = Opponent::EXPLORE;
         std::string model;    // MODEL: the export's file; SERVER: the socket
         std::string options;  // MODEL / SERVER: the nn: agent's options after the model (":argmax", ":temp=0.5")
+        // MODEL: the export is on the plan input's spec (model_spec.h): the engine runs with --feature-plan.
+        bool plan_input = false;
 };
 // The agent's spec ("explore", "nn:<model><options>", "nn:remote:<socket><options>", "first" for the
 // scripted agent's seat, which its teacher plays).
 std::string seat_agent_spec(const SeatAgent &a);
 // The engine's arguments that put agents on the seats (nullptr: no agent, a human seat): per seat
 // `--agent-<a|b> <spec>`; a scripted seat's teacher (`--teacher-<a|b>` python/teacher.py --tier hard
-// --seed `seed`, run with `python` from `repo`), and `--teacher-mix 1` once when a seat is scripted.
+// --seed `seed`, run with `python` from `repo`), and `--teacher-mix 1` once when a seat is scripted;
+// --feature-plan once when a seat's model is on the plan input (SeatAgent::plan_input).
 std::vector<std::string> agent_arguments(const SeatAgent *a, const SeatAgent *b, uint64_t seed,
     const std::string &repo, const std::string &python);
 // The opponent seat's agent spec (seat_agent_spec of its agent).

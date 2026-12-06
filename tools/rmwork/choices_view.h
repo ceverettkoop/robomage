@@ -16,7 +16,9 @@
 // focus (it starts on the chosen row); hovering a row links its source and target objects and players (the Table
 // outlines them), and a row an object hovered elsewhere acts with or on is shaded. A click selects a row; while the
 // human chooses (Play, `play`) a click or Enter submits it (take_submitted). A Shift+click names the row Attribution's
-// rival (take_rival) and neither selects nor submits it.
+// rival (take_rival) and neither selects nor submits it. With the plan input (plans.h, plan_view.h): above the rows the
+// plan step before the decision (its rows, π, μ, the row chosen) and each seen seat's plan in force; a Margin column
+// while the decider's plan is in force.
 
 namespace rmwork {
 

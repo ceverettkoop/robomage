@@ -13,10 +13,12 @@
 // ── Opening a decision log, on a background thread ──────────────────────────────────────────────
 //
 // start() reads and checks the log, then on its own thread: finds the replay in the cache
-// (replay_cache.h) or runs the engine (`<engine> --replay LOG --rmstate-dump DUMP --narrative`, in
-// the engine's working directory, stdout and stderr into the cache entry's files) and caches it,
-// reads the entry's index (match_index.h) or indexes the dump (match.h) and caches that, and joins
-// the log's episodes (episodes.h) and any opened with it. The UI thread polls: progress() while
+// (replay_cache.h) or runs the engine (`<engine> --replay LOG --rmstate-dump DUMP --narrative`, plus
+// --feature-plan for a log with plan annotations (replay_arguments), in the engine's working
+// directory, stdout and stderr into the cache entry's files) and caches it, reads the entry's index
+// (match_index.h) or indexes the dump (match.h) and caches that, joins the log's episodes
+// (episodes.h) and any opened with it, and for a match with plan annotations or plan steps builds
+// its plans (plans.h: the engine's cards file written under the cache, beside the replays). The UI thread polls: progress() while
 // it runs, take() once finished() — the thread hands the Match over whole, so the UI never sees
 // one half built. cancel() kills the engine or stops the indexing; the destructor cancels and joins.
 
@@ -72,6 +74,7 @@ class Loader {
         bool replay(const std::string &log_bytes, Match *m, LoadOutcome *out);
         bool index(const std::string &log_bytes, Match *m, LoadOutcome *out, std::string *err);
         void join_episodes(Match *m, LoadOutcome *out);
+        void build_plans(Match *m, LoadOutcome *out);
         void fail(LoadOutcome *out, const std::string &title, const std::string &message, const std::string &detail);
 
         std::thread thread_;

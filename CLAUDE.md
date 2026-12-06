@@ -118,7 +118,7 @@ the script themselves, which writes the stamp).
   and ImPlot (`third_party/`) on GLFW and OpenGL 3 (`pkg-config glfw3`), no engine TU; not part of
   plain `make`. `rmwork --selftest` and `--selftest-data` run headless; `--screenshot FILE.png` (under
   `xvfb-run -a -s "-screen 0 1600x1000x24"` without a display) renders and writes a PNG (with `--open
-  LOG --decision N --view a|b|omni`, `--episode`, `--run DIR`, `--open-picker`, `--game-combo`, `--tool
+  LOG --decision N --view a|b|omni`, `--plan-step K` (the decision of the match's K-th plan step), `--episode`, `--run DIR`, `--open-picker`, `--game-combo`, `--tool
   NAME`, `--choices-hover N`, `--tree-expand`, `--open-zone SEAT:ZONE`, Attribution's `--explain`, `--attr-target
   v|tv|logp|margin`, `--attr-level state|tensors`, `--attr-expand TEXT|TEXT`, `--tokens-type NAME`, Policy Compare's
   `--compare-ref NAME`, `--compare-metric kl|tv`, `--compare-argmax-only`, `--compare-add MODEL|MODEL` (served, the replay
@@ -882,7 +882,7 @@ handshake JSON, the shared region, request / response layouts.
   TV against a reference, the agreement overall, per seat and per turn, the ranked disagreements), `policy_compare_view`
   (the tool: π side by side at the decision, the divergence and value plots, the agreement, the ranked list jumping the
   cursor; its catalog popup bringing checkpoints in: served through `App::serve_model`, the replay re-evaluated with
-  them, `App::compare_bring_in`), `selftest_policy_compare` (its checks in all three self-tests), `new_game_dialog`
+  them, `App::compare_bring_in`), `selftest_policy_compare` (its checks in all three self-tests), the plan input (§2.11): `plans` (ImGui-free: a match's plan steps from the log's `PLAN` lines and the episodes, each seat's plan in force, the reserved card's handle per view, the menu rows' `reserve_margin` and how each plan ended, from `featurize::PlanState` over the seat frames; what a view may see of them; the Table's badges, the Game Log's lines), `plan_view` (the Inspector's and Choices' plan step, plan in force and Margin column), `model_spec` (an export's spec from the tables it was built on: Play and Simulate add `--feature-plan`), `selftest_plans` (its checks in `--selftest` and `--selftest-data`), `new_game_dialog`
   (decks, opponents, models, the choices kept as `new_game` in `settings.json`), `policy_catalog` (the runs directory's policies newest first, ImGui-free: a row per run's `final`, fixed point and other named checkpoint with its export formats, dated by `metrics.jsonl` else the files' times, `runs/latest` pinned first, periodic checkpoints, the seed and the live export hidden, old layouts' copies never; then the zipped exports; New Game's models and the Add row's suggestions; `selftest_policy_catalog` its checks), the Models tool (§4.1 item 4): `model_manager` (ImGui-free: the policy rows' filter, run and
   sort with `latest` first, each row's compatibility, its model manifest against the engine's tables' from `--cards-frame`, on
   `CompatChecker`'s thread), `model_manager_view` (the tool: the server strip, the table, Play against, Serve, Copy path),
@@ -1007,8 +1007,11 @@ handshake JSON, the shared region, request / response layouts.
   snapshot, its tables and labels, recorded decisions, saving an edited network; the run, output
   directory and edit file from `WEDIT_RUN` / `WEDIT_OUT` / `WEDIT_EDIT`); the `hold2` edit's task scripts
   and `hold2.json` (the timing rules being written into the weights: the card class, hold, release, the
-  link exemptions, the pass limits of each task); datasets, fitted units and edited networks stay under
-  `runs/weight-edits/` (git-ignored); results go into `docs/weight_map.md` §9
+  link exemptions, the pass limits of each task); the plan input's seed edit `reserve.json` and its
+  stages (`reserve_games.py` the self-play sets, `reserve_open.py` the opened control, `reserve_units.py`
+  the rules' pointer-head units, `reserve_check.py` the exact, plan-step, learner and game checks;
+  `reserve_common.py` shared; outputs under `runs/plan-input/`); datasets, fitted units and edited
+  networks stay under `runs/weight-edits/` (git-ignored); results go into `docs/weight_map.md` §9
 
 **Python (`python/`, stdlib only)**
 - `scripted_core.py` — the rule-based scripted agent's decisions (`ScriptedCore`, all `scripted:*`

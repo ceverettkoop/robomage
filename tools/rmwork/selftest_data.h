@@ -27,6 +27,10 @@
 //   - a malformed log, a diverging replay (the engine exits 1), a missing engine and a cancelled load
 //     reach the error path (or none), leaving no temporary entry;
 //   - the file picker's listing and filters, natural order, the recent files;
+//   - the plan input (selftest_plans.h): an explore game annotated with plans at its plan points,
+//     replayed by the engine under --feature-plan into episodes; the plans from the log and the
+//     episodes, the plan in force, the logs, the Table's badges and the Inspector's and Choices' plan
+//     rows, each only where the view may see them; a match without plans unchanged;
 //   - the Table and the other tools on every match (selftest_table.h, selftest_tools.h), and the
 //     evaluations' tools on the bo3 match with made-up evaluations added to its episodes;
 //   - Play (selftest_play.h): games against the engine's agents and the scripted agent played to their

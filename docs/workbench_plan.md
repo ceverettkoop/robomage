@@ -912,6 +912,74 @@ the newest the reference) and, opt-in, `rmwork --selftest-evals MODEL` (the refe
 full agreement at every decision). Screenshot flags `--tool compare`, `--compare-ref`, `--compare-metric`,
 `--compare-argmax-only`, `--compare-add`, `--compare-picker`.
 
+### 2.11 The plan input (`docs/plan_input_plan.md` §7, stage 6)
+
+A policy on the plan input's spec takes a plan step at some decisions. It reserves an instant-speed card
+in hand or makes no plan. The decision log records each step as a `PLAN` line, and episodes record it as a
+`plan_step`. The workbench reads these steps and shows them:
+
+- **Data** (`plans.{h,cpp}`, ImGui-free).
+  - A log with `PLAN` lines is replayed with `--feature-plan`. The replay's arguments are part of the
+    cache key; a log without plans keeps its key.
+  - After the index and the episode join, `build_match_plans` loads the featurizer's inputs with the plan
+    option and feeds each seat's frames to a `featurize::PlanState`. This gives, per decision:
+    - the plan steps, from the log's annotations and the episodes, checked against each other;
+    - each seat's plan in force;
+    - the reserved card's handle in each view;
+    - the `reserve_margin` of each menu row;
+    - how each plan ended: cast at the end step, in response or on its own turn, left the hand, or
+      dropped.
+  - Disagreements are listed as problems in the load's notes. They are not fatal.
+  - The index file is unchanged, because the plans are derived after it is read.
+- **What a view sees.**
+  - The plan step and the margins: only the deciding seat and the omniscient viewer.
+  - The plan in force: only its own seat and the omniscient viewer.
+  - The reserved card's badge: only in a view that sees that hand, so never the opponent's.
+- **Cursor.** A plan step is a sub-step of the decision it came before. It is not a stop of its own.
+  `--plan-step K` opens at the decision of the match's K-th plan step.
+- **Table.** A "Reserved" badge and outline on the reserved card while its plan is in force. A "Breaks
+  plan" badge on a card whose menu row has a negative margin.
+- **Decision Inspector and Choices** (`plan_view.{h,cpp}`).
+  - The plan step's rows, with ► on the chosen row and π per episode policy and μ.
+  - "Plan step" and "Plan · A/B" fields.
+  - A Margin column: "—" for a row that spends no mana, red when negative.
+- **Game Log.** A line for each plan made and each plan ended. The omniscient log uses the narrative's own
+  lines. Each seat's log gets derived lines for that seat's plans only.
+- **Value Graph and Swings.** Plan steps are triangles on the axis, coloured by seat and filled for a
+  reserve.
+- **Play and Simulate.** The engine runs with `--feature-plan` when a model agent is on the plan input's
+  spec.
+  - The spec is read from the tables the export was built on (`model_spec.{h,cpp}`): the `plan` key of
+    `tables/spec.json` up to three directories above the export, or for `runs/latest/` its run's tables.
+    A zipped export, or one with no tables found, runs as the plain spec.
+  - Simulate refuses a plan-input model against a plain one, naming `python -m rmlearn.migrate SRC
+    --plan-input`.
+  - Simulate's summary counts each entrant's plans per game.
+- **Models tool.** The engine's manifest is computed with and without the plan option. An export that
+  matches the plan manifest is "compatible (--feature-plan)".
+- **Not done.**
+  - Re-evaluation, Policy Compare and Attribution featurize without plans. A served plan-spec policy is
+    refused by its spec hash, with an explanation.
+  - Policy Compare on plan steps, the re-plan toggle, the outline of a plan's mana sources, and Model's
+    Read's plan hint.
+
+Checked by:
+- `rmwork --selftest`:
+  - a model's spec from its tables;
+  - `--feature-plan` in Play's and Simulate's arguments;
+  - Simulate's refusal of mixed specs;
+  - the Models tool's verdicts.
+- `rmwork --selftest-data` (`selftest_plans.cpp`), on an explore game annotated with plans and replayed
+  by the engine with `--trajectory-out`:
+  - the steps from the log and from the episodes agree;
+  - the plans in force;
+  - the ends match the narrative's;
+  - each seat's log holds only its own plan lines;
+  - the badge appears in every view that sees the hand and in no other;
+  - the Inspector's and Choices' visibility;
+  - the cache key;
+  - a match without plans is unchanged.
+
 ## 3. Additional analysis tools that fit the framework
 
 Ordered roughly by value against effort. Each is one dockable tool.

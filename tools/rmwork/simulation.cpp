@@ -10,6 +10,7 @@
 
 #include "../../src/featurize/json.h"
 #include "files.h"
+#include "model_spec.h"
 #include "model_zip.h"
 #include "paths.h"
 #include "rmlog.h"
@@ -204,6 +205,7 @@ bool sim_config_from(const SimulateSettings &s, SimConfig *out, std::string *why
                         : e.agent.kind == Opponent::SERVER ? resolve_path(seat.server, "")
                                                            : "";
         if (opponent_needs_nn(e.agent.kind)) e.agent.options = nn_options(seat.argmax, seat.temperature);
+        e.agent.plan_input = e.agent.kind == Opponent::MODEL && model_spec(e.agent.model) == ModelSpec::PLAN;
         e.deck = seat.deck;
     }
     out->bo3 = s.bo3;
@@ -267,6 +269,11 @@ SimTally tally_simulation(const std::vector<SimMatch> &matches) {
         } else {
             ++t.wins[w];
             ++t.seat_wins[m.winner_seat];
+        }
+        t.games += m.games();
+        for (int seat = 0; seat < 2; ++seat) {
+            t.plan_steps[m.entrant(seat)] += m.plan_steps[static_cast<size_t>(seat)];
+            t.plans[m.entrant(seat)] += m.plans[static_cast<size_t>(seat)];
         }
         for (int g : m.result.games) {
             if (g < 0)
@@ -442,6 +449,18 @@ Simulation::~Simulation() {
     if (running()) cancel();
 }
 
+bool one_spec(const SimConfig &c, std::string *why) {
+    const SimEntrant &a = c.entrants[0], &b = c.entrants[1];
+    if (a.agent.kind != Opponent::MODEL || b.agent.kind != Opponent::MODEL || a.agent.plan_input == b.agent.plan_input)
+        return true;
+    const int plan = a.agent.plan_input ? 1 : 2;
+    *why = "One engine process featurizes with one spec: entrant " + std::to_string(plan) +
+           "'s model is on the plan input's spec and entrant " + std::to_string(3 - plan) +
+           "'s is not. Widen the other's checkpoint to the plan input with " + plan_input_migration() +
+           " (with its plans forced to none it plays as before).";
+    return false;
+}
+
 bool Simulation::start(const SimConfig &c, const SimPaths &p, std::string *err) {
     if (running()) cancel();
     const SimEntrant &a = c.entrants[0], &b = c.entrants[1];
@@ -452,6 +471,7 @@ bool Simulation::start(const SimConfig &c, const SimPaths &p, std::string *err) 
         *err = why;
         return false;
     }
+    if (!one_spec(c, err)) return false;
     std::array<std::string, 2> models;
     for (size_t i = 0; i < 2; ++i) {
         if (c.entrants[i].agent.kind != Opponent::MODEL) continue;
@@ -563,7 +583,13 @@ void Simulation::reap(size_t i) {
     judge_match(&m, child.ok(), child.status_text(), text, config_.bo3);
     std::string bytes, err;
     RmlogInfo info;
-    if (read_file(m.log, &bytes) && parse_rmlog(bytes, &info, &err)) m.decisions = info.replies.size();
+    if (read_file(m.log, &bytes) && parse_rmlog(bytes, &info, &err)) {
+        m.decisions = info.replies.size();
+        for (const RmlogPlan &p : info.plans) {
+            ++m.plan_steps[static_cast<size_t>(p.seat)];
+            if (p.row > 0) ++m.plans[static_cast<size_t>(p.seat)];
+        }
+    }
     children_[i].reset();
 }
 

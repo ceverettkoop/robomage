@@ -27,6 +27,7 @@
 #include "selftest_policy_compare.h"
 #include "selftest_priority.h"
 #include "selftest_reevaluation.h"
+#include "selftest_plans.h"
 #include "selftest_simulation.h"
 #include "selftest_start.h"
 #include "selftest_table.h"
@@ -1256,6 +1257,7 @@ int run_selftest() {
     check_inference_server_units([&t](bool ok, const std::string &what) { check(&t, ok, what); });
     check_model_manager_units([&t](bool ok, const std::string &what) { check(&t, ok, what); }, tmp);
     check_simulation_units([&t](bool ok, const std::string &what) { check(&t, ok, what); }, tmp);
+    check_plan_spec_units([&t](bool ok, const std::string &what) { check(&t, ok, what); }, tmp);
     begin_headless();
     check_theme_contrast(&t);
     check_image_units([&t](bool ok, const std::string &what) { check(&t, ok, "Images: " + what); }, tmp);

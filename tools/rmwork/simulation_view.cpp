@@ -79,6 +79,16 @@ std::vector<std::string> SimulationView::summary_lines(const Simulation &sim) {
     out.push_back(std::to_string(t.draws) + " drawn, " + std::to_string(t.failed) + " failed, " +
                   std::to_string(t.cancelled) + " cancelled");
     if (t.finished == 0) return out;
+    if (t.plan_steps[0] + t.plan_steps[1] > 0) {
+        std::string plans = "Plans (the plan input):";
+        for (int e = 0; e < 2; ++e) {
+            char per[32];
+            std::snprintf(per, sizeof per, "%.2f", t.games ? static_cast<double>(t.plans[e]) / t.games : 0.0);
+            plans += std::string(e ? ";" : "") + " entrant " + std::to_string(e + 1) + " " + per + " per game (" +
+                     std::to_string(t.plans[e]) + " of " + std::to_string(t.plan_steps[e]) + " plan steps)";
+        }
+        out.push_back(plans);
+    }
     if (c.alternate) {
         out.push_back("Entrant 1 scores " + percent(t.share) + " of " + std::to_string(t.finished) +
                       " finished matches (95% interval " + percent(t.low) + "\xE2\x80\x93" + percent(t.high) +

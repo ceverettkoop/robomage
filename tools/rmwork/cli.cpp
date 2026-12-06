@@ -37,7 +37,8 @@ struct CliOptions {
         std::string open_log;
         std::vector<std::string> episodes;
         std::string run_dir;
-        int decision = 0;  // 1-based; 0 = the first
+        int decision = 0;   // 1-based; 0 = the first
+        int plan_step = 0;  // 1-based; 0 = none
         int view = -1;
         std::string engine;
         bool selftest_data = false;
@@ -118,7 +119,7 @@ static void usage() {
         "[--open-settings] [--settings-tab TAB] [--capture-key ACTION] [--save-layout] [--manage-layouts]\n"
         "         [--layout NAME] [--theme NAME] [--font FAMILY] [--font-weight W] [--font-size N]\n"
         "         [--card-faces images|text] [--printings-card NAME]\n"
-        "       rmwork [--open LOG.rmlog] [--episode FILE.rmtraj]… [--run DIR] [--decision N] [--view a|b|omni]\n"
+        "       rmwork [--open LOG.rmlog] [--episode FILE.rmtraj]… [--run DIR] [--decision N] [--plan-step K] [--view a|b|omni]\n"
         "         [--engine PATH] [--open-picker] [--game-combo] [--table-hover-stack N] [--table-magnify NAME]\n"
         "         [--table-hover-card NAME]\n"
         "         [--tool NAME]… [--choices-hover N] [--tree-expand] [--open-zone SEAT:ZONE]… [--zone-magnify NAME]\n"
@@ -169,6 +170,7 @@ static void usage() {
         "  --episode FILE     open a trajectory episode (with its decision log); repeatable\n"
         "  --run DIR          list a run directory's decision logs\n"
         "  --decision N       show decision N (1-based) of the opened log\n"
+        "  --plan-step K      show the decision of the opened log's K-th plan step (1-based; the plan input)\n"
         "  --view V           Replay's viewer: a, b or omni\n"
         "  --engine PATH      replay and play with this engine binary instead of Settings → Engine's (an nn:\n"
         "                     opponent plays in the robomage_nn beside it)\n"
@@ -298,6 +300,13 @@ static bool parse_args(int argc, char **argv, CliOptions *opt, int *exit_code) {
             opt->decision = std::atoi(argv[++i]);
             if (opt->decision < 1) {
                 std::fprintf(stderr, "rmwork: --decision is a decision number from 1\n");
+                *exit_code = 2;
+                return false;
+            }
+        } else if (a == "--plan-step" && has_value) {
+            opt->plan_step = std::atoi(argv[++i]);
+            if (opt->plan_step < 1) {
+                std::fprintf(stderr, "rmwork: --plan-step is a plan step number from 1\n");
                 *exit_code = 2;
                 return false;
             }
@@ -728,7 +737,7 @@ static void open_play(rmwork::App &app, const CliOptions &opt) {
 // The data flags: a log (with the episodes), else an episode, a run directory, the picker.
 static void open_data(rmwork::App &app, const CliOptions &opt) {
     if (!opt.engine.empty()) app.set_engine_override(opt.engine);
-    app.set_load_target(opt.decision - 1, opt.view);
+    app.set_load_target(opt.decision - 1, opt.view, opt.plan_step - 1);
     if (!opt.open_log.empty()) {
         app.open_replay(opt.open_log, opt.episodes);
     } else if (!opt.episodes.empty()) {

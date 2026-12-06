@@ -119,6 +119,29 @@ bool join_episode(Match *m, const std::string &path, JoinReport *report, std::st
     for (featurize::EpisodeStep &s : ep.steps) {
         if (s.plan_step) {
             ++report->plan_steps;
+            EpisodePlanStep p;
+            p.file = path;
+            p.seat = s.seat;
+            p.game = static_cast<int>(s.game);
+            p.sideboarding = s.sideboarding;
+            p.decision = s.decision;
+            p.chosen = s.chosen;
+            p.has_mu = s.has_mu;
+            p.mu = std::move(s.mu);
+            p.policy_version = s.policy_version;
+            p.policies = std::move(s.policies);
+            s.tensors = featurize::Tensors();
+            std::vector<EpisodePlanStep> &kept = m->plans.episode_steps;
+            const auto same = std::find_if(kept.begin(), kept.end(), [&p](const EpisodePlanStep &k) {
+                return k.seat == p.seat && k.game == p.game && k.sideboarding == p.sideboarding &&
+                       k.decision == p.decision;
+            });
+            if (same != kept.end()) {
+                *same = std::move(p);
+            } else {
+                kept.push_back(std::move(p));
+            }
+            m->plans.present = true;
             continue;
         }
         const int at = m->find_decision(static_cast<int>(s.game), s.sideboarding, s.decision);

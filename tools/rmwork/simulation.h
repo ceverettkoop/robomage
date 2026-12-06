@@ -57,9 +57,14 @@ struct SimConfig {
         int jobs = 1;
 };
 
-// The configuration of the Simulate dialog's choices (model paths resolved as Settings' are; jobs 0
-// the default); false with `why` for an unknown agent kind.
+// The configuration of the Simulate dialog's choices (model paths resolved as Settings' are, each
+// model's spec read from its tables, model_spec.h; jobs 0 the default); false with `why` for an unknown
+// agent kind.
 bool sim_config_from(const SimulateSettings &s, SimConfig *out, std::string *why);
+// The two entrants can play in one engine process: not two models of which one is on the plan input's
+// spec and the other not (an engine holds one spec, docs/featurizer.md §3.8). False with `why`, which
+// names the migration that widens a checkpoint to the plan input. Simulation::start refuses so.
+bool one_spec(const SimConfig &c, std::string *why);
 // The nn: options of a seat's choices (":argmax", ":temp=0.5", "" for sampling at temperature 1).
 std::string nn_options(bool argmax, double temperature);
 // Engines at once by default: a quarter of the hardware threads, at least 1.
@@ -90,6 +95,9 @@ struct SimMatch {
         LogResult result;         // its result lines
         int winner_seat = -1;     // 0 A, 1 B, -1 a draw or no result
         size_t decisions = 0;     // the log's decisions
+        // Per seat (A, B) its plan steps and the plans they made (the log's PLAN annotations: a seat's
+        // model on the plan input, docs/game_running.md).
+        std::array<int, 2> plan_steps{{0, 0}}, plans{{0, 0}};
         double seconds = 0;       // the engine's run time
         std::string error;        // FAILED: why (the FATAL line, the exit status, the missing result)
         // The entrant on seat `seat` (0 A, 1 B).
@@ -107,6 +115,8 @@ struct SimTally {
         int draws = 0;         // finished matches without a winner
         int game_wins[2] = {0, 0}, game_draws = 0;  // games, by entrant
         int seat_wins[2] = {0, 0};                  // finished matches won, by seat (A, B)
+        // The finished matches' plan steps, plans made and games, by entrant (plans per game: plans / games).
+        int plan_steps[2] = {0, 0}, plans[2] = {0, 0}, games = 0;
         // Entrant 0's share of the finished matches (a draw counts half) and its 95% Wilson score
         // interval; -1 with no finished match.
         double share = -1, low = -1, high = -1;

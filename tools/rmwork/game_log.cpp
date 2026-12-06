@@ -15,12 +15,14 @@ static size_t first_line_at_or_after(const std::vector<rmwork::LogLine> &lines, 
 }
 
 // The current decision's lines and the past in the text colour, the future dimmed; headers in the
-// accent colour and the chosen rows in their seat's series colour while not in the future.
+// accent colour, the chosen rows in their seat's series colour and the plan lines in the play colour
+// while not in the future.
 static ImU32 line_color(const rmwork::LogLine &l, int cursor) {
     using rmwork::tok;
     if (l.decision > cursor) return tok().DIM;
     if (l.kind == rmwork::LogLine::Kind::HEADER) return tok().ACCENT;
     if (l.kind == rmwork::LogLine::Kind::CHOICE) return l.seat == 1 ? tok().S_B : tok().S_A;
+    if (l.kind == rmwork::LogLine::Kind::PLAN) return tok().GOOD;
     return tok().TEXT;
 }
 
@@ -76,7 +78,7 @@ void GameLogView::draw(ReplaySession &s) {
             }
             ImGui::PushStyleColor(ImGuiCol_Text, line_color(l, cursor));
             ImGui::PushStyleColor(ImGuiCol_Header, tok().SEL);
-            const std::string text = l.kind == LogLine::Kind::EVENT ? "  " + l.text : l.text;
+            const std::string text = l.kind == LogLine::Kind::EVENT || l.kind == LogLine::Kind::PLAN ? "  " + l.text : l.text;
             if (ImGui::Selectable(text.c_str(), current, ImGuiSelectableFlags_None)) go = l.decision;
             ImGui::PopStyleColor(2);
             if (ImGui::IsItemHovered() && l.decision != cursor)

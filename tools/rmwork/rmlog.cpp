@@ -6,6 +6,7 @@ static std::vector<std::string> split_lines(const std::string &text);
 static bool header_field(
     const std::vector<std::string> &lines, size_t *at, const char *key, std::string *value, std::string *err);
 static bool parse_int(const std::string &s, long long *out);
+static bool parse_plan(const std::string &line, rmwork::RmlogPlan *out);
 
 static std::vector<std::string> split_lines(const std::string &text) {
     std::vector<std::string> out;
@@ -48,6 +49,30 @@ static bool parse_int(const std::string &s, long long *out) {
     const long long v = std::strtoll(s.c_str(), &end, 10);
     if (!end || *end != '\0') return false;
     *out = v;
+    return true;
+}
+
+// "PLAN <A|B> <game> <sideboarding 0|1> <decision> <row> <card>".
+static bool parse_plan(const std::string &line, rmwork::RmlogPlan *out) {
+    std::vector<std::string> f;
+    size_t start = 0;
+    while (start <= line.size()) {
+        size_t sp = line.find(' ', start);
+        if (sp == std::string::npos) sp = line.size();
+        f.push_back(line.substr(start, sp - start));
+        start = sp + 1;
+    }
+    if (f.size() != 7 || f[0] != "PLAN" || (f[1] != "A" && f[1] != "B")) return false;
+    long long v[5];
+    for (size_t i = 0; i < 5; ++i)
+        if (!parse_int(f[i + 2], &v[i])) return false;
+    if (v[0] < 0 || (v[1] != 0 && v[1] != 1) || v[2] < 0 || v[3] < 0 || v[4] < -1) return false;
+    out->seat = f[1] == "A" ? 0 : 1;
+    out->game = static_cast<int>(v[0]);
+    out->sideboarding = v[1] != 0;
+    out->decision = v[2];
+    out->row = v[3];
+    out->card = v[4];
     return true;
 }
 
@@ -103,7 +128,12 @@ bool parse_rmlog(const std::string &text, RmlogInfo *out, std::string *err) {
             break;
         }
         if (line.compare(0, 5, "PLAN ") == 0) {
-            ++out->plan_annotations;
+            RmlogPlan p;
+            if (!parse_plan(line, &p)) {
+                *err = "line " + std::to_string(at + 1) + ": \"" + line.substr(0, 60) + "\" is not a plan annotation";
+                return false;
+            }
+            out->plans.push_back(p);
             continue;
         }
         long long v = 0;

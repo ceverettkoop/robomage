@@ -8,6 +8,7 @@
 #include "../../src/agents/decision_view.h"
 #include "imgui_internal.h"
 #include "magnifier.h"
+#include "plans.h"
 #include "theme.h"
 #include "tool_widgets.h"
 #include "widgets.h"
@@ -421,6 +422,7 @@ bool TableView::refresh(ReplaySession &s, bool answer) {
     const DecisionInfo *d = s.current();
     model_ = build_table_model(m->stream(s.view()), book(*m, s.view()), *frame, s.view(), d ? d->decider : -1,
         d && d->phase == "Opening hand");
+    mark_table_plans(*m, s.cursor(), s.view(), &model_);
     model_match_ = m;
     model_generation_ = s.generation();
     model_view_ = s.view();
@@ -1012,6 +1014,13 @@ void TableView::draw_card_state(ImDrawList *dl, const TableObject &o, const Plac
             tok().TABLE_SHADE, tok().TEXT, tok().LINE, r);
     if (o.sick && !o.in_hand)
         badge(dl, ImVec2(b.x - 2, a.y + 2), true, false, "zz", fs, tok().TABLE_SHADE, tok().DIM, 0, r);
+    // The plan input (plans.h): the reserved card, and a card whose row would spend its mana.
+    if (o.reserved) {
+        outline(dl, a, b, cw * 0.05f, tok().GOOD, 2, 2);
+        badge(dl, ImVec2(a.x + 2, b.y - 2), false, true, "Reserved", fs, tok().GOOD, PT_INK, 0, r);
+    }
+    if (o.breaks_plan)
+        badge(dl, ImVec2(a.x + 2, a.y + 2), false, false, "Breaks plan", fs, tok().BAD, WHITE, 0, r);
 }
 
 // An arrow from each blocker to the attacker it blocks; in Play, while the human chooses, the planned

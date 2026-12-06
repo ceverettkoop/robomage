@@ -330,6 +330,11 @@ void ReplayEvaluator::step(const std::shared_ptr<JobState> &j) {
     bool fresh = false;
     if (!t.evaluator || t.conn_policies != job.policies || t.conn_gen != gen || job.items.empty()) {
         if (!t.connect(c, gen, job.policies, &err)) {
+            // The featurization here is the plain spec's: a served policy on the plan input's spec
+            // (docs/featurizer.md §3.8) is refused by its spec_hash, and is not re-evaluated.
+            if (err.find("spec_hash") != std::string::npos)
+                err += " (a policy on the plan input's spec is not re-evaluated: the workbench featurizes "
+                       "recorded matches without plans)";
             fail(j, err, false);
             return;
         }

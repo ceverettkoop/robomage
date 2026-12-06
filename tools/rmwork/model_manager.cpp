@@ -25,7 +25,8 @@ static int compare_rows(const rmwork::PolicyRow &a, const rmwork::PolicyRow &b, 
 static bool string_field(const featurize::Json &o, const char *key, std::string *out, std::string *why);
 static bool manifest_from(const featurize::Json &o, featurize::Manifest *out, std::string *why);
 static std::string engine_key_of(const std::string &engine);
-static bool engine_manifest(const rmwork::EngineTables &t, featurize::Manifest *out, std::string *why);
+static bool engine_manifest(
+    const rmwork::EngineTables &t, featurize::Manifest *out, featurize::Manifest *out_plan, std::string *why);
 
 static std::string lower(const std::string &s) {
     std::string out = s;
@@ -101,15 +102,19 @@ static std::string engine_key_of(const std::string &engine) {
     return engine + '\n' + std::to_string(rmwork::file_stamp(engine).mtime_ns);
 }
 
-// The engine's tables' manifest: its cards file written, then loaded with the text table.
-static bool engine_manifest(const rmwork::EngineTables &t, featurize::Manifest *out, std::string *why) {
+// The engine's tables' manifests, without and with the plan input: its cards file written, then loaded
+// with the text table twice.
+static bool engine_manifest(
+    const rmwork::EngineTables &t, featurize::Manifest *out, featurize::Manifest *out_plan, std::string *why) {
     if (!rmwork::is_executable(t.engine)) {
         *why = "no engine at " + t.engine;
         return false;
     }
-    featurize::Featurization features;
+    featurize::Featurization features, planned;
+    planned.options.plan = true;
     std::string err;
-    const bool loaded = rmwork::load_engine_features(t.engine, t.workdir, t.cards_path, nullptr, &features, &err);
+    bool loaded = rmwork::load_engine_features(t.engine, t.workdir, t.cards_path, nullptr, &features, &err);
+    if (loaded) loaded = planned.load(t.cards_path, rmwork::oracle_text_table(t.workdir), "", &err);
     unlink(t.cards_path.c_str());
     unlink((t.cards_path + ".err").c_str());
     if (!loaded) {
@@ -117,6 +122,7 @@ static bool engine_manifest(const rmwork::EngineTables &t, featurize::Manifest *
         return false;
     }
     *out = features.manifest();
+    *out_plan = planned.manifest();
     return true;
 }
 
@@ -126,7 +132,7 @@ const char *compat_verdict_text(const CompatVerdict &v) {
     if (v.checking) return "checking\xE2\x80\xA6";
     switch (v.compat) {
         case PolicyCompat::COMPATIBLE:
-            return "compatible";
+            return v.plan_input ? "compatible (--feature-plan)" : "compatible";
         case PolicyCompat::INCOMPATIBLE:
             return "incompatible";
         case PolicyCompat::UNKNOWN:
@@ -201,6 +207,18 @@ CompatVerdict compat_verdict(featurize::Manifest model, const featurize::Manifes
     return v;
 }
 
+CompatVerdict compat_verdict_specs(
+    const featurize::Manifest &model, const featurize::Manifest &now, const featurize::Manifest &now_plan, bool exact) {
+    const CompatVerdict plain = compat_verdict(model, now, exact);
+    if (plain.compat != PolicyCompat::INCOMPATIBLE || now_plan.spec_hash.empty() || model.spec_hash == now.spec_hash)
+        return plain;
+    CompatVerdict plan = compat_verdict(model, now_plan, exact);
+    if (plan.compat != PolicyCompat::COMPATIBLE) return plain;
+    plan.plan_input = true;
+    plan.why = "on the plan input's spec: the engine runs it with --feature-plan";
+    return plan;
+}
+
 std::string retable_hint(const PolicyRow &row) {
     return "rmtrain retable " + (row.run.empty() ? std::string("<run>") : row.run);
 }
@@ -217,6 +235,7 @@ std::unique_ptr<CompatChecker::Job> CompatChecker::make_job(
     job->need_engine = !fixed_now_ && job->engine_key != engine_key_;
     if (!job->need_engine && !have_now_) return nullptr;
     job->now = now_;
+    job->now_plan = now_plan_;
     std::set<std::string> seen;
     for (const PolicyRow &r : rows) {
         if (r.tables_manifest.empty() || !seen.insert(r.tables_manifest).second) continue;
@@ -247,7 +266,7 @@ void CompatChecker::start(std::unique_ptr<Job> job) {
 
 void CompatChecker::run(Job *job) {
     if (job->need_engine) {
-        job->now_ok = engine_manifest(job->tables, &job->now, &job->now_error);
+        job->now_ok = engine_manifest(job->tables, &job->now, &job->now_plan, &job->now_error);
         if (!job->now_ok) {
             job->done.store(true);
             return;
@@ -259,8 +278,8 @@ void CompatChecker::run(Job *job) {
         featurize::Manifest model;
         fv.ok = read_model_manifest(f.first, &model, &fv.error);
         if (!fv.ok) continue;
-        fv.exact = compat_verdict(model, job->now, true);
-        fv.loose = compat_verdict(model, job->now, false);
+        fv.exact = compat_verdict_specs(model, job->now, job->now_plan, true);
+        fv.loose = compat_verdict_specs(model, job->now, job->now_plan, false);
     }
     job->done.store(true);
 }
@@ -273,6 +292,7 @@ bool CompatChecker::poll() {
         engine_key_ = job->engine_key;
         have_now_ = job->now_ok;
         now_ = job->now_ok ? job->now : featurize::Manifest();
+        now_plan_ = job->now_ok ? job->now_plan : featurize::Manifest();
         engine_error_ = job->now_error;
         verdicts_ = job->verdicts;
     } else if (job->engine_key == engine_key_) {
@@ -283,6 +303,7 @@ bool CompatChecker::poll() {
         if (waiting_->need_engine && waiting_->engine_key == engine_key_) {
             waiting_->need_engine = false;
             waiting_->now = now_;
+            waiting_->now_plan = now_plan_;
         }
         if (waiting_->need_engine || have_now_) start(std::move(waiting_));
         waiting_.reset();
@@ -320,10 +341,11 @@ CompatVerdict CompatChecker::verdict(const PolicyRow &row) const {
     return row.play.empty() ? it->second.loose : it->second.exact;
 }
 
-void CompatChecker::set_engine_manifest(const featurize::Manifest &now) {
+void CompatChecker::set_engine_manifest(const featurize::Manifest &now, const featurize::Manifest &now_plan) {
     fixed_now_ = true;
     have_now_ = true;
     now_ = now;
+    now_plan_ = now_plan;
     engine_key_ = FIXED_ENGINE;
     engine_error_.clear();
     verdicts_.clear();

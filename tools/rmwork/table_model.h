@@ -66,6 +66,11 @@ struct TableObject {
         // Play: a creature the human plans to attack with (table_combat.h), shown standing forward like
         // an attacker; never set by build_table_model.
         bool planned_attack = false;
+        // A plan in force holds this card in reserve (plans.h), and a menu row this object acts with
+        // spends the mana the reserved card needs (a negative reserve margin); set by mark_table_plans,
+        // never by build_table_model.
+        bool reserved = false;
+        bool breaks_plan = false;
 };
 
 // What one place in a row holds: `objects[0]` is the host (or a stack's front card); the rest are
