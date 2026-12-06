@@ -15,8 +15,10 @@ Checks:
   recomputed regularisation log π, smoothing with a sideboarding ε, α mixing, fine-tuning on)
   against the oracle's reference loss; with two distinct regularisation networks and nothing recorded,
   π_m−1,reg's network forwarded only while α < 1 (``reg_recomputed`` counting the slots forwarded) and the
-  step at α = 1 equal to one recomputing and mixing in π_m−1,reg in full; chunk-length invariance of the
-  update;
+  step at α = 1 equal to one recomputing and mixing in π_m−1,reg in full; the frozen networks' pass (each
+  row the target and each regularisation network need forwarded once over any chunk length, in whole-step
+  token-count order, the drop path's kept rows alone, the step the same over ``forward_tokens``);
+  chunk-length invariance of the update;
 - **games**: R-NaD through a small ``RMNet`` on fabricated tokens: sequential rock-paper-scissors
   with hidden information (from a skewed start, toward the uniform equilibrium) and a two-step game
   with a dominant action (learnt);
@@ -863,6 +865,7 @@ def check_composition(tables):
     for p in learner.params:
         p.grad = None
     check_reg_slots(learner, b0, nv)
+    check_frozen_pass(tables, rng)
     # Chunk-length invariance of a whole step (no id-dropout, so the forwards are deterministic).
     grads = []
     for L in (2, 5, 32):
@@ -920,6 +923,94 @@ def check_reg_slots(learner, batch, nv):
     info("two distinct regularisation networks, nothing recorded: α 0.7 forwards both (%s calls, %d recomputed), α 1 "
          "π_m,reg alone (%s calls, %d recomputed), the same loss and gradients as the full recompute"
          % (calls_mix, got_mix["reg_recomputed"], calls_one, got["reg_recomputed"]))
+
+
+def check_frozen_pass(tables, rng):
+    """The frozen networks' pass (``_frozen_forwards``): over any chunk length, the target network and each
+    regularisation network read forward every row they need exactly once (the target every row trained on, a
+    regularisation network the rows whose log π was not recorded; π_0,reg in both slots once), in one pass in
+    whole-step token-count order (one forward for a step that fits one, however many chunks); stale_reg "drop"
+    forwards no regularisation network and not the dropped games' rows; the step's loss sums and gradients the
+    same over ``forward_tokens``."""
+    base = tiny_model(tables, seed=4)
+    reg0 = RL._frozen(base)
+    with torch.no_grad():
+        for p in reg0.parameters():
+            p.add_(torch.randn_like(p) * 0.3)
+    eps = random_episodes(tables, rng, 9, reg_model=reg0, reg_version=6)
+    eps[0] = random_episodes(tables, rng, 1, reg_model=reg0, reg_version=6, full_games=(0,))[0]
+
+    def learner_for(cfg, shared=False):
+        lr = RL.RNaDLearner(copy.deepcopy(base), cfg)
+        gen = torch.Generator().manual_seed(7)
+        with torch.no_grad():
+            for p in lr.target.parameters():
+                p.add_(torch.randn(p.shape, generator=gen) * 0.05)
+        r0 = RL.RegPolicy(copy.deepcopy(reg0), 6, 0.1, 0.3)
+        lr.regs = [r0, r0] if shared else [r0, RL.RegPolicy(RL._frozen(lr.model), 5, 0.0, 0.0)]
+        return lr
+
+    def run(lr, batch, alpha):
+        seen = {"target": [], "reg0": [], "reg1": []}
+        nets = (("target", lr.target), ("reg0", lr.regs[0].model), ("reg1", lr.regs[1].model))
+        hooks = [m.register_forward_hook(lambda m, a, o, k=k: seen[k].append(a[5].sum(1).tolist()))
+                 for k, m in nets if not (k == "reg1" and lr.regs[1] is lr.regs[0])]
+        try:
+            got = lr.accumulate_gradients(batch, alpha)
+        finally:
+            for h in hooks:
+                h.remove()
+        grad = torch.cat([p.grad.flatten() for p in lr.params if p.grad is not None]).clone()
+        return got, grad, seen
+
+    nv = None
+    for L in (1, 3, 32):
+        batch = RP.TrajectoryBatch(eps, chunk_len=L, policies=(1, 2))
+        nv = int(batch.valid.sum())
+        known0 = np.zeros_like(batch.valid)
+        for pid in (1, 2):
+            ev = batch.evals[pid]
+            known0 |= ev["present"] & (ev["version"] == 6)
+        need0 = int((batch.valid & ~known0).sum())
+        chunks = int(batch.valid.reshape(batch.chunks, L, batch.G).any((1, 2)).sum())
+        for shared in (False, True):
+            got, _, seen = run(learner_for(RL.RNaDConfig(chunk_len=L, forward_tokens=1 << 20), shared), batch, 0.4)
+            rows = {k: sum(len(c) for c in v) for k, v in seen.items()}
+            want = {"target": nv, "reg0": need0, "reg1": 0 if shared else nv}
+            ok(rows == want and len(seen["target"]) == 1 and len(seen["reg0"]) == 1 and
+               got["reg_recomputed"] == need0 + (need0 if shared else nv),
+               "frozen pass, chunk length %d%s: rows forwarded %s, want %s; forwards target %d, π_m,reg %d (one each, "
+               "%d chunks); %d recomputed" % (L, " (π_0,reg in both slots)" if shared else "", rows, want,
+                                             len(seen["target"]), len(seen["reg0"]), chunks, got["reg_recomputed"]))
+        ok(chunks > 1 or L == 32, "frozen pass: chunk length %d should give several chunks" % L)
+    # Small forwards: several groups, their rows in ascending token count across the whole step.
+    batch = RP.TrajectoryBatch(eps, chunk_len=3, policies=(1, 2))
+    res = {}
+    for ft in (24, 64, 4096):
+        got, grad, seen = run(learner_for(RL.RNaDConfig(chunk_len=3, forward_tokens=ft)), batch, 0.4)
+        order = [n for c in seen["target"] for n in c]
+        if ft == 24:
+            ok(len(seen["target"]) > 1 and order == sorted(order) and len(order) == nv,
+               "frozen pass, forward_tokens 24: the target's %d forwards over %d rows in whole-step token-count order"
+               % (len(seen["target"]), len(order)))
+        res[ft] = ({k: float(v) for k, v in got["sums"].items()}, grad)
+    s0, g0 = res[4096]
+    d = max(float((g - g0).abs().max()) for _, g in res.values()) / float(g0.abs().max())
+    ds = max(abs(sv[k] - s0[k]) / max(1.0, abs(s0[k])) for sv, _ in res.values() for k in s0)
+    ok(d < 1e-5 and ds < 1e-5, "frozen pass: forward_tokens 24 / 64 / 4096 give different losses (relative %.3g) or "
+       "gradients (relative %.3g)" % (ds, d))
+    # stale_reg "drop": no regularisation forward, the kept games' rows alone through the target.
+    got, _, seen = run(learner_for(RL.RNaDConfig(chunk_len=3, stale_reg="drop"), shared=True), batch, 0.4)
+    kept = int(got["valid"].sum())
+    ok(got["games_dropped_stale"] > 0 and not seen["reg0"] and not seen["reg1"] and
+       0 < sum(len(c) for c in seen["target"]) == kept < nv,
+       "frozen pass, stale_reg drop: %d games dropped, regularisation forwards %d / %d, target rows %d of the %d kept"
+       % (got["games_dropped_stale"], len(seen["reg0"]), len(seen["reg1"]),
+          sum(len(c) for c in seen["target"]), kept))
+    info("frozen networks' pass: every row the target and each regularisation network need forwarded once in one "
+         "pass, over chunk lengths 1 / 3 / 32; whole-step token-count order; forward_tokens 24 / 64 / 4096 the same "
+         "losses and gradients (relative %.1e / %.1e); the drop path forwards only the kept rows (%d of %d)"
+         % (ds, d, kept, nv))
 
 
 # ── games ────────────────────────────────────────────────────────────────────────────────────

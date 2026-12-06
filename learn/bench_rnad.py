@@ -7,15 +7,15 @@ and peak memory of ``RNaDLearner.step`` for the given model, batch shapes and pr
 
 G games per batch are drawn round-robin from the episodes in ``--episodes`` (any *.rmtraj with μ; the
 random agent's will do). Each configuration runs ``--warmup`` steps, then ``--steps`` timed ones on
-the same batch (``replay.TrajectoryBatch``; ``prep`` is building it, the chunks' inputs are
-expanded inside the step). ``--recorded-regs`` marks every step's regularisation log π as recorded at the
-learner's versions (the server-supplied path: no recompute forwards); without it the learner
-recomputes them (one extra forward while π_0,reg sits in both slots; two with ``--distinct-regs``,
-π_m,reg ≠ π_m−1,reg as after the first iteration boundary: the local actors' path in B4 while α < 1, as at
-the bench's early learner steps; one from α = 1 on). ``--forward-tokens`` and ``--checkpoint-tokens``
-(default ``RNaDConfig``'s) are ``rnad.forward_tokens`` and ``rnad.checkpoint_tokens``: each line counts
-the chunks checkpointed, and the peak memory is what a value of ``rnad.checkpoint_tokens`` costs on this
-GPU (``--chunk 32 --checkpoint-tokens 131072,200000``). On the GPU this must be the only process on it
+the same batch (``replay.TrajectoryBatch``; ``prep`` is building it, the chunks' inputs and the frozen
+networks' row groups are expanded inside the step). ``--recorded-regs`` marks every step's
+regularisation log π as recorded at the learner's versions (the server-supplied path: no recompute
+forwards); without it the learner recomputes them (one extra forward while π_0,reg sits in both
+slots; two with ``--distinct-regs``, π_m,reg ≠ π_m−1,reg as after the first iteration boundary: the
+local actors' path in B4 while α < 1, as at the bench's early learner steps; one from α = 1 on).
+``--forward-tokens`` and ``--checkpoint-tokens`` (default ``RNaDConfig``'s) are ``rnad.forward_tokens``
+and ``rnad.checkpoint_tokens``: each line counts the chunks checkpointed, and the peak memory is what a
+value of ``rnad.checkpoint_tokens`` costs on this GPU (``--chunk 32 --checkpoint-tokens 131072,200000``). On the GPU this must be the only process on it
 (``flock /tmp/rm-gpu.lock``).
 """
 

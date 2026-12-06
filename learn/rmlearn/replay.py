@@ -49,8 +49,9 @@ steps; ``decision_batch`` expands them (``DecisionBatch``).
 **Trajectory batches** (R-NaD): ``TrajectoryBatch`` lays G full games out time-major,
 ``[T, G]`` with T the longest game rounded up to a multiple of ``chunk_len``, both seats'
 decisions interleaved in decision order (an episode's steps are in that order, the sideboarding
-before the game first); the network inputs come chunk by chunk (``chunk_inputs``), since a whole
-batch expanded would not fit. The terminal reward (each seat's result, +1 / -1 / 0) sits on each
+before the game first); the network inputs come chunk by chunk (``chunk_inputs``) or a set of
+rows at a time (``row_inputs``, with ``row_sizes`` to choose them), since a whole batch expanded
+would not fit. The terminal reward (each seat's result, +1 / -1 / 0) sits on each
 game's last step; every other step's reward is 0. A plan step (the plan input) is a step of its own,
 before the decision it precedes and of the same seat: reward 0, and its v-trace bootstrap is that
 decision's value; every count of decisions here (``max_decisions``, ``decisions``) counts plan steps.
@@ -457,6 +458,9 @@ class TrajectoryBatch:
       ``value`` [T, G] f32, ``log_pi`` [T, G, A] f32 (0 where absent), as the actor recorded them
     - ``chunks``: T / chunk_len; ``chunk_inputs(c)`` → (the ten padded inputs of the valid steps of
       time steps [c·chunk_len, (c+1)·chunk_len), time-major then game; their flat index t·G + g)
+    - ``items`` [(Episode, step)] the valid steps time-major, ``flat`` [n] their flat indices t·G + g;
+      ``row_sizes(viewer)`` → their token and relation counts without expanding them,
+      ``row_inputs(rows, viewer)`` → the padded inputs of ``items[rows]`` (any subset, in that order)
     """
 
     def __init__(self, eps, chunk_len=64, policies=(), omniscient=False):
@@ -519,6 +523,15 @@ class TrajectoryBatch:
         if not items:
             return None, flat
         return EP.expand(items, viewer, min_dims or {"A": self.A}), flat
+
+    def row_sizes(self, viewer="seat"):
+        """The token and relation counts ({"n", "r"} → [n]) of ``items``, unexpanded (episodes.step_sizes)."""
+        return EP.step_sizes(self.items, viewer)
+
+    def row_inputs(self, rows, viewer="seat"):
+        """The padded inputs {name: ndarray} of ``items[rows]`` (indices into ``items``, in that order),
+        their menus padded to A as ``chunk_inputs``'."""
+        return EP.expand([self.items[i] for i in rows], viewer, {"A": self.A})
 
     def card_ids(self, omniscient=False):
         """The distinct card ids the batch's inputs hold (the seat featurizations', and with
