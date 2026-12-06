@@ -25,7 +25,9 @@ the torch generators' states.
 2. Per regularisation policy, each step's log π: the actor recorded it (``batch.evals[p]`` for p in
    ``reg_policy_ids``, matched by *version*, so a step recorded under π_m,reg at id 1 is still used
    after a boundary moves that policy to π_m−1,reg); else recomputed here from the frozen network
-   (``stale_reg="recompute"``) or the whole game dropped (``"drop"``); both counted.
+   (``stale_reg="recompute"``) or the whole game dropped (``"drop"``); both counted. From α = 1 on
+   π_m−1,reg's weight 1 − α is 0 and only π_m,reg is read (``_reg_slots``): π_m−1,reg is neither
+   recomputed nor mixed in.
 3. The chunks, last to first: the current network's forward with gradient on the chunk's valid
    steps (logits, value; in forwards bounded by ``forward_tokens`` and ``attention_budget``, each
    checkpointed when together they pass ``checkpoint_tokens`` or ``attention_budget``, so a chunk
@@ -97,7 +99,7 @@ sentinel; the batch's ``chosen`` −1) drops it.
 1. *Regularisation log π from the trajectory.* The reference recomputes ``log_pi_prev`` and
    ``log_pi_prev_`` with the frozen networks every step; here the inference server's evaluations,
    recorded by the actor, are used when their versions match (step 2), and only the rest are
-   recomputed. Equal up to float (and the server's precision).
+   recomputed (π_m−1,reg's only while α < 1). Equal up to float (and the server's precision).
 2. *Irregular seats and variable games.* Batches are full games padded to the longest (T rounded
    up to ``chunk_len``) and scanned chunk by chunk (rnad.py difference 2); the seat sequence is
    whatever the engine asked, which the reference's per-step ``player_id`` already allows.
@@ -575,7 +577,8 @@ class RNaDLearner:
         """The reference's loss on `batch` with mixing weight `alpha`, back-propagated chunk by chunk
         into the parameters' ``.grad`` (scaled by the loss scale; cleared first). Returns ``sums``
         (per-batch sums of the losses and diagnostics, tensors), ``decisions``, ``reg_recorded``,
-        ``reg_recomputed``, ``games_dropped_stale`` and ``valid`` (the steps trained on, [T, G])."""
+        ``reg_recomputed`` (over the slots ``_reg_slots(alpha)`` reads), ``games_dropped_stale`` and
+        ``valid`` (the steps trained on, [T, G])."""
         cfg = self.cfg
         dev = self.device
         T, G, A, L = batch.T, batch.G, batch.A, batch.chunk_len
@@ -617,7 +620,8 @@ class RNaDLearner:
             dropped_games = int((~keep).sum())
             valid = valid & keep.unsqueeze(0)
             missing = missing & keep.unsqueeze(0)
-        recomputed = int(sum(int((valid & ~reg_known[k]).sum()) for k in range(2))) \
+        slots = _reg_slots(alpha)
+        recomputed = int(sum(int((valid & ~reg_known[k]).sum()) for k in slots)) \
             if cfg.stale_reg == "recompute" else 0
         recorded = int(sum(int((valid & reg_known[k]).sum()) for k in range(2)))
         n_player = [(valid & (seat == p)).sum().float() for p in range(2)]
@@ -648,7 +652,7 @@ class RNaDLearner:
             v = torch.zeros(L * G, device=dev)
             vt = torch.zeros(L * G, device=dev)
             v_head = None
-            lps = [reg_lp[k][sl].clone() for k in range(2)]
+            lps = [reg_lp[k][sl].clone() for k in slots]
             if x is not None:
                 xo = batch.chunk_inputs(c, viewer="omni")[0] if critic else None
                 seat_chunk = seat[sl].reshape(-1)
@@ -675,7 +679,7 @@ class RNaDLearner:
                     if critic and cfg.critic_trains_value_head:
                         parts["v_head"].append(self._value(self.model, out, False).float())
                     if cfg.stale_reg == "recompute":
-                        self._recompute_reg(lps, inputs, rows_t, valid[sl], reg_known, sl, L * G, A)
+                        self._recompute_reg(lps, slots, inputs, rows_t, valid[sl], reg_known, sl, L * G, A)
                 rows_all = torch.cat(parts["rows"])
                 logits = logits.index_copy(0, rows_all, torch.cat(parts["logits"]))
                 v = v.index_copy(0, rows_all, torch.cat(parts["v"]))
@@ -685,7 +689,7 @@ class RNaDLearner:
                 with torch.no_grad():
                     se = (torch.cat(parts["value"]) - outcome[sl].reshape(-1)[rows_all]) ** 2
                     sums["value_se"] += (se * valid[sl].reshape(-1)[rows_all].float()).sum()
-                if cfg.stale_reg == "recompute" and self.regs[1] is self.regs[0]:
+                if cfg.stale_reg == "recompute" and len(slots) == 2 and self.regs[1] is self.regs[0]:
                     # π_0,reg in both slots: the rows slot 0 recomputed are slot 1's too.
                     lps[1] = torch.where((valid[sl] & ~reg_known[1][sl]).unsqueeze(-1), lps[0], lps[1])
             logits = logits.view(L, G, A)
@@ -693,12 +697,12 @@ class RNaDLearner:
             vt = vt.view(L, G, 1)
             lg, val_c, seat_c = legal[sl], valid[sl], seat[sl]
             logits = torch.where(lg, logits, torch.zeros_like(logits))
-            lps = [self._smooth(self.regs[k], lps[k], lg, sideboarding[sl]) for k in range(2)]
+            lps = [self._smooth(self.regs[k], lps[k], lg, sideboarding[sl]) for k in slots]
             pi = R.legal_policy(logits, lg)
             log_pi = R.legal_log_policy(logits, lg)
             pi_d = pi.detach()
             policy_pprocessed = self.finetune.post_process_policy(pi_d, lg) if finetune_on else pi_d
-            log_policy_reg = (log_pi - (alpha * lps[0] + (1 - alpha) * lps[1])).detach()
+            log_policy_reg = (log_pi - _reg_mix(alpha, lps)).detach()
             v_targets, has_played, q = [], [], []
             for p in range(2):
                 vt_p, hp_p, q_p, carry[p] = R.v_trace(
@@ -723,7 +727,7 @@ class RNaDLearner:
                 vf = val_c.float()
                 sums["loss_v"] += loss_v.detach()
                 sums["loss_nerd"] += loss_nerd.detach()
-                kl = (pi_d * (log_pi.detach() - (alpha * lps[0] + (1 - alpha) * lps[1]))).sum(-1)
+                kl = (pi_d * (log_pi.detach() - _reg_mix(alpha, lps))).sum(-1)
                 sums["kl_reg"] += (kl * vf).sum()
                 sums["entropy"] += (-(pi_d * log_pi.detach()).sum(-1) * vf).sum()
                 own = [torch.where(seat_c == p, 1.0, 0.0) * vf for p in range(2)]
@@ -773,10 +777,11 @@ class RNaDLearner:
                     se += ((v - out_c[rows_t]) ** 2 * val_c[rows_t]).sum()
         return float(se) / max(int(valid.sum()), 1)
 
-    def _recompute_reg(self, lps, inputs, rows_t, valid_c, reg_known, sl, n_flat, A):
-        """Fills the regularisation policies' raw log π at the forwarded rows `rows_t` (flat chunk
-        positions) where it was not recorded (slot 1 skipped while it shares slot 0's network)."""
-        for k in range(2):
+    def _recompute_reg(self, lps, slots, inputs, rows_t, valid_c, reg_known, sl, n_flat, A):
+        """Fills the regularisation policies' raw log π in `slots` (``_reg_slots``) at the forwarded
+        rows `rows_t` (flat chunk positions) where it was not recorded (slot 1 skipped while it shares
+        slot 0's network)."""
+        for k in slots:
             if k == 1 and self.regs[1] is self.regs[0]:
                 break
             need = (valid_c & ~reg_known[k][sl]).reshape(-1)[rows_t]
@@ -799,6 +804,18 @@ class RNaDLearner:
         new = RegPolicy(_frozen(self.target), self.learner_steps, 0.0, 0.0)
         self.regs = [new, self.regs[0]]
         self.reg_updates += 1
+
+
+def _reg_slots(alpha):
+    """The regularisation slots the reward transform reads at mixing weight `alpha`: slot 0
+    (π_m,reg) alone from α = 1 on, where slot 1's (π_m−1,reg's) weight 1 − α is 0."""
+    return (0,) if alpha >= 1.0 else (0, 1)
+
+
+def _reg_mix(alpha, lps):
+    """α·log π_m,reg + (1 − α)·log π_m−1,reg from `lps`, the log π of ``_reg_slots(alpha)``; from
+    α = 1 on, slot 0's log π itself."""
+    return lps[0] if alpha >= 1.0 else alpha * lps[0] + (1 - alpha) * lps[1]
 
 
 def _deciding_seat_result(reward, seat):

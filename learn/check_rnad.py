@@ -13,7 +13,10 @@ Checks:
   padded steps and variable legal masks; v-trace scanned in chunks equals the whole scan;
 - **composition**: the learner's loss on a fabricated batch through a real ``RMNet`` (recorded and
   recomputed regularisation log π, smoothing with a sideboarding ε, α mixing, fine-tuning on)
-  against the oracle's reference loss; chunk-length invariance of the update;
+  against the oracle's reference loss; with two distinct regularisation networks and nothing recorded,
+  π_m−1,reg's network forwarded only while α < 1 (``reg_recomputed`` counting the slots forwarded) and the
+  step at α = 1 equal to one recomputing and mixing in π_m−1,reg in full; chunk-length invariance of the
+  update;
 - **games**: R-NaD through a small ``RMNet`` on fabricated tokens: sequential rock-paper-scissors
   with hidden information (from a skewed start, toward the uniform equilibrium) and a two-step game
   with a dominant action (learnt);
@@ -859,6 +862,7 @@ def check_composition(tables):
          "regularisation policies recomputed at all %d steps" % (gv, lv, gn, ln, nv))
     for p in learner.params:
         p.grad = None
+    check_reg_slots(learner, b0, nv)
     # Chunk-length invariance of a whole step (no id-dropout, so the forwards are deterministic).
     grads = []
     for L in (2, 5, 32):
@@ -870,6 +874,52 @@ def check_composition(tables):
     ok(d < 1e-5, "composition: chunk lengths 2 / 5 / 32 give different gradients (relative %.3g)" % d)
     info("chunk lengths 2, 5 and 32 (one game spans up to 5 chunks): the same gradient (relative difference %.1e)"
          % d)
+
+
+def check_reg_slots(learner, batch, nv):
+    """With two distinct regularisation networks and nothing recorded: π_m−1,reg's network is forwarded
+    only while α < 1, ``reg_recomputed`` counts the slots forwarded, and the step at α = 1 (its loss sums and
+    gradients) equals one that recomputes π_m−1,reg in full and mixes it in with weight 0."""
+    assert learner.regs[0] is not learner.regs[1] and learner.regs[0].model is not learner.regs[1].model
+    calls = [0, 0]
+    hooks = [learner.regs[k].model.register_forward_hook(lambda *_, k=k: calls.__setitem__(k, calls[k] + 1))
+             for k in range(2)]
+
+    def run(alpha):
+        calls[0] = calls[1] = 0
+        got = learner.accumulate_gradients(batch, alpha)
+        grad = torch.cat([p.grad.flatten() for p in learner.params if p.grad is not None]).clone()
+        for p in learner.params:
+            p.grad = None
+        return got, grad, list(calls)
+
+    got_mix, _, calls_mix = run(0.7)
+    ok(calls_mix[0] > 0 and calls_mix[1] > 0 and got_mix["reg_recomputed"] == 2 * nv,
+       "reg slots: at α 0.7 both regularisation networks are forwarded (%s calls) and %d recomputed, want 2 x %d"
+       % (calls_mix, got_mix["reg_recomputed"], nv))
+    got, grad, calls_one = run(1.0)
+    ok(calls_one[0] > 0 and calls_one[1] == 0 and got["reg_recomputed"] == nv,
+       "reg slots: at α 1 only π_m,reg's network is forwarded (%s calls) and %d recomputed, want %d"
+       % (calls_one, got["reg_recomputed"], nv))
+    # The full recompute: both slots forwarded, mixed as 1·log π_m,reg + 0·log π_m−1,reg.
+    slots, mix = RL._reg_slots, RL._reg_mix
+    RL._reg_slots = lambda alpha: (0, 1)
+    RL._reg_mix = lambda alpha, lps: alpha * lps[0] + (1 - alpha) * lps[1]
+    try:
+        ref, ref_grad, calls_full = run(1.0)
+    finally:
+        RL._reg_slots, RL._reg_mix = slots, mix
+    for h in hooks:
+        h.remove()
+    keys = ("loss_v", "loss_nerd", "kl_reg", "entropy", "adv_abs", "v_target")
+    diff = max(abs(float(got["sums"][k]) - float(ref["sums"][k])) for k in keys)
+    ok(calls_full[1] > 0 and diff == 0.0 and torch.equal(grad, ref_grad),
+       "reg slots: at α 1 the step skipping π_m−1,reg differs from the full recompute (sums by %.3g, gradients by "
+       "%.3g; the full recompute forwarded π_m−1,reg %d times)" % (diff, float((grad - ref_grad).abs().max()),
+                                                                  calls_full[1]))
+    info("two distinct regularisation networks, nothing recorded: α 0.7 forwards both (%s calls, %d recomputed), α 1 "
+         "π_m,reg alone (%s calls, %d recomputed), the same loss and gradients as the full recompute"
+         % (calls_mix, got_mix["reg_recomputed"], calls_one, got["reg_recomputed"]))
 
 
 # ── games ────────────────────────────────────────────────────────────────────────────────────

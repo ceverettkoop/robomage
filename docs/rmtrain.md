@@ -406,8 +406,10 @@ learns, and the learner computes the regularisation policies' log π itself.
   `rnad.max_policy_lag` and `rnad.fresh_order` bound it.
 - **Regularisation log π.** Local trajectories record only the played policy's evaluation, so the
   learner recomputes every step's π_m,reg and π_m−1,reg log π (`stale_reg = "recompute"`,
-  `reg_recomputed` in the metrics): no-grad forwards of the frozen networks in the step's precision,
-  on the step's row groups and inputs; one network while π_0,reg is in both slots, two after.
+  `reg_recomputed` in the metrics: the log π recomputed, summed over the slots): no-grad forwards of
+  the frozen networks in the step's precision, on the step's row groups and inputs; one network while
+  π_0,reg is in both slots, two after. In the second half of each iteration (α = 1) π_m−1,reg's
+  weight 1 − α is 0, so only π_m,reg is recomputed (one network, `reg_recomputed` counting its slot alone).
 - **Evaluations** (`eval.policy_eval = "local"`): the subject (a fixed point, or the current network
   saved by `save_model`) and each ladder rung are exported first (`exports/eval/<name>-v<version>.ts.pt`,
   reused while newer than their checkpoint), then played in process; the exploiter stays remote.

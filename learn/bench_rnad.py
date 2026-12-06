@@ -11,7 +11,8 @@ the same batch (``replay.TrajectoryBatch``; ``prep`` is building it, the chunks'
 expanded inside the step). ``--recorded-regs`` marks every step's regularisation log π as recorded at the
 learner's versions (the server-supplied path: no recompute forwards); without it the learner
 recomputes them (one extra forward while π_0,reg sits in both slots; two with ``--distinct-regs``,
-π_m,reg ≠ π_m−1,reg as after the first iteration boundary: the local actors' path in B4). On the GPU this must be the
+π_m,reg ≠ π_m−1,reg as after the first iteration boundary: the local actors' path in B4 while α < 1, as at
+the bench's early learner steps; one from α = 1 on). On the GPU this must be the
 only process on it (``flock /tmp/rm-gpu.lock``).
 """
 
