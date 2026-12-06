@@ -159,8 +159,11 @@ each keyed on the new inputs (rule file `learn/weight_edits/reserve.json`):
   keys opened and their embeddings set, the same in both networks, its distance from the widened network
   measured and kept small) and **rules** (the five rules' units). The seeded network has both, the control
   only the first, so the two start with the same capacity to read a plan and differ in the rules alone.
-- **Then** a 12-hour run from the seeded network and a 12-hour run from the control with the same seed and
-  settings, both benched and measured the same way. The control is what `hold2-12h` lacked.
+- **Then** a 12-hour run from the seeded network, benched and measured against the base widened. The
+  12-hour run from the control was cancelled (the user, 2026-12-05): the control network is still built,
+  since the seeded network is the control plus the rules and the seed's checks compare the two, but it is
+  not trained. So a gain of the trained network over the base cannot be told from twelve more hours of
+  training; whether it still reserves, and where, is read from its plans.
 - **Benches are played afresh.** `bin/release` was rebuilt on 2026-12-05; the binary that played every
   earlier run and bench was built on 2026-11-21 before 937ba530 (the "may search" effects ask first), so
   its logs do not all replay on today's engine (38 of 240 diverged) and its matches are not today's. Every
@@ -250,8 +253,62 @@ Each stage ends with `make check` green and a commit. Estimates are rough.
    `PLAN` lines; `rmlearn/plans.py`), `check_rmtrain.py --smoke --plan-input`. The existing checks needed no
    change for the fine-tuning defaults.
 5. Command-line logging (§7's engine items), weight map. 1 day.
-6. Workbench: index, Table, Inspector, Game Log first; Policy Compare, Simulate, Play after. 3–5 days.
-7. The seed edit and its checks (§6). 2–3 days.
+6. ~~Workbench: index, Table, Inspector, Game Log first; Policy Compare, Simulate, Play after. 3–5 days.~~
+   Done in part (`docs/workbench_plan.md` §2.11): `tools/rmwork/plans.{h,cpp}` (the match's plans:
+   steps, plans made, the plan in force and each seat's margins per decision, how each plan ended),
+   `plan_view.{h,cpp}`, `model_spec.{h,cpp}`, `selftest_plans.{h,cpp}`. A log with `PLAN` lines is replayed
+   with `--feature-plan`, and those arguments are part of the replay cache key (a log with no plans keeps
+   its key). The Table puts a "Reserved" badge on the reserved card in the views that see that hand, and a
+   "Breaks plan" badge on a card whose row has a negative margin. The Inspector and Choices show the plan
+   step (rows, π per episode policy, μ), the plan in force and a Margin column. The Game Log has plan-made
+   and plan-ended lines. The Value Graph marks plan steps on its axis. `rmwork --plan-step K` opens at the
+   decision of the match's K-th plan step. Play and Simulate start their engines with `--feature-plan` when
+   a model is on the plan input's spec. A model's spec is read from the tables it was built on, because an
+   export's own metadata needs torch. Simulate refuses a plan-input model against a plain one and names
+   `python -m rmlearn.migrate SRC --plan-input`, and its summary counts plans per game for each entrant.
+   The Models tool calls a plan-spec export "compatible (--feature-plan)".
+
+   Deviations:
+   - The cursor does not stop on a plan step. A plan step is shown as a sub-step of its decision: a
+     section of the Inspector and Choices at the decision it came before.
+   - Plans are derived by feeding `PlanState` every seat frame of the dump, as the featurizer's contract
+     says. The engine's driver feeds a seat only at its own decisions. The two agree on the logs tested,
+     whose narrative ends equal the derived ends.
+   - The omniscient Game Log uses the engine narrative's own plan lines. A seat's log gets derived lines
+     for its own plans only.
+
+   Left out:
+   - The outline of the mana sources a plan needs. The featurizer's `reserve_margins` gives numbers, not
+     sources.
+   - Policy Compare on plan steps, and the re-plan toggle.
+   - Re-evaluation with the recorded plan. The Replay evaluator featurizes without plans, so a served
+     plan-spec policy is refused by its spec hash, and the error says why. Feeding the recorded plan needs
+     `featurize_seat` with a `PlanState` per seat, threaded through `replay_evaluator`, its LRU and
+     Attribution's perturbations.
+   - Attribution and Tokens labels for `plan` / `plan_option`. These follow from the item above: without
+     plan-spec tensors, no plan token reaches them.
+   - Model's Read's plan hint.
+7. ~~The seed edit and its checks (§6). 2–3 days.~~ Done, with two failures. Full record: `docs/weight_map.md`
+   §9, "`reserve`: a plan-keyed seed". Scripts: `learn/weight_edits/reserve_*.py`, `reserve.json`. Outputs in
+   `runs/plan-input/`.
+   - Two networks:
+     - `control.pt` / `.ts.pt`: the plan input opened (KL 1.1e-4, 0.49% flips at plan-in-force decisions);
+     - `seeded.pt` / `.ts.pt`: the control plus pointer units 60, 79, 90, 94, 104 for hold, release, respond,
+       choose and its class tilt.
+   - Both are bit-identical to `base-widened` on 60,000 decisions without a plan.
+   - Both pass the bench against the base: control +0.001 ± 0.001, seeded −0.004 ± 0.004.
+   - The seeded network reserves at 0.52 of plan steps under sampled play and 0.29 at argmax.
+   - Reserved cards are cast as often as by the base (ratio 0.996).
+   - `start_from` keeps both networks, and gradient reaches the opened weights.
+
+   The failures:
+   - **Keep is not installed.** It cannot be held exactly at zero without a plan from the margin column alone.
+   - **Only 17% of plans end in an end-step or response cast (limit 50%).** The release lifts the reserved
+     card's cast row to the argmax at 59% of the opponent's end steps. But the seat reaches that moment with
+     the card castable for about 1 plan in 75, probably because, without keep, the mana goes elsewhere.
+
+   Release and respond also lift the reserved card's cast row at the opponent's other moments (6.7% of
+   rule-free cast rows by more than 0.5).
 8. The two 12-hour runs, their benches and measurements. 2 days of machine time.
 
 Stages 1–5 and 7–8 answer the question; stage 6 can follow the first results.
