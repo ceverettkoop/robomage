@@ -21,7 +21,10 @@ struct Deck {
         std::string raw_text;
 
        private:
-        void parse_text(const std::string& text);
+        // Reads decklist text: "<count> <card name>" lines, blank lines, and the "SIDEBOARD:" line
+        // after which entries are sideboard cards. Any other line is fatal, named by `source` and
+        // its line number.
+        void parse_text(const std::string& text, const std::string& source);
 };
 
 #endif /* DECK_H */
