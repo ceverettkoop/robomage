@@ -26,15 +26,15 @@
    },
    "inputs": {
     "deck": "9f6bec5be7c53c0edbf25e8a5cbe52196f19bb618ab2035bcc0ae969188bc79c",
-    "engine": "f27216ea90e30b0f04afa4ac084826ec2728ab3c6d22b7636f959266401ebaa9",
+    "engine": "9f0737f35fd40614428a1a900b692cdd7646e43c56ca95ccdcc5f4a5ee118f02",
     "scripts": "fba4f33fba85830a3d7af3b3f85f7bb16f70ffe4ff58cd35a6408378ba220341",
-    "sizes": "1c6a2ea2b9afba17ba95775a87385d1d36dc3f5bc78c29b8c2f43d26c6ebaeb4",
+    "sizes": "afea8b660ea0f4ca457114c4122ab6bd6554643d2b02ce243c4211c95d6d80d7",
     "tokens": "d76645021d7a67be2cbb9c3d76742b932ec8227c4417082617738f4325243c0b",
     "vocab": "55bfeea727fb789a2a98deac845bfff5ca1e5e69bef426e81181b703e040f438"
    },
    "result": "ok",
    "summary": "0 new card(s): 0 clean, 0 need 0 mechanic(s) (0 points)",
-   "time": "2026-11-07T15:32:35"
+   "time": "2026-12-07T13:25:11"
   },
   "checks": {
    "detail": {
@@ -55,13 +55,13 @@
   },
   "designate": {
    "detail": {
-    "from": "candidates",
-    "to": "league"
+    "from": "league",
+    "to": "heldout"
    },
    "inputs": {},
    "result": "ok",
-   "summary": "moved to league/",
-   "time": "2026-11-07T15:32:58"
+   "summary": "league -> heldout (designation.json)",
+   "time": "2026-12-07T13:25:11"
   },
   "diff": {
    "detail": {
@@ -83,15 +83,15 @@
    "detail": {},
    "inputs": {
     "deck": "9f6bec5be7c53c0edbf25e8a5cbe52196f19bb618ab2035bcc0ae969188bc79c",
-    "engine": "f27216ea90e30b0f04afa4ac084826ec2728ab3c6d22b7636f959266401ebaa9",
+    "engine": "9f0737f35fd40614428a1a900b692cdd7646e43c56ca95ccdcc5f4a5ee118f02",
     "scripts": "fba4f33fba85830a3d7af3b3f85f7bb16f70ffe4ff58cd35a6408378ba220341",
-    "sizes": "1c6a2ea2b9afba17ba95775a87385d1d36dc3f5bc78c29b8c2f43d26c6ebaeb4",
+    "sizes": "afea8b660ea0f4ca457114c4122ab6bd6554643d2b02ce243c4211c95d6d80d7",
     "tokens": "d76645021d7a67be2cbb9c3d76742b932ec8227c4417082617738f4325243c0b",
     "vocab": "55bfeea727fb789a2a98deac845bfff5ca1e5e69bef426e81181b703e040f438"
    },
    "result": "ok",
    "summary": "every new card parses clean",
-   "time": "2026-11-07T15:32:35"
+   "time": "2026-12-07T13:25:11"
   },
   "parse": {
    "detail": {
@@ -100,14 +100,14 @@
    },
    "inputs": {
     "deck": "9f6bec5be7c53c0edbf25e8a5cbe52196f19bb618ab2035bcc0ae969188bc79c",
-    "engine": "f27216ea90e30b0f04afa4ac084826ec2728ab3c6d22b7636f959266401ebaa9",
+    "engine": "9f0737f35fd40614428a1a900b692cdd7646e43c56ca95ccdcc5f4a5ee118f02",
     "scripts": "fba4f33fba85830a3d7af3b3f85f7bb16f70ffe4ff58cd35a6408378ba220341",
     "tokens": "d76645021d7a67be2cbb9c3d76742b932ec8227c4417082617738f4325243c0b",
     "vocab": "55bfeea727fb789a2a98deac845bfff5ca1e5e69bef426e81181b703e040f438"
    },
    "result": "ok",
    "summary": "0 new card(s), 0 with findings (0 findings), 0 without a script",
-   "time": "2026-11-07T15:32:35"
+   "time": "2026-12-07T13:25:11"
   },
   "provision": {
    "detail": {

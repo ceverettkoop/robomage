@@ -126,7 +126,7 @@ files (`bench/`, `metrics.jsonl`, §3).
 
 **Status: done** (`tools/rmwork/`: `play_session`, `autopass`, `model_read`, `new_game_dialog`,
 `play_dialogs`; the live match in `match`). Game → New Game vs Model (Ctrl+N, the button on Play's empty
-Table, `rmwork --open-new-game`) chooses your deck (the engine's top-level, `league/` and `heldout/`
+Table, `rmwork --open-new-game`) chooses your deck (the engine's top-level and `league/`
 decks) and seat, the opponent (a model export: Settings → Models' policies and every run's
 `exports/*.pt2`, `*.ts.pt`; an inference server's socket; explore; random; the scripted agent) and its
 deck, best of one or three, the seed (with Random), auto-mana and Model's Read, checked as they are made

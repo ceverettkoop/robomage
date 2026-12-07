@@ -250,8 +250,8 @@ void cli_print_help(const char* program, const char* version) {
     printf("  --trace-decisions   Print every decision's board, pending decision and menu, as\n");
     printf("                      the CLI renders the deciding seat's RMSTATE frame, and the\n");
     printf("                      choice made (lines starting \"| \" in the game log)\n");
-    printf("  --check-decks       Play no game: check that every card of the top-level,\n");
-    printf("                      league/ and heldout/ decks loads and is in the card\n");
+    printf("  --check-decks       Play no game: check that every card of the top-level and\n");
+    printf("                      league/ (the pool) decks loads and is in the card\n");
     printf("                      vocabulary; one line per missing card, exit status 1 when\n");
     printf("                      any is missing\n");
     printf("  --check-decks-dir <dir>  With --check-decks: check this directory (relative to\n");

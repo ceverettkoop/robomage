@@ -14,7 +14,7 @@ sessions only; on a fresh local clone run it yourself; stdlib only):
 python3 tools/forge_fetch/provision_decks.py
 ```
 
-It fetches every card in `src/card_vocab.h`, every card of the top-level, `league/`, `heldout/` and
+It fetches every card in `src/card_vocab.h`, every card of the top-level, `league/` (the pool of playable decks) and
 `candidates/` decks, and the tokens they create, at the Forge commit pinned in
 `tools/forge_fetch/FORGE_PIN`.
 
@@ -46,7 +46,7 @@ robomage_check [--tier a,b,...] [-j N] [--seed N] [--binary PATH] [--out-dir DIR
 | `--out-dir DIR` | transcripts, engine stderr and draw logs (default `ci_out/`) |
 | `--fuzz-games N` / `--smoke-games N` | games per matchup (default 8 / 2) |
 | `--manual-mana-games N` | `fuzz` tier: `--no-auto-mana` games per ring matchup (default 2; 0 skips them) |
-| `--matchups PRESET` | over the playable decks (`league/` then `heldout/`): `mirrors`, `ring` (each deck vs the next), `mirrors+ring`, `all` (every ordered pair); or `"a:b,c:d"` (deck specs relative to `decks/`; `a:*` is `a` against every playable deck); default `fuzz` `mirrors`, `smoke` `mirrors+ring` |
+| `--matchups PRESET` | over the playable decks (the pool `league/`, whatever their designation): `mirrors`, `ring` (each deck vs the next), `mirrors+ring`, `all` (every ordered pair); or `"a:b,c:d"` (deck specs relative to `decks/`; `a:*` is `a` against every playable deck); default `fuzz` `mirrors`, `smoke` `mirrors+ring` |
 | `--mode MODE` | the fuzz agent (bo1 and `--no-auto-mana` games): `explore` (default) or `explore:patient` |
 | `--scenario GLOB` | `scenarios` tier: only the scenarios whose name matches (repeatable) |
 | `--show output\|narrative\|dump` | `scenarios` tier: print each run's engine output, the narrative lines the assertions see, or its knowledge lines |
@@ -58,7 +58,7 @@ Times are wall clock for the debug build on 4 cores (`make check` total about 6.
 
 | Tier | Checks | Time |
 |---|---|---|
-| `vocab` | `--check-decks`: every top-level, `league/` and `heldout/` deck card loads and is in the vocab; the WordPiece tokenizer against `tests/embed/tokens_golden.jsonl` (skipped with a notice without the pinned model's `vocab.txt` in `.cache/embed/`); the layout registry `src/featurize/registry.json` canonical, compiled in, needing no `make registry`, and append-only against HEAD unless `layout_version` was raised (`docs/featurizer.md` §6.1); the card digest `src/featurize/card_digest.json` current (§6.2); `--parse-report @vocab` against `tests/parse_report/vocab.json` (a new or vanished finding is an error; `--record` rewrites it); `tools/onboard/onboard.py check` over `decks/candidates/` (a tool failure is an error, a stale status file a warning, and a vocab card from id 367 up that no scenario names in a zone key or `deck_a/b` deck an error) | ~1 s |
+| `vocab` | `--check-decks`: every top-level and `league/` (pool) deck card loads and is in the vocab; the WordPiece tokenizer against `tests/embed/tokens_golden.jsonl` (skipped with a notice without the pinned model's `vocab.txt` in `.cache/embed/`); the layout registry `src/featurize/registry.json` canonical, compiled in, needing no `make registry`, and append-only against HEAD unless `layout_version` was raised (`docs/featurizer.md` §6.1); the card digest `src/featurize/card_digest.json` current (§6.2); `--parse-report @vocab` against `tests/parse_report/vocab.json` (a new or vanished finding is an error; `--record` rewrites it); `tools/onboard/onboard.py check` over `decks/candidates/` (a tool failure is an error, a stale status file a warning, and a vocab card from id 367 up that no scenario names in a zone key or `deck_a/b` deck an error) | ~1 s |
 | `concede` | the `-2` / `-3` sentinels (CR 104.3a) over RMSTATE sessions the gate answers itself: bo1, bo3 into sideboarding and game 2, between games, at parked queries; same seed and replies give the same frames; results, narrative and `--replay` of every decision log | ~2 s |
 | `scenarios` | every `tests/scenarios/*.json` on the engine (presets as flags, `--play`, `--narrative --trace-decisions`), every assertion key of `tools/robomage_check/scenarios.h` | ~4 s |
 | `cli` | each `tests/cli/<name>.json` (an engine command line and stdin lines): exit 0, empty stderr, stdout (the `Decision log:` path reduced to `<name>.rmlog`) byte-identical to `<name>.out` (a drift's output goes to `ci_out/cli/<name>.out`); `--replay` of the session's log clean | <1 s |
@@ -98,8 +98,8 @@ bin/release/robomage_check --tier bench                # throughput of the relea
 A fuzz game passing proves nothing about a path it never reached, so a primitive gets a fixture: a
 dense deck that reaches it in most games, and a list of what must have been reached.
 
-- `bin/resources/decks/tests/mech_<primitive>.dk`: vocab cards only. It is outside `league/` and
-  `heldout/`, so no matchup preset, training run or onboarding step plays it.
+- `bin/resources/decks/tests/mech_<primitive>.dk`: vocab cards only. It is outside the pool
+  `league/`, so no matchup preset, training run or onboarding step plays it.
 - `mech_<primitive>.expect` beside it: one coverage key per line, `<kind>:<name>` (`cost:SACRIFICE`,
   `cast:flashback`; the kinds and names are `docs/game_running.md`'s `--coverage` table), `#` starting
   a comment.

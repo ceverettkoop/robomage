@@ -1552,8 +1552,9 @@ def smoke(args):
     # The expansion procedure, live (docs/rmtrain.md §1.1): a league deck whose cards the tables hold.
     r = sh([rmtrain, "add-decks", run.path, "lands_top8"])
     check(r.returncode == 0 and "set live" in r.stdout, "add-decks on the running run")
-    check(sh([rmtrain, "add-decks", run.path, "heldout/bant_control"], check_ok=False).returncode != 0,
-          "add-decks refuses a held-out deck")
+    held = sorted(C.held_decks(C.resolve()))
+    check(not held or sh([rmtrain, "add-decks", run.path, held[0]], check_ok=False).returncode != 0,
+          "add-decks refuses a deck the designation manifest holds out")
     end = time.time() + 60
     while time.time() < end and "league/lands_top8" not in open(run.schedule).read():
         time.sleep(1)
@@ -2642,42 +2643,44 @@ def check_benchmark(tmp):
 
 
 def _fake_decks(root, league=(), heldout=()):
-    """A fake bin directory's resources/decks/league/ and heldout/ deck files (one card each)."""
-    for sub, names in (("league", league), ("heldout", heldout)):
-        d = os.path.join(root, "resources", "decks", sub)
-        os.makedirs(d, exist_ok=True)
-        for n in names:
-            with open(os.path.join(d, n + ".dk"), "w") as fp:
-                fp.write("4 Card %s\nSIDEBOARD:\n1 Side %s\n" % (n, n))
+    """A fake bin directory's pool resources/decks/league/ (one card a deck) and its designation manifest
+    holding out `heldout`."""
+    d = os.path.join(root, "resources", "decks", "league")
+    os.makedirs(d, exist_ok=True)
+    for n in list(league) + list(heldout):
+        with open(os.path.join(d, n + ".dk"), "w") as fp:
+            fp.write("4 Card %s\nSIDEBOARD:\n1 Side %s\n" % (n, n))
+    with open(os.path.join(root, "resources", "decks", "designation.json"), "w") as fp:
+        json.dump({"heldout": list(heldout)}, fp)
     return root
 
 
 def check_benchmark_decks(tmp):
-    """``rmtrain bench --decks`` (docs/rmtrain.md §7.1): the deck sets (league/ with the eleven first, heldout/,
+    """``rmtrain bench --decks`` (docs/rmtrain.md §7.1): the deck sets (league with the eleven first, heldout: the manifest's,
     single stems), --focus, the default unchanged, a report over other pairs not reused, the summary's
     per-deck facing deltas and deck groups (paired), the tables."""
     from rmlearn import benchmark as BM
     from rmlearn import matches as MT
     from rmlearn.corpus import LEAGUE
-    bin_dir = _fake_decks(os.path.join(tmp, "bench-decks-bin"), league=list(LEAGUE) + ["boros_aggro"],
-                          heldout=["bant_control", "show_and_tell"])
+    bin_dir = _fake_decks(os.path.join(tmp, "bench-decks-bin"), league=list(LEAGUE) + ["pool_x"],
+                          heldout=["held_y", "held_z"])
     check(MT.resolve_decks(None, bin_dir) == list(LEAGUE) and MT.resolve_decks("", bin_dir) == list(LEAGUE),
           "--decks: the default is the eleven league decks")
     ld = MT.resolve_decks("league,heldout", bin_dir)
-    check(ld == list(LEAGUE) + ["boros_aggro", "heldout/bant_control", "heldout/show_and_tell"],
+    check(ld == list(LEAGUE) + ["pool_x", "held_y", "held_z"],
           "--decks league,heldout: %s" % ld)
-    check(MT.resolve_decks("heldout/bant_control,league/burn,burn,boros_aggro", bin_dir)
-          == ["heldout/bant_control", "burn", "boros_aggro"], "--decks: single stems, each once")
-    check(raises(lambda: MT.resolve_decks("heldout/nope,burn", bin_dir), "no deck heldout/nope")
+    check(MT.resolve_decks("held_y,league/burn,burn,pool_x", bin_dir)
+          == ["held_y", "burn", "pool_x"], "--decks: single stems, each once")
+    check(raises(lambda: MT.resolve_decks("nope,burn", bin_dir), "no deck nope")
           and raises(lambda: MT.resolve_decks("burn", bin_dir), "two decks"), "--decks: refusals")
     check(len(MT.deck_pairs(ld)) == 91 and MT.deck_pairs(MT.resolve_decks(None, bin_dir)) == MT.league_pairs(),
           "--decks: every pair of the listed decks (91 for 14), the league's 55 by default")
-    fp = MT.deck_pairs(ld, ["heldout/bant_control"])
-    check(len(fp) == 13 and all("heldout/bant_control" in p for p in fp)
-          and raises(lambda: MT.deck_pairs(ld, ["heldout/x"]), "--focus"), "--focus: the pairs holding the deck")
+    fp = MT.deck_pairs(ld, ["held_y"])
+    check(len(fp) == 13 and all("held_y" in p for p in fp)
+          and raises(lambda: MT.deck_pairs(ld, ["x"]), "--focus"), "--focus: the pairs holding the deck")
     sched = MT.eval_schedule("/x/p.ts.pt", "scripted", tmp, pairs=fp)
-    check(len(sched["entries"]) == 26 and {e["deck_a"] for e in sched["entries"]} >= {"heldout/bant_control", "league/burn"},
-          "--focus: both orders, the held-out deck by its directory")
+    check(len(sched["entries"]) == 26 and {e["deck_a"] for e in sched["entries"]} >= {"league/held_y", "league/burn"},
+          "--focus: both orders, the held-out deck by its pool path")
     # A report played over other pairs is not reused.
     out = os.path.join(tmp, "bench-decks-run", "p")
     os.makedirs(out)
@@ -2691,14 +2694,14 @@ def check_benchmark_decks(tmp):
         check("other deck pairs" in str(err), "a report over other pairs is refused: %s" % err)
 
     # The summary: the policy plays a held-out deck, faces one, and plays among league decks. Paired:
-    # `other` flips two matches (one playing bant_control, one facing it).
+    # `other` flips two matches (one playing held_y, one facing it).
     def line(k, deck, opp, res):
         return {"actor": 0, "match": k, "game": 1, "entry": "x", "side_a_seat": "A", "deck_a": MT.deck_stem(deck),
                 "deck_b": MT.deck_stem(opp), "result_a": res, "result_b": -res, "end_reason": "win", "first": "A",
                 "decisions": 10}
-    games = [("heldout/bant_control", "burn"), ("heldout/bant_control", "burn"), ("burn", "heldout/bant_control"),
-             ("burn", "heldout/bant_control"), ("burn", "bug"), ("bug", "burn"), ("boros_aggro", "bug"),
-             ("bug", "boros_aggro")]
+    games = [("held_y", "burn"), ("held_y", "burn"), ("burn", "held_y"),
+             ("burn", "held_y"), ("burn", "bug"), ("bug", "burn"), ("pool_x", "bug"),
+             ("bug", "pool_x")]
     rb = [line(k, d, o, -1 if k % 2 else 1) for k, (d, o) in enumerate(games)]
     ro = [line(k, d, o, (1 if k in (1, 3) else -1 if k % 2 else 1)) for k, (d, o) in enumerate(games)]
     for x in ro:
@@ -2712,14 +2715,14 @@ def check_benchmark_decks(tmp):
             r = MT.game_record(x)
             recs[lab][r["key"]] = {"wins": int(r["result"] > 0), "decisive": 1, "deck": r["deck"], "opp_deck": r["opp_deck"],
                                    "decisions": [x["decisions"]]}
-    decks = ["bug", "burn", "boros_aggro", "heldout/bant_control"]
-    sm = BM.summarize(reps, matches=recs, decks=decks)
+    decks = ["bug", "burn", "pool_x", "held_y"]
+    sm = BM.summarize(reps, matches=recs, decks=decks, held={"held_y", "held_z"})
     n = sm["policies"]["new"]
     check(sm["decks"] == decks and set(sm["groups"]) == {"league", "league:original", "heldout"}
           and sm["groups"]["league:original"] == ["bug", "burn"], "groups: %s" % sm["groups"])
-    check(abs(n["delta_plays"]["heldout/bant_control"]["delta"] - 0.5) < 1e-9
+    check(abs(n["delta_plays"]["held_y"]["delta"] - 0.5) < 1e-9
           and abs(n["delta_plays"]["burn"]["delta"] - 1 / 3) < 1e-9, "paired deltas playing a deck")
-    check(abs(n["delta_faces"]["heldout/bant_control"]["delta"] - 0.5) < 1e-9
+    check(abs(n["delta_faces"]["held_y"]["delta"] - 0.5) < 1e-9
           and abs(n["delta_faces"]["burn"]["delta"] - 1 / 3) < 1e-9 and abs(n["delta_faces"]["bug"]["delta"]) < 1e-9,
           "facing deltas per deck: %s" % json.dumps(n["delta_faces"])[:400])
     g = n["delta_groups"]
@@ -2729,12 +2732,12 @@ def check_benchmark_decks(tmp):
           "group deltas: %s" % json.dumps(g)[:600])
     md = BM.format_summary(sm, "t")
     check("## Deck groups" in md and "| plays:heldout |" in md and "## Difference from base, facing each deck" in md
-          and "| heldout/bant_control | +0.500 ±" in md and "| deck | bug | burn | boros_ | bant_c |" in md,
+          and "| held_y | +0.500 ±" in md and "| deck | bug | burn | pool_x | held_y |" in md,
           "the --decks tables:\n" + md)
-    one = BM.summarize(reps, matches=recs)
-    check(one["decks"][:11] == list(LEAGUE) and one["decks"][11:] == ["boros_aggro", "heldout/bant_control"]
+    one = BM.summarize(reps, matches=recs, held={"held_y", "held_z"})
+    check(one["decks"][:11] == list(LEAGUE) and one["decks"][11:] == ["pool_x", "held_y"]
           and set(one["groups"]) == {"league", "league:original", "heldout"}, "the default decks: the league and any played")
-    check(BM.deck_groups(list(LEAGUE)) == {}, "no groups over the league decks alone")
+    check(BM.deck_groups(list(LEAGUE), set()) == {}, "no groups over the league decks alone")
 
 
 def check_league_expansion(tmp):
@@ -2747,8 +2750,10 @@ def check_league_expansion(tmp):
     check({"league.decks", "league.pairs"} <= C.LIVE and not ({"league.decks", "league.pairs"} & C.GPU_LIVE),
           "league.decks and league.pairs are live (the orchestrator's)")
     base = C.resolve(None, ["league.decks=[\"a\", \"b\", \"c\"]"])
-    check(raises(lambda: C.set_key(base, "league.decks", ["a", "heldout/h"]), "held out"),
-          "a held-out deck in league.decks is refused")
+    held = sorted(C.held_decks(base))
+    check(not held or raises(lambda: C.set_key(base, "league.decks", ["a", held[0]]), "held out"),
+          "a deck the designation manifest holds out is refused in league.decks")
+    check(not set(held) & set(C.resolve()["league"]["decks"]), "the default league.decks hold out the manifest's decks")
     wp = C.resolve(None, ["league.decks=[\"a\", \"b\", \"c\"]",
                           "league.pairs=[[\"a\", \"b\", 2], [\"a\", \"c\", 1], [\"b\", \"c\", 0.5]]"])
     check(raises(lambda: C.set_key(wp, "league.decks", ["a", "b", "c", "d"]), "in no league.pairs entry", "add-decks")
@@ -2767,7 +2772,7 @@ def check_league_expansion(tmp):
     check(w == 2 and sorted(map(tuple, out["league"]["pairs"])) == sorted(
         [("a", "b", 1.0), ("a", "c", 1.0), ("b", "c", 1.0), ("a", "d", 2.0), ("b", "d", 2.0), ("c", "d", 2.0)]),
         "plan_add --weight on a uniform league writes the pairs out")
-    check(raises(lambda: LG.plan_add(base, ["a"]), "already") and raises(lambda: LG.plan_add(base, ["heldout/x"]), "held out")
+    check(raises(lambda: LG.plan_add(base, ["a"]), "already") and (not held or raises(lambda: LG.plan_add(base, [held[0]]), "held out"))
           and raises(lambda: LG.plan_add(base, ["d"], weight=0), "weight"), "plan_add refusals")
 
     # The orchestrator: both keys set together, the schedule and the coverage cells follow.
@@ -3194,10 +3199,11 @@ def check_sb_explore(tmp):
     if eng is None:
         print("check_sb_explore: no engine with sb_explore built; the engine's schedule check skipped", flush=True)
         return
-    rcfg = C.resolve(None, ["league.decks=[\"bug\", \"burn\", \"uw_control\"]", "actors.policy_eval=remote",
+    trio = [d for d in C.LEAGUE if d not in C.held_decks(C.resolve())][:3]     # three training decks
+    rcfg = C.resolve(None, ["league.decks=%s" % json.dumps(trio), "actors.policy_eval=remote",
                             "sb_explore.p_start=0.25"])
     rcov = SBX.Coverage()
-    rcov.add(_sb_line("b4", "league/burn", "league/bug", {"A": _sb_seat(True, 1, ["Dead"], ["Lightning Bolt"]),
+    rcov.add(_sb_line("b4", "league/" + trio[1], "league/" + trio[0], {"A": _sb_seat(True, 1, ["Dead"], ["Lightning Bolt"]),
                                                           "B": _sb_seat(True, 1, ["Pernicious Deed"], ["Ponder"])}))
     sched = SCH.selfplay(run, rcfg, "b4", SBX.snapshot(rcfg, rcov, SBX.p_explore(rcfg, "B4", 0)))
     path = os.path.join(tmp, "sbx-schedule.json")

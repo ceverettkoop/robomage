@@ -3,11 +3,12 @@
 ``docs/sideboard_guides.md`` is the guides' text; ``sideboard_guides.json`` beside this module is
 its machine-readable copy (``pycheck.py``'s ``guides`` part checks that the two agree):
 
-- ``draw_land``: per guided league deck (its stem under ``bin/resources/decks/league/``) the land
-  it cuts on the draw, null for a deck that cuts none. The guided decks are the ten league decks
-  the guides are written for; a deck onboarded into ``league/`` later (``tools/onboard/``) has
-  no entry and no rows, so the tier keeps its maindeck and its opponents keep theirs
-  against it;
+- ``draw_land``: per guided deck (its stem in the deck pool ``bin/resources/decks/league/``) the land
+  it cuts on the draw, null for a deck that cuts none. The guided decks are the ten decks the
+  guides are written for; a deck onboarded into the pool later (``tools/onboard/``) has no entry
+  and no rows, so the tier keeps its maindeck and its opponents keep theirs against it. Guides are
+  keyed by stem whatever the deck's designation (training or held out,
+  ``bin/resources/decks/designation.json``), so a rotation changes nothing here;
 - ``guides``: per (deck, opponent) the ``in`` and ``out`` lists (card name -> copies) and the
   ``draw`` card (the "Draw +1" card coming in for the draw land; null when the deck has no draw
   land);

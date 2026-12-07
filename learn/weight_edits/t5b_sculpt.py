@@ -175,7 +175,7 @@ def t_reanimate(card, need, n_lands, decks, instant=False):
 
 
 def t_show_and_tell(rng):
-    deck = rng.choice(("heldout/show_and_tell", "league/reanimator"))
+    deck = rng.choice(("league/show_and_tell", "league/reanimator"))
     main, side = read_deck(deck)
     pool = main
     take(pool, "Show and Tell")
@@ -189,7 +189,7 @@ def t_show_and_tell(rng):
 
 
 def t_sneak_attack(rng):
-    deck = "heldout/show_and_tell"
+    deck = "league/show_and_tell"
     pool = read_deck(deck)[0]
     take(pool, "Sneak Attack")
     fat = [c for c in pool if c in ("Emrakul, the Aeons Torn", "Atraxa, Grand Unifier")]
@@ -233,7 +233,7 @@ def t_aether_vial(rng):
 
 
 def t_neg_cantrip(rng):
-    deck = rng.choice(("league/reanimator", "heldout/show_and_tell", "league/uw_control", "league/reanimator_top8"))
+    deck = rng.choice(("league/reanimator", "league/show_and_tell", "league/uw_control", "league/reanimator_top8"))
     pool = read_deck(deck)[0]
     cards = [c for c in ("Brainstorm", "Ponder", "Faithless Looting", "Careful Study") if c in pool]
     card = take(pool, rng.choice(cards))

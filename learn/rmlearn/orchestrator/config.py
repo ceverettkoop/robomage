@@ -22,10 +22,12 @@ import os
 import re
 import tomllib
 
+from ..designation import held_out
 from .latest import NAME as LATEST
 
 # The default league.decks: the eleven league decks, named, not read from decks/league/, so a deck
-# onboarded there later joins a run only through its league.decks (docs/rmtrain.md §1.1).
+# onboarded there later joins a run only through its league.decks (docs/rmtrain.md §1.1); defaults()
+# leaves out any the designation manifest holds out.
 LEAGUE = ["bug", "burn", "death_and_taxes", "eldrazi_aggro", "lands_top8", "maverick", "reanimator", "ur_tempo",
           "uw_control", "wrb_energy", "wubg_doomsday"]
 EVAL_PAIRS = [["ur_tempo", "burn"], ["bug", "death_and_taxes"], ["uw_control", "wrb_energy"],
@@ -63,8 +65,9 @@ SPEC = {
          "(false: the run never writes it; smoke runs and tests)"),
     ],
     "league": [
-        ("decks", list(LEAGUE), "deck stems under bin/resources/decks/league/ (never heldout/); a deck is added to a "
-         "run with `rmtrain add-decks` (docs/rmtrain.md §1.1)"),
+        ("decks", list(LEAGUE), "deck stems of the pool bin/resources/decks/league/, never one the designation "
+         "manifest decks/designation.json holds out; a deck is added to a run with `rmtrain add-decks` (docs/rmtrain.md "
+         "§1.1). Default: LEAGUE's eleven, less any held out"),
         ("pairs", [], "[[deck_a, deck_b, weight], ...] over exactly league.decks; empty: every pair of decks, weight 1"),
         ("format", "bo3", "bo3 or bo1"),
         ("knowledge", "expert", "both seats' knowledge level (off, expert)"),
@@ -332,7 +335,22 @@ GPU_LIVE = {"bc.lr", "bc.report_every", "bc.eval_every", "rnad.eta", "rnad.learn
 
 
 def defaults():
-    return {sec: {k: copy.deepcopy(v) for k, v, _ in keys} for sec, keys in SPEC.items()}
+    cfg = {sec: {k: copy.deepcopy(v) for k, v, _ in keys} for sec, keys in SPEC.items()}
+    held = held_decks(cfg)
+    cfg["league"]["decks"] = [d for d in cfg["league"]["decks"] if d not in held]
+    return cfg
+
+
+def bin_dir_of(cfg):
+    """The config's run.bin_dir, absolute (a relative one is relative to the repository)."""
+    from .rundir import REPO_ROOT
+    b = cfg["run"]["bin_dir"]
+    return b if os.path.isabs(b) else os.path.join(REPO_ROOT, b)
+
+
+def held_decks(cfg):
+    """The held-out deck stems of the config's engine directory (``designation.held_out``)."""
+    return held_out(bin_dir_of(cfg))
 
 
 def load_file(path):
@@ -475,8 +493,9 @@ def validate(cfg):
              "league.pairs entries are [deck_a, deck_b] or [deck_a, deck_b, weight], not %r" % (p,))
     need(not lg["pairs"] or len(lg["decks"]) >= 1, "league.pairs needs decks")
     need(lg["pairs"] or len(lg["decks"]) >= 2, "league.decks needs two decks (or league.pairs)")
-    held = [d for d in lg["decks"] + [x for p in lg["pairs"] for x in p[:2]] if d.startswith("heldout/")]
-    need(not held, "league: %s is held out (decks/heldout/: never trained on)" % (held[0] if held else ""))
+    held_out_decks = held_decks(cfg)
+    held = [d for d in lg["decks"] + [x for p in lg["pairs"] for x in p[:2]] if d in held_out_decks]
+    need(not held, "league: %s is held out (decks/designation.json: never trained on)" % (held[0] if held else ""))
     if lg["pairs"]:
         paired = {x for p in lg["pairs"] for x in p[:2]}
         need(not paired - set(lg["decks"]), "league.pairs names %s, not in league.decks"

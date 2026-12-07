@@ -46,6 +46,7 @@ import subprocess
 import time
 
 from .corpus import BIN_DIR, CPU_ENV, LEAGUE, teacher_command
+from .designation import held_out, pool_decks
 
 EXPORT_SUFFIXES = (".pt2", ".ts.pt")
 SELECTION_NOTE = ("games 2-3 are post-board; game 3 is played only at 1-1, so the games 2-3 figure is a "
@@ -59,28 +60,29 @@ def league_pairs(decks=LEAGUE):
     return [tuple(p) for p in itertools.combinations(decks, 2)]
 
 
-DECK_SETS = ("league", "heldout")      # the deck directories a deck spec may name whole
+DECK_SETS = ("league", "heldout")      # the deck groups a deck spec may name whole (designation.py)
 
 
 def deck_name(stem):
-    """A deck as results lines and reports name it: ``league/x`` (or ``x``) is ``x``, any other
-    directory's deck keeps its directory (``heldout/bant_control``)."""
+    """A deck as results lines and reports name it: a pool deck ``league/x`` (or ``x``) is ``x``, a deck
+    of any other directory keeps its directory (``candidates/x``)."""
     return _short(stem.strip().strip("/"))
 
 
-def directory_decks(sub, bin_dir=BIN_DIR):
-    """The decks of ``bin/resources/decks/<sub>/`` (``deck_name``s): ``league/`` the eleven decks of
-    ``LEAGUE`` first, in their order, then the others sorted."""
-    root = os.path.join(bin_dir, "resources", "decks", sub)
-    stems = sorted(fn[:-3] for fn in os.listdir(root) if fn.endswith(".dk")) if os.path.isdir(root) else []
-    names = [deck_name("%s/%s" % (sub, s)) for s in stems]
+def group_decks(group, bin_dir=BIN_DIR):
+    """The pool decks of a designation group (``deck_name``s): ``league`` the training decks, ``heldout``
+    the held-out ones (the manifest, ``designation.held_out``); the eleven decks of ``LEAGUE`` first, in
+    their order, then the others sorted."""
+    held = held_out(bin_dir)
+    names = [s for s in pool_decks(bin_dir) if (s in held) == (group == "heldout")]
     return [d for d in LEAGUE if d in names] + [d for d in names if d not in LEAGUE]
 
 
 def resolve_decks(spec, bin_dir=BIN_DIR):
     """The deck list of a ``--decks`` spec: comma-separated items, each ``league`` / ``heldout`` (every
-    deck of that directory, ``directory_decks``) or one deck (``x`` = ``league/x``, ``heldout/x``), in
-    order, each deck once. Empty or None: the eleven league decks (``LEAGUE``). A named deck must exist."""
+    pool deck of that designation, ``group_decks``) or one deck (``x`` = ``league/x``, whatever its
+    designation), in order, each deck once. Empty or None: the eleven league decks (``LEAGUE``). A named
+    deck must exist."""
     if not spec:
         return list(LEAGUE)
     out = []
@@ -88,9 +90,10 @@ def resolve_decks(spec, bin_dir=BIN_DIR):
         if not item:
             continue
         if item in DECK_SETS:
-            names = directory_decks(item, bin_dir)
+            names = group_decks(item, bin_dir)
             if not names:
-                raise ValueError("--decks %s: no deck in %s" % (item, os.path.join(bin_dir, "resources", "decks", item)))
+                raise ValueError("--decks %s: no %s deck in the pool %s" % (item, item, os.path.join(bin_dir, "resources",
+                                                                                                    "decks", "league")))
         else:
             name = deck_name(item)
             path = os.path.join(bin_dir, "resources", "decks", deck_stem(name) + ".dk")

@@ -54,8 +54,8 @@ class Report {
         std::vector<std::pair<std::string, std::string>> errors_, warnings_;
 };
 
-// The playable decks, as specs relative to decks/: decks/league/*.dk then decks/heldout/*.dk, each
-// directory sorted ("league/bug", ..., "heldout/<stem>"). A deck onboarded into either directory
+// The playable decks, as specs relative to decks/: the pool decks/league/*.dk, sorted ("league/bug",
+// ...), whatever their designation (decks/designation.json). A deck onboarded into the pool
 // (tools/onboard/onboard.py designate) joins every preset below, so the fuzz and smoke tiers play it.
 std::vector<std::string> playable_decks(const Options &opt);
 // A matchup preset (mirrors | ring | mirrors+ring | all, over the playable decks) or an explicit

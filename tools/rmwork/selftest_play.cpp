@@ -244,8 +244,8 @@ static void check_dialog(const CheckFn &check, rmwork::App &app, const Frames &f
     using namespace rmwork;
     const std::vector<std::string> decks = NewGameDialog::list_decks(env.workdir);
     const auto has = [&decks](const char *d) { return std::find(decks.begin(), decks.end(), d) != decks.end(); };
-    check(has("delver") && has("league/burn") && has("heldout/storm") && !has("candidates/storm"),
-        "New Game: the decks are not the top-level, league/ and heldout/ ones");
+    check(has("delver") && has("league/burn") && has("league/storm") && !has("candidates/storm"),
+        "New Game: the decks are not the top-level and league/ ones");
     app.open_new_game();
     frames(2);
     check(app.new_game_dialog().is_open() && app.new_game_dialog().problem().empty(),

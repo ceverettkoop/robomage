@@ -32,11 +32,12 @@ ended (the results lines), the plan steps and the share that reserved a card, pe
 reserves per card (the kept decision logs' ``PLAN`` lines), and the same of an export opponent.
 
 **Decks** (``--decks``, ``matches.resolve_decks``): the schedule is every pair of the listed decks —
-``league`` (every deck of ``decks/league/``), ``heldout`` (``decks/heldout/``) or single decks, comma
-separated — and ``--focus`` keeps the pairs holding one of its decks. The default is the eleven league decks
+``league`` (every training deck of the pool ``decks/league/``), ``heldout`` (every held-out one: the
+designation manifest ``decks/designation.json``, ``designation.py``) or single decks, comma separated —
+and ``--focus`` keeps the pairs holding one of its decks. The default is the eleven league decks
 (``LEAGUE``), as before. Per deck the summary has the policy **playing** it and **facing** it, each
 policy's paired difference from the baseline for both, and the deck **groups** (``deck_groups``:
-the training decks, ``LEAGUE``'s eleven when the training directory holds more, the held-out decks)
+the training decks, ``LEAGUE``'s eleven when the training decks are more, the held-out decks)
 played, faced and played among themselves. A report played over other pairs is not reused.
 
 Writes ``<run>/bench/<label>/`` (``<label>-vs-<opponent>`` for an opponent other than scripted:hard,
@@ -64,7 +65,8 @@ import time
 from . import matches as MT
 from . import plans as PL
 from . import sb_report as SB
-from .corpus import CPU_ENV, LEAGUE
+from .corpus import BIN_DIR, CPU_ENV, LEAGUE
+from .designation import held_out
 from .orchestrator.control import alive
 from .orchestrator.rundir import RunDir, read_json, resolve_run
 
@@ -313,12 +315,12 @@ def _delta(d):
     return s + (" (same %.0f%%)" % (100 * d["identical"]) if "identical" in d else "")
 
 
-def deck_groups(decks):
+def deck_groups(decks, held):
     """{group: [decks]} of a benchmark's decks when they fall into more than one: ``league`` (the
-    training directory's decks), ``league:original`` (the eleven of ``LEAGUE``, when
-    ``league`` holds others too), ``heldout`` (``decks/heldout/``); {} otherwise."""
-    league = [d for d in decks if not d.startswith("heldout/")]
-    held = [d for d in decks if d.startswith("heldout/")]
+    training decks), ``league:original`` (the eleven of ``LEAGUE``, when ``league`` holds others too),
+    ``heldout`` (the decks of `held`, the designation manifest's); {} otherwise."""
+    league = [d for d in decks if d not in held]
+    held = [d for d in decks if d in held]
     orig = [d for d in league if d in LEAGUE]
     out = {}
     if league:
@@ -356,20 +358,22 @@ def group_tally(rep, kind, members):
     return {"wins": w, "losses": n - w, "decisive": n, "win_rate": w / n if n else None}
 
 
-def summarize(reports, baseline=None, matches=None, sideboards=None, decks=None, plans=None):
+def summarize(reports, baseline=None, matches=None, sideboards=None, decks=None, plans=None, held=None):
     """The summary dict of {label: report} (in order; the first is the baseline unless named). With
     `matches` ({label: match_records}) the differences from the baseline are paired by match, else
     the two policies' samples are taken as independent (playing a deck only); `sideboards` ({label:
     ``sideboarding``}) goes into each policy's ``sideboarding``, `plans` ({label: ``plan_summary``}) into
     its ``plans``. `decks`: the benchmark's decks in
-    order (default the league decks and any other deck played)."""
+    order (default the league decks and any other deck played). `held`: the held-out deck names
+    (default the designation manifest's, ``designation.held_out``)."""
     labels = list(reports)
     base = baseline or labels[0]
+    held = held_out(BIN_DIR) if held is None else set(held)
     if decks is None:
         seen = {d for r in reports.values() for k in r["by_matchup"] for d in k.split(" vs ", 1)}
         decks = sorted(seen | set(LEAGUE), key=lambda d: (LEAGUE.index(d) if d in LEAGUE else len(LEAGUE),
-                                                          d.startswith("heldout/"), d))
-    groups = deck_groups(decks)
+                                                          d in held, d))
+    groups = deck_groups(decks, held)
     out = {"baseline": base, "policies": {}, "decks": list(decks), "groups": groups}
     for lab, rep in reports.items():
         p = {"all": rep["all"], "game1": rep["game1"], "games23": rep["games23"], "plays": rep["by_deck"],
@@ -414,7 +418,7 @@ def summarize(reports, baseline=None, matches=None, sideboards=None, decks=None,
 
 
 def short_deck(deck):
-    """A deck's name without its directory (``heldout/bant_control`` → ``bant_control``)."""
+    """A deck's name without its directory (``candidates/x`` → ``x``)."""
     return deck.rsplit("/", 1)[-1]
 
 
@@ -630,9 +634,9 @@ def add_args(ap):
     ap.add_argument("--opponent", default=OPPONENT, help="the opponent: scripted:<tier> (default scripted:hard; "
                                                          "scripted:hard+sb sideboards per the guides) or an export "
                                                          "path (a fixed policy at argmax)")
-    ap.add_argument("--decks", help="the decks whose every pair is played: comma-separated league (every deck of "
-                                    "decks/league/), heldout (decks/heldout/) or deck stems (x = league/x, heldout/x); "
-                                    "default: the eleven league decks")
+    ap.add_argument("--decks", help="the decks whose every pair is played: comma-separated league (every training "
+                                    "deck of the pool decks/league/), heldout (every held-out one: decks/designation.json) "
+                                    "or deck stems (x = league/x); default: the eleven league decks")
     ap.add_argument("--focus", help="comma-separated decks of --decks: only the pairs holding one of them")
     ap.add_argument("--matches", type=int, default=DEFAULT_MATCHES, help="matches per policy")
     ap.add_argument("--actors", type=int, default=DEFAULT_ACTORS)

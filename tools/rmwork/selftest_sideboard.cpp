@@ -165,7 +165,7 @@ static void check_guides_file(const CheckFn &check) {
     check(g.draw_land("burn") == doc.get("draw_land")->get("burn")->as_string() && !g.draw_land("burn").empty(),
         "Sideboard guides: burn's draw land");
     check(g.holdout("burn", "uw_control") && !g.holdout("burn", "bug"), "Sideboard guides: the held-out pairs");
-    check(league_stem("league/burn") == "burn" && league_stem("heldout/storm").empty() && league_stem("delver").empty(),
+    check(league_stem("league/burn") == "burn" && league_stem("candidates/storm").empty() && league_stem("delver").empty(),
         "Sideboard guides: a deck's league stem");
     check(card_key("Dead/Gone") == card_key("Dead // Gone") && card_key("L\xC3\xB3rien Revealed") == "lorienrevealed",
         "Sideboard guides: card names across spellings");

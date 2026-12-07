@@ -48,11 +48,12 @@ def plan_add(cfg, stems, weight=None):
     [...]}, applied together), the new pairs' weight and the validated config with `stems` added.
     ValueError for a deck already in the league, a held-out deck or no deck."""
     lg = cfg["league"]
+    held = C.held_decks(cfg)
     new = []
     for s in stems:
         s = s[len("league/"):] if s.startswith("league/") else s
-        if s.startswith("heldout/"):
-            raise ValueError("%s is held out (decks/heldout/): never trained on" % s)
+        if s in held:
+            raise ValueError("%s is held out (decks/designation.json): never trained on" % s)
         if s in lg["decks"] or s in new:
             raise ValueError("%s is already in league.decks" % s)
         new.append(s)

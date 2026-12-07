@@ -196,7 +196,7 @@ static void check_settings_units(const CheckFn &check) {
               def.simulate.seats[1].deck == "league/bug" && def.simulate.jobs == 0 && def.simulate.alternate,
         "Simulate: the default choices are not explore vs random, alternating, default jobs");
     Settings s = def;
-    s.simulate.seats[0] = {"model", "runs/x/exports/m9.ts.pt", "/s.sock", "heldout/storm", true, 0.5};
+    s.simulate.seats[0] = {"model", "runs/x/exports/m9.ts.pt", "/s.sock", "league/storm", true, 0.5};
     s.simulate.seats[1].agent = "scripted";
     s.simulate.seats[1].deck = "delver";
     s.simulate.seats[1].temperature = 2.25;
@@ -212,7 +212,7 @@ static void check_settings_units(const CheckFn &check) {
         "Simulate: the settings do not round-trip: " + err);
     const SimulateSettings &b = back.simulate;
     check(b.seats[0].agent == "model" && b.seats[0].model == "runs/x/exports/m9.ts.pt" && b.seats[0].argmax &&
-              std::fabs(b.seats[0].temperature - 0.5) < 1e-9 && b.seats[0].deck == "heldout/storm" &&
+              std::fabs(b.seats[0].temperature - 0.5) < 1e-9 && b.seats[0].deck == "league/storm" &&
               b.seats[1].agent == "scripted" && std::fabs(b.seats[1].temperature - 2.25) < 1e-9 && b.bo3 &&
               b.seed == 77 && !b.auto_mana && b.matches == 25 && !b.alternate && b.jobs == 3,
         "Simulate: the read-back choices differ");

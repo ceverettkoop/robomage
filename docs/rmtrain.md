@@ -15,7 +15,7 @@ learn/rmtrain set r1 rnad.eta 0.15                       # a live parameter
 learn/rmtrain stop r1                                    # checkpoint, stop; `start r1` resumes
 learn/rmtrain bench r1 --wait                            # after the run: its policies vs scripted:hard (§7.1)
 learn/rmtrain retable r1                                 # a stopped run onto the engine's tables (§1.1)
-learn/rmtrain add-decks r1 boros_aggro                   # a deck into the run's league, live or stopped (§1.1)
+learn/rmtrain add-decks r1 storm                         # a deck into the run's league, live or stopped (§1.1)
 learn/rmtrain bench r1 --decks league,heldout --label heldout   # held-out decks too (§7.1)
 ```
 
@@ -58,7 +58,11 @@ A layout change (not a vocab expansion) migrates the checkpoints first: §1.2.
 ### 1.1 Adding decks: `rmtrain retable <run>` and `rmtrain add-decks <run>`
 
 A deck onboarded into `decks/league/` (`tools/onboard/README.md`) joins a run through
-`league.decks`. It enters training through self-play from the current policy (no teacher, no BC),
+`league.decks`. `decks/league/` is the pool of every playable deck; which of them are held out (never
+trained on) is the designation manifest `decks/designation.json` (`rmlearn/designation.py`), so a
+rotation is an edit of that file alone and moves no deck. A run's `league.decks` is its own list: after
+a rotation, a run naming a now held-out deck is refused (start, resume, `set`) until the deck is taken
+out of `league.decks` and `league.pairs`, and a deck rotated into training joins a run by `add-decks`. It enters training through self-play from the current policy (no teacher, no BC),
 its cards on the unknown-card path until a training batch holds them (`CardRows.card_seen`: the
 first batch with one of its games marks all its cards, each id row starting from the unknown-card
 vector).
@@ -67,7 +71,7 @@ vector).
 learn/rmtrain stop r1                                    # the vocab is compiled into the engine
 make BUILD=RELEASE && make BUILD=RELEASE actor PYTHON=learn/.venv/bin/python
 learn/rmtrain retable r1                                 # the new cards' tables, every export rebuilt
-learn/rmtrain add-decks r1 boros_aggro                   # league.decks (and league.pairs) in config.json
+learn/rmtrain add-decks r1 storm                         # league.decks (and league.pairs) in config.json
 learn/rmtrain start r1                                   # resumes
 ```
 
@@ -76,8 +80,10 @@ same live: `league.decks` and `league.pairs` are live keys, set together and val
 config; the orchestrator writes the new self-play schedule at its next tick and each actor plays it
 from its next match. `rmtrain add-decks <run> STEM … [--weight W]` (`orchestrator/league.py`):
 
-- refuses a deck already in the league, a held-out deck (`heldout/`; the config refuses one in
-  `league.decks` / `league.pairs` too), a deck file not under `decks/league/`, a deck with a card
+- refuses a deck already in the league, a held-out deck (one the designation manifest
+  `decks/designation.json` names; the config refuses one in `league.decks` / `league.pairs` too, so a
+  run whose league holds a deck later held out no longer starts or resumes until it is removed), a deck
+  file not in the pool `decks/league/`, a deck with a card
   the run's engine does not load (`--check-decks`: append it to the vocab, rebuild, retable first),
   and, on a running run, an engine whose cards frame is no longer the run's;
 - **weights**: with `league.pairs` empty every pair weighs 1; with explicit pairs the new deck's
@@ -250,7 +256,7 @@ limits (`b0.decisions`, `b1.*` but `play_eval`, `b2.rounds_*`, `b2.decisions_per
 | `run.start_from` | `""` | a BC checkpoint (e.g. another run's `ckpt/bc-final.pt`): start at B3 from it, B0–B2 skipped, its model config but for the run's `model.id_dropout`, `omniscient_critic`, `critic_layers`, `pointer_links` and `plan_input` |
 | `run.latest` | true | every fixed point and `final` the run exports is also written into the runs root's `latest/` (§4.1); false: never (the checks' runs and the smoke set it false) |
 | `run.feature_history` | 0 | recent-event history tokens (`docs/featurizer.md` §3.7), at most N events (0: off). Fixed at creation (not live; a resume changing it is refused). Passed to the tables export (`--history N`, at start and in `retable`) and every engine the run starts (`--feature-history N`: training, evaluation, ladder and exploiter actors; `rmtrain bench`'s default). Changes the spec hash, not the layout hash: a checkpoint of either setting can start a run (`run.start_from`); the window keeps only the tables' spec; exports are rebuilt per setting |
-| `league.decks` / `league.pairs` | the eleven decks of `config.py`'s `LEAGUE` (not read from `decks/league/`; add others with `add-decks`) / every pair | matchups and weights (`[[a, b, w], …]`, naming exactly `league.decks`); never a `heldout/` deck; live |
+| `league.decks` / `league.pairs` | the eleven decks of `config.py`'s `LEAGUE` less any the designation manifest holds out (not read from `decks/league/`; add others with `add-decks`) / every pair | matchups and weights (`[[a, b, w], …]`, naming exactly `league.decks`): stems of the pool `decks/league/`, never one `decks/designation.json` holds out; live |
 | `league.format`, `league.knowledge`, `league.max_game_decisions` | `bo3`, `expert`, 5000 | |
 | `league.omniscient` | true | B0/B2 episodes carry the omniscient part (aux targets) |
 | `actors.count` | 26 | training actors |
@@ -607,13 +613,14 @@ learn/rmtrain bench r1 --opponent scripted:hard+sb       # against the sideboard
   overall. `--engine` (default `bin/release/robomage_nn`), `--feature-history` and `--feature-plan` /
   `--no-feature-plan` (default the run's: every policy and an export opponent are of one spec, §1.3).
 - **Decks** (`--decks`, `--focus`). Every pair of the listed decks: comma-separated `league` (every
-  deck of `decks/league/`, `LEAGUE`'s first), `heldout` (every deck of `decks/heldout/`) or single
-  decks (`x` = `league/x`, `heldout/x`); `--focus D[,…]` keeps only pairs holding one of them
+  training deck of the pool `decks/league/`, `LEAGUE`'s first), `heldout` (every deck the designation
+  manifest `decks/designation.json` holds out) or single decks (`x` = `league/x`, whatever its
+  designation; results name every pool deck by its bare stem, so a rotation renames no deck); `--focus D[,…]` keeps only pairs holding one of them
   (`tools/onboard/onboard.py baseline`). Default: `LEAGUE`'s eleven decks. A `report.json` records its
   pairs; one of other pairs is refused (give it its own `--label`). With `--decks` the summary adds,
   per deck, the policy **facing** it with each policy's paired difference from the baseline, and the
-  **deck groups** `league`, `league:original` (`LEAGUE`'s decks, when `league/` holds more) and
-  `heldout`, each as `plays:G`, `faces:G`, `within:G`. `scripted:hard` pilots an unseen deck with
+  **deck groups** `league` (the training decks), `league:original` (`LEAGUE`'s decks, when the
+  training decks are more) and `heldout` (the manifest's, read when the summary is written), each as `plays:G`, `faces:G`, `within:G`. `scripted:hard` pilots an unseen deck with
   generic heuristics only, so compare policies by their paired differences, not by raw rates on new
   decks. More decks mean fewer matches per deck: raise `--matches`.
 - **When.** `--wait` returns once the run is finished (phase `done`, queued exports including

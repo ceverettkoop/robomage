@@ -22,7 +22,7 @@ namespace {
 
 const char *const POPUP = "New Game vs Model###rmwork.new_game";
 // The subdirectories of resources/decks whose decks are offered, after the top level.
-const char *const DECK_DIRS[] = {"", "league", "heldout"};
+const char *const DECK_DIRS[] = {"", "league"};
 
 }  // namespace
 
