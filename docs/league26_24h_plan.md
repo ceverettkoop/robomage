@@ -105,7 +105,7 @@ question this run answers is whether the 16 new decks move clearly more than tra
 | `wait_fraction` (the learner waiting for games) | under 0.05 once the window has filled | above 0.10: `rmtrain set league26-24h actors.local_count=20` (live) |
 | capped games | none in the smoke's 4,086 games | more than 1% of games: a finding to read, as a draw is; the decks are in the results lines |
 | `skipped_oversize` against `ingested` in the step line's `window` | hist-off: 5 of 201,788. The new decks go wide (`elves`, `hogaak`, `cradle_control`), and an episode with one decision over `replay.max_decision_tokens` (640) is left out whole | above 0.5%: raise `replay.max_decision_tokens` (live) to 800 and watch the GPU's peak memory |
-| GPU memory | the smoke's peak: 6.3 GB of 12 | above 11 GB: lower `rnad.forward_tokens` |
+| GPU memory | the smoke's peak: 6.3 GB of 12 | above 11 GB: lower `rnad.checkpoint_tokens` (to 131072, live), then `rnad.forward_tokens` |
 | s per step, decisions per game | 8.0 s past step 500, 144.5 | they move the cap at hour 2 |
 | draws | each one read (CLAUDE.md accepts none unreviewed) | the rules' outcome (hist-off: Price of Progress, Archon of Cruelty decking), or an engine bug to report |
 

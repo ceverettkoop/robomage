@@ -5,6 +5,7 @@ into the network contract's padded tensors (docs/featurizer.md §6).
     ep.attrs["result_a"], ep.steps, ep.omniscient
     x = expand([(ep, 0), (ep, 5), (other, 2)])              # {name: ndarray} padded [B, ...] inputs
     x = expand(items, viewer="omni")                        # the omniscient featurization's
+    sizes = step_sizes(items)                               # {"n", "r"}: token, relation counts, unexpanded
     t = targets(items, n_cards, depth)                      # the auxiliary heads' targets
 
 **In memory an episode is its file**: the bytes are read once and every array is a read-only view
@@ -243,6 +244,19 @@ def _check_same_spec(items):
             raise ValueError("expand: the steps' episodes are of different specs")
 
 
+def step_sizes(items, viewer="seat"):
+    """The token and relation counts ({"n", "r"} → [B] i64) of the steps ``items`` ([(Episode, step)])
+    in ``viewer``'s featurization, without expanding them: ``expand``'s ``sizes["n"]`` and ``["r"]``."""
+    b = len(items)
+    n = np.empty(b, np.int64)
+    r = np.empty(b, np.int64)
+    for j, (ep, d) in enumerate(items):
+        f = _feat(ep, viewer)
+        n[j] = f.tok_off[d + 1] - f.tok_off[d]
+        r[j] = f.rel_off[d + 1] - f.rel_off[d]
+    return {"n": n, "r": r}
+
+
 def expand(items, viewer="seat", min_dims=None):
     """The contract's padded inputs ({name: ndarray}, as ``batch.pad``) of the steps ``items``
     ([(Episode, step)]); ``viewer`` "seat" or "omni". Also ``sizes`` ({"n", "r", "a"} → [B])."""
@@ -255,14 +269,13 @@ def expand(items, viewer="seat", min_dims=None):
     option_type = max(ep.option_type for ep, _ in items)
     b = len(items)
     types, nums_i, nums_v, cats, cards, abs_, rels = [], [], [], [], [], [], []
-    n = np.empty(b, np.int64)
-    r = np.empty(b, np.int64)
+    sizes = step_sizes(items, viewer)
+    n, r = sizes["n"], sizes["r"]
     k_num = np.empty(b, np.int64)
     for j, (ep, d) in enumerate(items):
         f = _feat(ep, viewer)
         t0, t1 = f.tok_off[d], f.tok_off[d + 1]
         types.append(f.tok_type[t0:t1])
-        n[j] = t1 - t0
         a0, a1 = f.num_off[d], f.num_off[d + 1]
         nums_i.append(f.num_index[a0:a1])
         nums_v.append(f.num_value[a0:a1])
@@ -270,9 +283,7 @@ def expand(items, viewer="seat", min_dims=None):
         cats.append(f.cat[f.cat_off[d]:f.cat_off[d + 1]])
         cards.append(f.card[f.card_off[d]:f.card_off[d + 1]])
         abs_.append(f.ability[f.ab_off[d]:f.ab_off[d + 1]])
-        r0, r1 = f.rel_off[d], f.rel_off[d + 1]
-        rels.append(f.rel[r0:r1])
-        r[j] = r1 - r0
+        rels.append(f.rel[f.rel_off[d]:f.rel_off[d + 1]])
     md = min_dims or {}
     tt = np.concatenate(types).astype(np.int64)
     is_menu = (tt == menu_type) | (tt == option_type)
