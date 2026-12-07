@@ -16,6 +16,7 @@
 #include "../mana_system.h"
 #include "../queries/players.h"
 #include "../queries/zones.h"
+#include "../str_util.h"
 #include "../systems/orderer.h"
 #include "../svar_eval.h"
 #include "../queries/affected.h"
@@ -135,18 +136,15 @@ bool parse_deal_damage(AbilityDef &ab, const std::string &key, const std::string
     if (key == "DividedAsYouChoose") {
         DamageParams &dp = effect_params<DamageParams>(ab);
         dp.divided = true;
-        if (std::isdigit(static_cast<unsigned char>(value[0])))
-            dp.divided_total = std::stoi(value);
-        else
+        if (!parse_int_literal(value, dp.divided_total))
             dp.divided_expr = value;  // an SVar, resolved with the ability's others
         return true;
     }
     if (key != "NumDmg") return false;
-    // Check if value is numeric; if not, store as SVar key for resolution later
-    if (!value.empty() && (std::isdigit(static_cast<unsigned char>(value[0])) ||
-                           (value[0] == '-' && value.size() > 1 &&
-                            std::isdigit(static_cast<unsigned char>(value[1]))))) {
-        ab.amount = static_cast<size_t>(std::stoi(value));
+    // A literal number is the amount; anything else is an SVar key resolved later
+    int literal = 0;
+    if (parse_int_literal(value, literal)) {
+        ab.amount = static_cast<size_t>(literal);
     } else {
         ab.amount_svar = value;
     }

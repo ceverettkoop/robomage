@@ -136,7 +136,6 @@ struct CompiledSvar {
 
 }  // namespace
 
-static bool parse_int(const std::string &s, int &out);
 static bool starts_with(const std::string &s, const char *prefix);
 static bool ends_with(const std::string &s, const std::string &suffix);
 static const CompiledSvar &compiled_svar(const std::string &expr);
@@ -220,6 +219,7 @@ static int step_plus(int value, int n);
 static int step_times(int value, int n);
 static int step_limit_max(int value, int n);
 static int step_n_minus(int value, int n);
+static int step_negative(int value, int n);
 static int step_divide_down(int value, int n);
 
 static bool urza_lands_assembled(Zone::Ownership controller);
@@ -389,7 +389,8 @@ static const NamedProperty kNamedProperties[] = {
 // twice X), /HalfUp halves rounding up (Doomsday:
 // half your life; Tamiyo: half your library), /LimitMax.N caps at N (Flow State: "an instant card"
 // = at most 1), /DivideEvenlyDown.N divides rounding down (Dark Matter Manipulator: each whole seven
-// cards), /NMinus.N is what is left of N (The Stone Brain: up to four cards across its three zones).
+// cards), /NMinus.N is what is left of N (The Stone Brain: up to four cards across its three zones),
+// /Negative negates (the parser's form of a "-X" amount: Death's Shadow's -X/-X).
 static const SuffixRow kSuffixRows[] = {
     {"HalfUp", false, step_half_up},
     {"Twice", false, step_twice},
@@ -398,17 +399,8 @@ static const SuffixRow kSuffixRows[] = {
     {"LimitMax.", true, step_limit_max},
     {"NMinus.", true, step_n_minus},
     {"DivideEvenlyDown.", true, step_divide_down},
+    {"Negative", false, step_negative},
 };
-
-// A whole-string integer, optionally negative.
-static bool parse_int(const std::string &s, int &out) {
-    size_t i = (!s.empty() && s[0] == '-') ? 1 : 0;
-    if (i >= s.size()) return false;
-    for (size_t j = i; j < s.size(); ++j)
-        if (!std::isdigit(static_cast<unsigned char>(s[j]))) return false;
-    out = std::stoi(s);
-    return true;
-}
 
 static bool starts_with(const std::string &s, const char *prefix) { return s.rfind(prefix, 0) == 0; }
 
@@ -447,7 +439,7 @@ bool apply_svar_op(int lhs, SvarOp op, int rhs) {
 
 bool compare_svar(int value, const std::string &compare) {
     int rhs = 0;
-    if (compare.size() < 3 || !parse_int(compare.substr(2), rhs)) {
+    if (compare.size() < 3 || !parse_int_literal(compare.substr(2), rhs)) {
         non_fatal_error("unrecognized SVar comparison '" + compare + "'");
         return false;
     }
@@ -535,7 +527,7 @@ static bool read_suffix(const std::string &op, SvarStep &step) {
     for (const SuffixRow &row : kSuffixRows) {
         if (!row.takes_number) {
             if (op != row.name) continue;
-        } else if (!starts_with(op, row.name) || !parse_int(op.substr(std::strlen(row.name)), step.n)) {
+        } else if (!starts_with(op, row.name) || !parse_int_literal(op.substr(std::strlen(row.name)), step.n)) {
             continue;
         }
         step.row = &row;
@@ -546,7 +538,7 @@ static bool read_suffix(const std::string &op, SvarStep &step) {
 
 static bool compile_base(const std::string &expr, SvarExpr &x) {
     // A plain integer literal (e.g. Humility's SetPower$ 1 / SetToughness$ 1) evaluates to itself.
-    if (parse_int(expr, x.literal)) {
+    if (parse_int_literal(expr, x.literal)) {
         x.value = ev_literal;
         return true;
     }
@@ -621,8 +613,8 @@ static const Player *player_of(Zone::Ownership seat) {
 
 static bool read_adamant(const std::string &rest, SvarExpr &x) {
     const std::vector<std::string> parts = split(rest, '.');
-    if (parts.size() != 4 || !parse_int(parts[0], x.literal) || !parse_int(parts[2], x.high) ||
-        !parse_int(parts[3], x.low))
+    if (parts.size() != 4 || !parse_int_literal(parts[0], x.literal) || !parse_int_literal(parts[2], x.high) ||
+        !parse_int_literal(parts[3], x.low))
         return false;
     x.color = parts[1] == "White"  ? WHITE
               : parts[1] == "Blue"  ? BLUE
@@ -673,7 +665,8 @@ static bool read_devotion_color(const std::string &rest, SvarExpr &x) {
 // "<high>.<low>"; a malformed pair has no reading.
 static bool read_high_low(const std::string &rest, SvarExpr &x) {
     const size_t dot = rest.find('.');
-    return dot != std::string::npos && parse_int(rest.substr(0, dot), x.high) && parse_int(rest.substr(dot + 1), x.low);
+    return dot != std::string::npos && parse_int_literal(rest.substr(0, dot), x.high) &&
+           parse_int_literal(rest.substr(dot + 1), x.low);
 }
 
 // Count$Valid <filter> — battlefield permanents matching the Forge filter spec, the whole spec
@@ -1132,6 +1125,7 @@ static int step_plus(int value, int n) { return value + n; }
 static int step_times(int value, int n) { return value * n; }
 static int step_limit_max(int value, int n) { return std::min(value, n); }
 static int step_n_minus(int value, int n) { return n - value; }
+static int step_negative(int value, int) { return -value; }
 static int step_divide_down(int value, int n) {
     coverage_row("DivideEvenlyDown");
     return n > 0 ? value / n : 0;

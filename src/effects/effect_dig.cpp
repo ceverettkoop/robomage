@@ -14,12 +14,14 @@
 #include "../components/zone.h"
 #include "../ecs/coordinator.h"
 #include "../input_logger.h"
+#include "../parse.h"
 #include "../queries/filters.h"
 #include "../queries/players.h"
 #include "../queries/visibility.h"
 #include "../resolution_memory.h"
 #include "../stable_rng.h"
 #include "../state_format/events.h"
+#include "../str_util.h"
 #include "../svar_eval.h"
 #include "../systems/orderer.h"
 
@@ -322,8 +324,9 @@ HandlerResult dig(Ability &ab, std::shared_ptr<Orderer> orderer, FrameCtx &ctx) 
 bool parse_dig(AbilityDef &ab, const std::string &key, const std::string &value) {
     if (key == "DigNum") {
         // Value may be a literal int or an SVar reference (e.g. "X")
-        if (!value.empty() && (std::isdigit(value[0]) || value[0] == '-')) {
-            ab.dig_num = static_cast<size_t>(std::stoi(value));
+        int literal = 0;
+        if (parse_int_literal(value, literal)) {
+            ab.dig_num = static_cast<size_t>(literal);
         } else {
             ab.dig_num = 0;
             ab.dig_num_expr = value;
@@ -346,11 +349,11 @@ bool parse_dig(AbilityDef &ab, const std::string &key, const std::string &value)
         else if (value == "Exile") ab.dig_rest_destination = Zone::EXILE;
         return true;
     } else if (key == "LibraryPosition") {
-        ab.dig_library_position = std::stoi(value);
+        script_int(value, ab.dig_library_position, key);
         return true;
     } else if (key == "LibraryPosition2") {
         // Where the looked-at-but-unchosen cards go: 0 = top, otherwise bottom.
-        ab.dig_rest_library_position = std::stoi(value);
+        script_int(value, ab.dig_rest_library_position, key);
         return true;
     } else if (key == "ChangeValid") {
         ab.change_valid = value;

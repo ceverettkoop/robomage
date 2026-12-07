@@ -92,6 +92,9 @@ static bool static_mode_modelled(const std::string &mode);
 static bool static_mode_reads(const std::string &mode, const std::string &key);
 static bool static_param_assumed(const std::string &mode, const std::string &key, const std::string &value);
 static void static_value_finding(const StaticAbility &sa, const std::string &key, const std::string &value);
+static void read_static_pt_change(const StaticAbility &sa, const std::string &key, const std::string &value,
+                                  const std::map<std::string, std::string> &svars, int &literal,
+                                  std::string &expr);
 static void static_form_findings(const StaticAbility &sa, const std::string &line,
                                  const std::map<std::string, std::string> &svars);
 static void granted_keyword_findings(const std::string &spec);
@@ -409,7 +412,10 @@ static void resolve_amount_svar(AbilityDef& ability, const std::map<std::string,
                                 const std::string& card_name);
 static bool resolve_conditional_amount(AbilityDef& ability, const std::string& sv,
                                        const std::map<std::string, std::string>& svars);
+static std::string compare_expression(const std::string &sv, const std::map<std::string, std::string> &svars);
 static std::string compare_of_svars(const std::string& sv, const std::map<std::string, std::string>& svars);
+static void read_charm_num_expr(AbilityDef &ability, const std::string &value,
+                                const std::map<std::string, std::string> &svars);
 static size_t delirium_scale_pos(const std::string& sv);
 static void resolve_condition_svars(AbilityDef& ability,
                                     const std::map<std::string, std::string>& svars);
@@ -934,7 +940,7 @@ static void parse_card_face_body(const std::string& front_script, CardData& card
     // Loyalty: line — printed loyalty a planeswalker enters with (306.5b)
     {
         std::string loy = value_from_script(front_script, "Loyalty");
-        if (!loy.empty()) card.starting_loyalty = std::stoi(loy);
+        if (!loy.empty()) script_int(loy, card.starting_loyalty, "Loyalty");
     }
     // parse ability templates; entities are only created when abilities go on the stack
     auto svars = parse_svars(front_script);
@@ -1272,10 +1278,9 @@ static void kw_etb_counter(const std::string &kw_line, KeywordContext &ctx) {
                 : sub.substr(c1 + 1);
             // The count is either a literal number (etbCounter:M1M1:6 → 6) or an SVar
             // key resolving to a Count$ expression (delve / X paid at cast).
-            if (!count_tok.empty() &&
-                std::all_of(count_tok.begin(), count_tok.end(),
-                            [](unsigned char ch) { return std::isdigit(ch); })) {
-                sa.counter_count = std::stoi(count_tok);
+            int literal = 0;
+            if (!count_tok.empty() && count_tok[0] != '-' && parse_int_literal(count_tok, literal)) {
+                sa.counter_count = literal;
             } else {
                 auto svar_it = ctx.svars.find(count_tok);
                 if (svar_it != ctx.svars.end()) {
@@ -1358,7 +1363,7 @@ static void kw_impending(const std::string &kw_line, KeywordContext &ctx) {
         AltCost ac;
         ac.has_alt_cost = true;
         ac.is_impending = true;
-        ac.impending_count = std::stoi(rest.substr(0, colon));
+        script_int(rest.substr(0, colon), ac.impending_count, "Impending");
         ac.cost = keyword_mana_cost(rest.substr(colon + 1), "Impending");
         ctx.card.alt_cost = ac;
     }
@@ -1377,7 +1382,7 @@ static void kw_suspend(const std::string &kw_line, KeywordContext &ctx) {
     size_t colon = rest.find(':');
     if (colon != std::string::npos) {
         ctx.card.has_suspend = true;
-        ctx.card.suspend_count = std::stoi(rest.substr(0, colon));
+        script_int(rest.substr(0, colon), ctx.card.suspend_count, "Suspend");
         ctx.card.suspend_cost = keyword_mana_cost(rest.substr(colon + 1), "Suspend");
     }
     ctx.card.keywords.push_back("Suspend");
@@ -1420,7 +1425,7 @@ static void kw_chapter(const std::string &kw_line, KeywordContext &ctx) {
 // milling N cards and returning this card to hand. Value stored on CardData;
 // the replacement is offered by replacement::collect_draw_replacements.
 static void kw_dredge(const std::string &kw_line, KeywordContext &ctx) {
-    ctx.card.dredge = std::stoi(kw_line.substr(strlen("Dredge:")));
+    script_int(kw_line.substr(strlen("Dredge:")), ctx.card.dredge, "Dredge");
     ctx.card.keywords.push_back("Dredge");
 }
 
@@ -1666,7 +1671,8 @@ static void kw_storm(const std::string &, KeywordContext &ctx) {
 // i.e. before blockers are declared. SacValid$ Permanent = any permanent they control.
 static void kw_annihilator(const std::string &kw_line, KeywordContext &ctx) {
     size_t colon = kw_line.find(':');
-    int n = (colon != std::string::npos) ? std::stoi(kw_line.substr(colon + 1)) : 1;
+    int n = 1;
+    if (colon != std::string::npos) script_int(kw_line.substr(colon + 1), n, "Annihilator");
     ctx.card.keywords.push_back(kw_line);
     // ValidCard$ Card.Self — only this creature's own attack
     AbilityDef ab = keyword_self_trigger("Sacrifice", Events::CREATURE_ATTACKED);
@@ -1866,13 +1872,12 @@ static bool parse_hybrid_token(const std::string &tok, std::vector<HybridPip> *h
         // Phyrexian ("W/P") is handled elsewhere — not a hybrid pip.
         if (rhs == "P") return false;
         // Twobrid "<N>/<color>": generic alternative N, single color option.
-        bool lhs_num = !lhs.empty() &&
-                       std::all_of(lhs.begin(), lhs.end(),
-                                   [](char c) { return std::isdigit(static_cast<unsigned char>(c)); });
+        int generic_alt = 0;
+        bool lhs_num = !lhs.empty() && lhs[0] != '-' && parse_int_literal(lhs, generic_alt);
         if (lhs_num && rhs.size() == 1 && is_colored_mana_letter(rhs[0])) {
             HybridPip pip;
             pip.colors = {mana_letter_color(rhs[0])};
-            pip.generic_alt = std::stoi(lhs);
+            pip.generic_alt = generic_alt;
             pip.mana_value = pip.generic_alt;
             hybrid_out->push_back(pip);
             return true;
@@ -1923,8 +1928,9 @@ static std::multiset<Colors> parse_mana_cost(std::string value, std::vector<Colo
             // (e.g. "10") parses as one number, not one generic per digit.
             size_t j = i;
             while (j < len && std::isdigit(static_cast<unsigned char>(value[j]))) j++;
-            int generic = std::stoi(value.substr(i, j - i));
-            for (int g = 0; g < generic; g++) ret_val.emplace(GENERIC);
+            int generic = 0;
+            if (script_int(value.substr(i, j - i), generic, "ManaCost"))
+                for (int g = 0; g < generic; g++) ret_val.emplace(GENERIC);
             i = j - 1;  // for-loop ++ advances past the last digit
         }
     }
@@ -1951,8 +1957,10 @@ static bool read_copy_overlay_param(AbilityDef &ability, const std::string &key,
     } else if (key == "SetColor") {
         overlay.set_colors = parse_colors_field(value);
     } else if ((key == "SetPower" || key == "SetToughness") && !value.empty() && std::isdigit(static_cast<unsigned char>(value[0]))) {
+        int pt = 0;
+        if (!script_int(value, pt, key)) return true;
         overlay.sets_pt = true;
-        (key == "SetPower" ? overlay.power : overlay.toughness) = static_cast<uint32_t>(std::stoi(value));
+        (key == "SetPower" ? overlay.power : overlay.toughness) = static_cast<uint32_t>(pt);
     } else {
         return false;
     }
@@ -2022,7 +2030,9 @@ static uint32_t parse_power(std::string value) {
     auto slash_pos = value.find("/");
     std::string pow_string = value.substr(0, slash_pos);
     if (pow_string.find('*') != std::string::npos) return 0;  // characteristic-defining; base 0
-    return std::stoi(pow_string);
+    int power = 0;
+    script_int(pow_string, power, "PT");
+    return static_cast<uint32_t>(power);
 }
 
 static uint32_t parse_toughness(std::string value) {
@@ -2037,9 +2047,13 @@ static uint32_t parse_toughness(std::string value) {
         // Strip trailing '+' from "1+"
         while (!prefix.empty() && (prefix.back() == '+' || prefix.back() == '-'))
             prefix.pop_back();
-        return prefix.empty() ? 0 : static_cast<uint32_t>(std::stoi(prefix));
+        int base = 0;
+        if (!prefix.empty()) script_int(prefix, base, "PT");
+        return static_cast<uint32_t>(base);
     }
-    return std::stoi(tough_string);
+    int toughness = 0;
+    script_int(tough_string, toughness, "PT");
+    return static_cast<uint32_t>(toughness);
 }
 
 // The body of SVar `name`, or `name` itself when the script has no such SVar (a literal value).
@@ -2144,10 +2158,13 @@ static void apply_param_to_ability(AbilityDef& ability, const std::string& key, 
         } else if (key == "Amount" && value == "All" && ability.category == "Play") {
             // Every Defined$ card: Beseech the Mirror, the one script that says so, names one.
         } else if (!value.empty() && std::isdigit(static_cast<unsigned char>(value[0]))) {
-            ability.amount = static_cast<size_t>(std::stoi(value));
-            // For Dig, ChangeNum$ is the exact take count and 0 is meaningful ("take nothing"),
-            // which amount==0 (the unset default) can't express — record it explicitly.
-            if (key == "ChangeNum") ability.change_num = std::stoi(value);
+            int n = 0;
+            if (script_int(value, n, key)) {
+                ability.amount = static_cast<size_t>(n);
+                // For Dig, ChangeNum$ is the exact take count and 0 is meaningful ("take nothing"),
+                // which amount==0 (the unset default) can't express — record it explicitly.
+                if (key == "ChangeNum") ability.change_num = n;
+            }
         } else if (!value.empty()) {
             // Non-numeric value is a SVar key — store for runtime resolution
             ability.amount_svar = value;
@@ -2182,8 +2199,9 @@ static void apply_param_to_ability(AbilityDef& ability, const std::string& key, 
         // The shared copy machine (effect_copy_spell.cpp) re-runs target selection for every copy
         // (CR 707.10c), so the flag needs no field.
     } else if (key == "LifeAmount") {
+        int n = 0;
         if (!value.empty() && std::isdigit(static_cast<unsigned char>(value[0]))) {
-            ability.amount = static_cast<size_t>(std::stoi(value));
+            if (script_int(value, n, key)) ability.amount = static_cast<size_t>(n);
         } else if (!value.empty()) {
             ability.amount_svar = value;
         }
@@ -2242,7 +2260,7 @@ static void apply_param_to_ability(AbilityDef& ability, const std::string& key, 
         // "exactly X targets"): stash the token; resolve_ability_svars resolves it and,
         // when it is Count$xPaid, sets target_min_from_xpaid so select_target requires X targets.
         if (!value.empty() && std::isdigit(static_cast<unsigned char>(value[0])))
-            ability.target_min = std::stoi(value);
+            script_int(value, ability.target_min, key);
     } else if (key == "TargetMax") {
         // A numeric cap (TargetMax$ 3) is used directly. A count-SVar cap means there is no
         // fixed upper bound, so fall back to "effectively unlimited" (MAX_ENTITIES); the
@@ -2251,7 +2269,7 @@ static void apply_param_to_ability(AbilityDef& ability, const std::string& key, 
         // (TargetMax$ X) sets target_max_from_xpaid so the loop clamps to X (Kozilek's Command;
         // with the matching TargetMin$ X this yields EXACTLY-X targeting).
         if (!value.empty() && std::isdigit(static_cast<unsigned char>(value[0]))) {
-            ability.target_max = std::stoi(value);
+            script_int(value, ability.target_max, key);
         } else {
             ability.target_max = MAX_ENTITIES;
         }
@@ -2265,7 +2283,8 @@ static void apply_param_to_ability(AbilityDef& ability, const std::string& key, 
         // gated activations name their condition here without retagging.
         ability.activation_rules.push_back(ActivationRule::only_if(activation_condition_named(value)));
     } else if (key == "ActivationLimit") {
-        ability.activation_rules.push_back(ActivationRule::per_turn(std::stoi(value)));
+        int limit = 0;
+        if (script_int(value, limit, key)) ability.activation_rules.push_back(ActivationRule::per_turn(limit));
     } else if (key == "Boast") {
         // Boast$ True (CR 702.142a): "Activate only if this creature attacked this turn and only
         // once each turn."
@@ -2448,7 +2467,7 @@ static void apply_param_to_ability(AbilityDef& ability, const std::string& key, 
         ability.animate_has_pt = true;
         int *base = (key == "Power") ? &ability.animate_base_power : &ability.animate_base_toughness;
         if (!value.empty() && std::isdigit(static_cast<unsigned char>(value[0])))
-            *base = std::stoi(value);
+            script_int(value, *base, key);
     } else if (key == "Duration" && value == "UntilHostLeavesPlay") {
         // Duration$ UntilHostLeavesPlay on a ChangeZone | Destination$ Exile (CR 603.6e): the
         // exiled card(s) return when the ability's host leaves the battlefield. See
@@ -2847,7 +2866,7 @@ static void read_static_effect(AbilityDef &ability, const std::string &svar, con
                 effect.animate_types = parse_added_types(value);
             } else if ((key == "SetPower" || key == "SetToughness") && !value.empty() && std::isdigit(static_cast<unsigned char>(value[0]))) {
                 effect.animate_has_pt = true;
-                (key == "SetPower" ? effect.animate_base_power : effect.animate_base_toughness) = std::stoi(value);
+                script_int(value, key == "SetPower" ? effect.animate_base_power : effect.animate_base_toughness, key);
             } else if (key != "Mode" && key != "Affected") {
                 read = false;
             }
@@ -3012,11 +3031,11 @@ static bool apply_composite_param(AbilityDef &ability, const std::string &key, c
         return true;
     }
     if (key == "CharmNum") {
-        ability.charm_num = std::stoi(value);
+        if (!parse_int_literal(value, ability.charm_num)) read_charm_num_expr(ability, value, svars);
         return true;
     }
     if (key == "MinCharmNum") {
-        ability.charm_min_num = std::stoi(value);
+        script_int(value, ability.charm_min_num, key);
         return true;
     }
     if (key == "CanRepeatModes") {
@@ -3283,11 +3302,16 @@ static void resolve_amount_svar(AbilityDef &ability, const std::map<std::string,
         if (d1 == std::string::npos) return;
         size_t d2 = rest.find('.', d1 + 1);
         if (d2 == std::string::npos) return;
-        ability.amount = static_cast<size_t>(std::stoi(rest.substr(d2 + 1)));
-        DamageParams &dp = effect_params<DamageParams>(ability);
-        dp.delirium_amount = static_cast<size_t>(std::stoi(rest.substr(d1 + 1, d2 - d1 - 1)));
-        dp.is_delirium_scale = true;
-        return;
+        // Literal amounts on both branches; any other branch is read as an expression below.
+        int if_delirium = 0, otherwise = 0;
+        if (parse_int_literal(rest.substr(d1 + 1, d2 - d1 - 1), if_delirium) &&
+            parse_int_literal(rest.substr(d2 + 1), otherwise)) {
+            ability.amount = static_cast<size_t>(otherwise);
+            DamageParams &dp = effect_params<DamageParams>(ability);
+            dp.delirium_amount = static_cast<size_t>(if_delirium);
+            dp.is_delirium_scale = true;
+            return;
+        }
     }
     const std::string expanded = expand_svar_head(sv, svars);
     if (svar_expr_recognized(expanded)) {
@@ -3331,29 +3355,56 @@ static bool resolve_conditional_amount(AbilityDef &ability, const std::string &s
     size_t d2 = tail.rfind('.');
     size_t d1 = (d2 == std::string::npos || d2 == 0) ? std::string::npos : tail.rfind('.', d2 - 1);
     if (d1 == std::string::npos) return false;
+    int if_true = 0, otherwise = 0;
+    if (!parse_int_literal(tail.substr(d1 + 1, d2 - d1 - 1), if_true) ||
+        !parse_int_literal(tail.substr(d2 + 1), otherwise))
+        return false;
     std::vector<std::string> terms;
     resolve_additive_svar(vit->second, svars, terms);
     if (terms.empty()) return false;
     ability.cond_amount_active = true;
     ability.cond_amount_exprs = terms;
     ability.cond_amount_compare = tail.substr(0, d1);  // "GE2"
-    ability.cond_amount_if_true = static_cast<size_t>(std::stoi(tail.substr(d1 + 1, d2 - d1 - 1)));
-    ability.amount = static_cast<size_t>(std::stoi(tail.substr(d2 + 1)));
+    ability.cond_amount_if_true = static_cast<size_t>(if_true);
+    ability.amount = static_cast<size_t>(otherwise);
     return true;
 }
 
-// "Count$Compare <SVar> <op><n>.<then>.<else>" with SVars on its branches (Shatterskull Smashing:
-// Count$Compare X LT6.X.Z), as the expression the evaluator reads, each SVar's body in place. ""
-// for any other body: numbers on the branches are resolve_conditional_amount's or delirium's.
-static std::string compare_of_svars(const std::string &sv, const std::map<std::string, std::string> &svars) {
+// "Count$Compare <SVar> <op><n>.<then>.<else>" (Shatterskull Smashing: Count$Compare X LT6.X.Z;
+// Molten Collapse's CharmNum$: Count$Compare Y GE1.2.1) as the expression the evaluator reads,
+// each SVar's body in place and each other branch (a literal number) as it is. "" for any other body.
+static std::string compare_expression(const std::string &sv, const std::map<std::string, std::string> &svars) {
     const std::string head = "Count$Compare ";
     if (sv.rfind(head, 0) != 0) return "";
     const size_t space = sv.find(' ', head.size());
     if (space == std::string::npos) return "";
     const std::vector<std::string> tail = split(sv.substr(space + 1), '.');
-    if (tail.size() != 3 || svars.find(tail[1]) == svars.end() || svars.find(tail[2]) == svars.end()) return "";
+    if (tail.size() != 3) return "";
     return head + svar_or_literal(svars, sv.substr(head.size(), space - head.size())) + ";" + tail[0] + ";" +
            svar_or_literal(svars, tail[1]) + ";" + svar_or_literal(svars, tail[2]);
+}
+
+// compare_expression for a Count$Compare with SVars on both its branches; "" for any other body:
+// numbers on the branches of an amount are resolve_conditional_amount's or delirium's.
+static std::string compare_of_svars(const std::string &sv, const std::map<std::string, std::string> &svars) {
+    const std::string expr = compare_expression(sv, svars);
+    if (expr.empty()) return "";
+    const std::vector<std::string> tail = split(sv.substr(sv.find(' ', std::strlen("Count$Compare ")) + 1), '.');
+    return svars.find(tail[1]) != svars.end() && svars.find(tail[2]) != svars.end() ? expr : "";
+}
+
+// A CharmNum$ that is no literal number: a Count$Compare written in place or an SVar's name, kept
+// as the expression charm_max_picks evaluates as the modes are chosen. One the evaluator cannot
+// read is a finding, and the ability keeps CharmNum$'s default of one mode.
+static void read_charm_num_expr(AbilityDef &ability, const std::string &value,
+                                const std::map<std::string, std::string> &svars) {
+    const std::string expr =
+        value.rfind("Count$Compare ", 0) == 0 ? compare_expression(value, svars) : svar_or_literal(svars, value);
+    if (expr.empty() || !svar_expr_recognized(expr)) {
+        parse_finding("ability_param", ability.category + ".CharmNum", "CharmNum$ " + value);
+        return;
+    }
+    ability.charm_num_expr = expr;
 }
 
 // Resolves a ConditionCheckSVar$ reference (Veil of Summer's SP$ Draw: "X" →
@@ -3576,15 +3627,11 @@ static TriggerLine read_trigger_line(const std::string &line,
         } else if (key == "ResolvedLimit") {
             // ResolvedLimit$ N: the ability resolves at most N times each turn for this source
             // (Carpet of Flowers' "if you haven't added mana with this ability this turn").
-            if (!value.empty() && value.find_first_not_of("0123456789") == std::string::npos)
-                t.resolved_limit = std::stoi(value);
-            else
+            if (value.empty() || value[0] == '-' || !parse_int_literal(value, t.resolved_limit))
                 parse_finding("trigger_param", key, t.mode + " " + key + "$ " + value);
         } else if (key == "ActivationLimit") {
             // ActivationLimit$ N: "this ability triggers only N times each turn", for this source.
-            if (!value.empty() && value.find_first_not_of("0123456789") == std::string::npos)
-                t.turn_limit = std::stoi(value);
-            else
+            if (value.empty() || value[0] == '-' || !parse_int_literal(value, t.turn_limit))
                 parse_finding("trigger_param", key, t.mode + " " + key + "$ " + value);
         } else if (key == "NoResolvingCheck") {
             // NoResolvingCheck$ True: the trigger's condition is checked when the trigger event
@@ -3599,8 +3646,9 @@ static TriggerLine read_trigger_line(const std::string &line,
         } else if (key == "Number") {
             // Number$ N on a Mode$ Drawn trigger (Tamiyo, Inquisitive Student: "your THIRD card
             // in a turn"). Fire only on the Nth card the player draws this turn.
-            if (!value.empty() && isdigit((unsigned char)value[0]))
-                t.draw_number_eq = static_cast<size_t>(std::stoi(value));
+            int nth = 0;
+            if (!value.empty() && isdigit((unsigned char)value[0]) && script_int(value, nth, key))
+                t.draw_number_eq = static_cast<size_t>(nth);
         } else if (key == "Attacked") {
             // Attacked$ You,Planeswalker.YouCtrl (Tamiyo, Seasoned Scholar's +2 trigger): in a
             // two-player game an opponent's attacker can only be attacking the trigger's
@@ -3608,9 +3656,9 @@ static TriggerLine read_trigger_line(const std::string &line,
         } else if (key == "CombatDamage") {
             if (value == "True") t.combat_damage_only = true;
         } else if (key == "ActivatorThisTurnCast") {
-            if (value.rfind("EQ", 0) == 0) {
-                t.cast_count_eq = static_cast<size_t>(std::stoi(value.substr(2)));
-            }
+            int cast_count = 0;
+            if (value.rfind("EQ", 0) == 0 && script_int(value.substr(2), cast_count, key))
+                t.cast_count_eq = static_cast<size_t>(cast_count);
         } else if (key == "IsPresent") {
             // Intervening-if (603.4): "..., if you control a <thing>, ...". Checked both
             // when the trigger would go on the stack and again on resolution.
@@ -3845,17 +3893,9 @@ static StaticAbility parse_one_static_ability(const std::string &line,
             } else if (key == "Condition") {
                 sa.condition = value;
             } else if (key == "AddPower") {
-                if (!value.empty() && (std::isdigit(static_cast<unsigned char>(value[0])) || value[0] == '-'))
-                    sa.add_power = std::stoi(value);
-                else if (!value.empty()) {
-                    sa.add_power_svar = svar_or_literal(svars, value);
-                }
+                read_static_pt_change(sa, key, value, svars, sa.add_power, sa.add_power_svar);
             } else if (key == "AddToughness") {
-                if (!value.empty() && (std::isdigit(static_cast<unsigned char>(value[0])) || value[0] == '-'))
-                    sa.add_toughness = std::stoi(value);
-                else if (!value.empty()) {
-                    sa.add_toughness_svar = svar_or_literal(svars, value);
-                }
+                read_static_pt_change(sa, key, value, svars, sa.add_toughness, sa.add_toughness_svar);
             } else if (key == "AddKeyword") {
                 sa.add_keyword = value;
                 granted_keyword_findings(value);
@@ -3863,9 +3903,8 @@ static StaticAbility parse_one_static_ability(const std::string &line,
                 // SetMaxHandSize$ Unlimited (Tamiyo, Seasoned Scholar's emblem: "You have no
                 // maximum hand size.") → -1 (no maximum); a numeric value sets the maximum to N.
                 if (value == "Unlimited") sa.set_max_hand_size = -1;
-                else if (!value.empty() && isdigit((unsigned char)value[0]))
-                    sa.set_max_hand_size = std::stoi(value);
-                else
+                else if (value.empty() || !isdigit((unsigned char)value[0]) ||
+                         !parse_int_literal(value, sa.set_max_hand_size))
                     static_value_finding(sa, key, value);
             } else if (key == "AddHiddenKeyword") {
                 // "CARDNAME can't block." is a rule of the game, not an ability the creature has
@@ -3915,12 +3954,15 @@ static StaticAbility parse_one_static_ability(const std::string &line,
                 // Used by RaiseCost / ReduceCost (generic mana added to / removed from cost)
                 // and SetCost (the minimum total mana value a cost floor raises spells up to).
                 if (!value.empty() && std::isdigit(static_cast<unsigned char>(value[0]))) {
-                    if (sa.category == "ReduceCost")
-                        sa.reduce_cost = std::stoi(value);
+                    int amount = 0;
+                    if (!parse_int_literal(value, amount))
+                        static_value_finding(sa, key, value);
+                    else if (sa.category == "ReduceCost")
+                        sa.reduce_cost = amount;
                     else if (sa.category == "SetCost")
-                        sa.set_cost_min = std::stoi(value);
+                        sa.set_cost_min = amount;
                     else
-                        sa.raise_cost = std::stoi(value);
+                        sa.raise_cost = amount;
                 } else if (sa.category == "RaiseCost" && !value.empty()) {
                     // Non-numeric Amount$ — an SVar reference (Damping Sphere: Amount$ X with
                     // X = Count$ThisTurnCast_Card.YouCtrl). A "spells you cast this turn" count is
@@ -3994,7 +4036,7 @@ static StaticAbility parse_one_static_ability(const std::string &line,
                     sa.mana_convert_card = value;
                 }
             } else if (key == "NumLimitEachTurn") {
-                sa.cant_cast_limit_per_turn = std::stoi(value);
+                if (!parse_int_literal(value, sa.cant_cast_limit_per_turn)) static_value_finding(sa, key, value);
             } else if (key == "Caster") {
                 // CantBeCast Caster$ Opponent (Voice of Victory): the restriction applies to
                 // the source controller's opponents, not the controller themselves. Caster$
@@ -4083,9 +4125,8 @@ static StaticAbility parse_one_static_ability(const std::string &line,
             } else if (key == "RemoveAllAbilities") {
                 sa.remove_all_abilities = (value == "True");
             } else if (key == "AdjustLandPlays") {
-                if (!value.empty() && std::isdigit(static_cast<unsigned char>(value[0])))
-                    sa.adjust_land_plays = std::stoi(value);
-                else
+                if (value.empty() || !std::isdigit(static_cast<unsigned char>(value[0])) ||
+                    !parse_int_literal(value, sa.adjust_land_plays))
                     static_value_finding(sa, key, value);
             } else if (key == "MayLookAt" && value == "You") {
                 may_look_at = true;
@@ -4332,8 +4373,11 @@ static ReplacementLine read_replacement_line(const std::string &line,
         else if (key == "ManaAmount") {
             // ManaAmount$ GEN — applies when a source is tapped for >= N mana (Damping Sphere: GE2).
             // Any other comparison is no form the row has.
-            std::string n = value.substr(2);
-            l.produce_min_amount = value.rfind("GE", 0) != 0 ? 0 : n.empty() ? 1 : std::stoi(n);
+            l.produce_min_amount = 0;
+            if (value.rfind("GE", 0) == 0) {
+                l.produce_min_amount = 1;
+                if (value.size() > 2) script_int(value.substr(2), l.produce_min_amount, key);
+            }
         }
         else if (key == "ValidSA")    l.valid_sa_filter          = value;
         else if (key == "ValidSource") l.valid_source            = value;
@@ -4436,7 +4480,7 @@ static ReplacementLine read_replacement_line(const std::string &line,
         while (next_param(body, pp, k, v)) {
             if (k != "NumCards") continue;
             size_t plus = v.find("/Plus.");
-            if (plus != std::string::npos) l.draw_add = std::stoi(v.substr(plus + 6));
+            if (plus != std::string::npos) script_int(v.substr(plus + 6), l.draw_add, k);
             break;
         }
     }
@@ -4767,6 +4811,12 @@ void parse_finding(const char *kind, const std::string &name, const std::string 
     g_findings->push_back({kind, name, detail, g_finding_line});
 }
 
+bool script_int(const std::string &value, int &out, const std::string &name) {
+    if (parse_int_literal(value, out)) return true;
+    parse_finding("number", name, name + " " + value + " is no literal number");
+    return false;
+}
+
 // True when `tok` is a run of mana symbols parse_mana_cost reads: generic amounts, the colour and
 // colourless letters, snow, X, hybrid ("W/U", "2/W") and Phyrexian ("W/P", "WP") pips.
 static bool is_mana_cost_token(const std::string &tok) {
@@ -4824,9 +4874,8 @@ static bool cost_token_arg(const std::string &tok, const char *name, std::vector
 
 // Reads a literal count; false for an empty or non-numeric one (X, an SVar name).
 static bool read_cost_count(const std::string &text, int &count) {
-    if (text.empty() || text.find_first_not_of("0123456789") != std::string::npos) return false;
-    count = std::stoi(text);
-    return true;
+    if (text.empty() || text[0] == '-') return false;
+    return parse_int_literal(text, count);
 }
 
 // The plain keywords (a K: line no kKeywordTable entry parses) some rule of the engine reads from
@@ -4919,6 +4968,29 @@ static bool static_mode_reads(const std::string &mode, const std::string &key) {
 // A static param read as nothing: the param of `sa` with this value has no effect.
 static void static_value_finding(const StaticAbility &sa, const std::string &key, const std::string &value) {
     parse_finding("static_param", key, sa.category + " " + key + "$ " + value);
+}
+
+// A static's AddPower$ / AddToughness$: a literal integer is `literal`; any other value is an SVar
+// reference kept in `expr` as the expression evaluate_svar reads while the static applies. A leading
+// '-' negates the reference (Death's Shadow's "-X": minus X's value), read as the expression with a
+// /Negative step. A Count$Compare takes no steps of its own, so its negation is a finding, as is a
+// value naming no SVar that the evaluator cannot read.
+static void read_static_pt_change(const StaticAbility &sa, const std::string &key, const std::string &value,
+                                  const std::map<std::string, std::string> &svars, int &literal,
+                                  std::string &expr) {
+    if (value.empty() || parse_int_literal(value, literal)) return;
+    const bool negated = value[0] == '-';
+    const std::string name = negated ? value.substr(1) : value;
+    const std::string body = svar_or_literal(svars, name);
+    if (negated && body.rfind("Count$Compare ", 0) == 0) {
+        static_value_finding(sa, key, value);
+        return;
+    }
+    if (svars.find(name) == svars.end() && !svar_expr_recognized(body)) {
+        static_value_finding(sa, key, value);
+        return;
+    }
+    expr = negated ? body + "/Negative" : body;
 }
 
 // The forms of a whole static line its reader does not honour, each named for what is ignored.

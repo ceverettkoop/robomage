@@ -11,6 +11,7 @@
 #include "../components/permanent.h"
 #include "../parse.h"
 #include "../state_format/schema.h"
+#include "../str_util.h"
 #include "affected.h"
 #include "characteristics.h"
 #include "face_down.h"
@@ -202,7 +203,8 @@ std::vector<CostParts> turn_up_costs(Entity e) {
 // else is counted as it is read (card_power_toughness).
 static void read_defined_pt(const std::string &value, uint32_t &field, bool &counted) {
     if (value.empty()) return;
-    if (value.find_first_not_of("0123456789") == std::string::npos) field = static_cast<uint32_t>(std::stoul(value));
+    int literal = 0;
+    if (value[0] != '-' && parse_int_literal(value, literal)) field = static_cast<uint32_t>(literal);
     else counted = true;
 }
 

@@ -1,10 +1,10 @@
 #include "effects.h"
 
-#include <cctype>
 #include <string>
 
 #include "../components/permanent.h"
 #include "../ecs/coordinator.h"
+#include "../parse.h"
 
 extern Coordinator global_coordinator;
 
@@ -38,22 +38,9 @@ bool parse_store_svar(AbilityDef &ab, const std::string &key, const std::string 
     }
     if (key == "Expression") {
         // The value to latch. Forge only ever stores a plain integer literal here for the
-        // scratch-int idiom (Expression$ 0 / 1). Parse it by hand — exceptions
-        // are disabled, so std::stoi on a non-numeric value would terminate. A non-integer
-        // expression leaves the default 0.
-        int sign = 1;
-        size_t i = 0;
-        if (i < value.size() && (value[i] == '-' || value[i] == '+')) {
-            if (value[i] == '-') sign = -1;
-            ++i;
-        }
-        int acc = 0;
-        bool any = false;
-        for (; i < value.size() && std::isdigit(static_cast<unsigned char>(value[i])); ++i) {
-            acc = acc * 10 + (value[i] - '0');
-            any = true;
-        }
-        ab.stored_svar_set_value = any ? sign * acc : 0;
+        // scratch-int idiom (Expression$ 0 / 1); any other expression is a finding and leaves 0.
+        ab.stored_svar_set_value = 0;
+        script_int(value, ab.stored_svar_set_value, key);
         return true;
     }
     if (key == "Type") {

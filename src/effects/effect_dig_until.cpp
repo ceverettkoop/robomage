@@ -11,6 +11,7 @@
 #include "../components/entry_info.h"
 #include "../components/zone.h"
 #include "../ecs/coordinator.h"
+#include "../parse.h"
 #include "../queries/entry.h"
 #include "../queries/filters.h"
 #include "../queries/visibility.h"
@@ -137,7 +138,7 @@ bool parse_dig_until(AbilityDef &ab, const std::string &key, const std::string &
     } else if (key == "RevealedLibraryPosition") {
         // Where the revealed (passed-over) cards go in RevealedDestination$ Library: -1 = bottom
         // (the default), 0 = top. Stored in the shared dig_library_position slot the mover reads.
-        ab.dig_library_position = std::stoi(value);
+        script_int(value, ab.dig_library_position, key);
         return true;
     } else if (key == "RevealRandomOrder") {
         ab.rest_random_order = (value == "True");

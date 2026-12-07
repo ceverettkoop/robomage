@@ -18,6 +18,7 @@
 #include "../queries/characteristics.h"
 #include "../queries/keywords.h"
 #include "../resolution_memory.h"
+#include "../str_util.h"
 #include "../systems/orderer.h"
 #include "../svar_eval.h"
 
@@ -198,10 +199,9 @@ static void parse_pump_amount(const std::string &value, int &out_static, std::st
     std::string body = value;
     if (body[0] == '+') { body = body.substr(1); }
     else if (body[0] == '-') { sign = -1; body = body.substr(1); }
-    bool numeric = !body.empty();
-    for (char c : body) if (!std::isdigit(static_cast<unsigned char>(c))) { numeric = false; break; }
-    if (numeric) {
-        out_static = sign * std::stoi(body);
+    int magnitude = 0;
+    if (!body.empty() && body[0] != '-' && parse_int_literal(body, magnitude)) {
+        out_static = sign * magnitude;
         out_expr.clear();
     } else {
         // Non-numeric body (e.g. "X") is an SVar key resolved later to a Count$ expression.

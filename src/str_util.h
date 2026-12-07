@@ -2,6 +2,7 @@
 #define STR_UTIL_H
 
 #include <cctype>
+#include <climits>
 #include <string>
 #include <vector>
 
@@ -28,6 +29,25 @@ inline std::vector<std::string> split(const std::string &s, char delim, bool ski
         start = pos + 1;
     }
     return out;
+}
+
+// Reads all of `s` as a decimal integer (digits, optionally after one leading '-') into `out`.
+// False, leaving `out` as it was, for empty text, any other character, or a value outside int's
+// range. It never throws: script text is read through it, and the engine is built without
+// exceptions, where std::stoi on a non-number aborts the process.
+inline bool parse_int_literal(const std::string &s, int &out) {
+    const size_t start = (!s.empty() && s[0] == '-') ? 1 : 0;
+    if (start >= s.size()) return false;
+    const long long limit = start ? -static_cast<long long>(INT_MIN) : static_cast<long long>(INT_MAX);
+    long long value = 0;
+    for (size_t i = start; i < s.size(); ++i) {
+        const unsigned char c = static_cast<unsigned char>(s[i]);
+        if (!std::isdigit(c)) return false;
+        value = value * 10 + (c - '0');
+        if (value > limit) return false;
+    }
+    out = static_cast<int>(start ? -value : value);
+    return true;
 }
 
 // Returns `s` without its leading and trailing whitespace.

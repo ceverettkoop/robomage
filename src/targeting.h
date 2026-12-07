@@ -71,10 +71,11 @@ bool is_modal(const Ability &ab);
 bool mode_choosable(const Ability &modal, size_t idx, std::shared_ptr<Orderer> orderer,
                     Zone::Ownership chooser, bool x_announced);
 
-// The most modes `def` picks (CharmNum$, default one) and the fewest: MinCharmNum$ for "choose
-// one or more" (CR 700.2), at least one, else the most.
-int charm_max_picks(const AbilityDef &def);
-int charm_min_picks(const AbilityDef &def);
+// The most modes `modal` picks (CharmNum$, default one; an expression evaluated for `chooser`, its
+// controller) and the fewest: MinCharmNum$ for "choose one or more" (CR 700.2), at least one, else
+// the most.
+int charm_max_picks(const Ability &modal, Zone::Ownership chooser);
+int charm_min_picks(const Ability &modal, Zone::Ownership chooser);
 
 // Can `modal`'s required number of different modes (charm_min_picks; any one mode when it may
 // choose the same mode more than once, CanRepeatModes$) be chosen now?
