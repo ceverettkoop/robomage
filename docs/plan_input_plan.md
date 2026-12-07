@@ -346,6 +346,13 @@ Each stage ends with `make check` green and a commit. Estimates are rough.
      their own weights barely moved. The keep term still acts.
    - Disabling plan steps in the final network changes its win rate by +0.001 ± 0.004 (1,800 matches, paired).
      So the gain over the base comes from the training, not from the plans.
+   - ~~`plan-reserve-12h-2`: 5,250 more learner steps from `plan-reserve-12h`'s final network.~~ Done. Record:
+     `docs/weight_map.md` §9, "reserve: a second run from the first run's network (plan-reserve-12h-2)".
+     - Against scripted:hard: final 0.711 (+0.034 ± 0.008 over the base, +0.021 over its start). Head to head
+       against its start: 0.512 (+0.018 ± 0.008 over the mirror).
+     - It plans less again: 0.18 plans per game at argmax, reserve share 6.7% of plan steps (start 0.28, 10.2%).
+     - Hold, release and respond units are off; keep −2.65 → −2.48. No plan ablation was run; with the first
+       run's (+0.001 ± 0.004) the gain is not attributed to the plan input.
 
 Stages 1–5 and 7–8 answer the question; stage 6 can follow the first results.
 
@@ -381,7 +388,9 @@ Stages 1–5 and 7–8 answer the question; stage 6 can follow the first results
   spell returned), the plan stays in force on it. The plan then ends at the next main phase and is counted
   `dropped`, not `cast_*`. How often this happens is not measured.
 - **Training reduced planning.** In `plan-reserve-12h` the argmax reserve share fell from 27.5% to 10% and
-  plans per game from 0.82 to 0.28 (`docs/weight_map.md` §9).
+  plans per game from 0.82 to 0.28 (`docs/weight_map.md` §9). `plan-reserve-12h-2`, twelve more hours from there,
+  took them to 6.7% and 0.18 while gaining +0.021 against scripted:hard and +0.018 head to head over its start.
+  Under sampled play the training actors still reserve at 0.42 of plan steps.
   - The plan step's probability barely moved: its mean p(reserve) went 0.545 → 0.513 on the same states. It
     stayed near 0.5 in every context measured. The argmax share is a knife-edge function of that probability.
   - The seed's hold, release and respond units went dead in the first third of the run, as the encoder drifted
