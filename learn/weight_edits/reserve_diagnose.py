@@ -27,9 +27,11 @@ in buckets 4 and 6 (never castable or never asked with the mana) and pure reacti
 with an object of the opponent's on the stack.
 
 Writes ``runs/plan-input/seed/diagnose/report_tables.md`` and ``report.json`` (``--out``: another directory).
+``--root`` reads the sets under another directory (``<root>/games/<set>``); the units' pre-activations at bucket 5
+are read only when ``<root>/units/units.json`` exists.
 
   learn/.venv/bin/python learn/weight_edits/reserve_diagnose.py [--set seeded_argmax] [--workers 3]
-      [--net runs/plan-input/seeded.pt] [--out DIR]
+      [--net runs/plan-input/seeded.pt] [--out DIR] [--root DIR]
 """
 import argparse
 import collections
@@ -332,12 +334,12 @@ def episode_steps(d):
 
 # ── pre-activations at bucket 5's decisions (CPU) ──────────────────────────────────────────────
 
-def unit_pre(keys, threads, net_path=None):
+def unit_pre(keys, threads, net_path=None, root=OUT):
     sys.path.insert(0, os.path.join(ROOT, "learn", "weight_edits"))
     import torch
     import reserve_common as R
     torch.set_num_threads(threads)
-    units = json.load(open(os.path.join(OUT, "units", "units.json")))["units"]
+    units = json.load(open(os.path.join(root, "units", "units.json")))["units"]
     net = R.load_net(net_path or R.SEEDED, "cpu")
     out = {}
     keys = sorted(set(keys))
@@ -383,8 +385,9 @@ def main():
     ap.add_argument("--limit", type=int, default=0)
     ap.add_argument("--net", default="", help="the network whose units are read at bucket 5 (default the seeded)")
     ap.add_argument("--out", default="", help="the report's directory (default OUT/diagnose)")
+    ap.add_argument("--root", default=OUT, help="the directory whose games/<set> is read (default OUT)")
     a = ap.parse_args()
-    dirs = sorted(d for d in glob.glob(os.path.join(OUT, "games", a.set, "*"))
+    dirs = sorted(d for d in glob.glob(os.path.join(a.root, "games", a.set, "*"))
                   if os.path.isdir(d) and os.path.exists(os.path.join(d, "exit.txt")))
     dirs = [d for d in dirs if any(l.startswith("PLAN ") and l.split()[5] != "0"
                                    for l in open(os.path.join(d, "match.rmlog")))]
@@ -417,7 +420,8 @@ def main():
     log("%d plans followed, %d replay errors" % (len(rows), len(errors)))
     # bucket 5: the units at the offered decisions
     keys = [o["step_key"] for r in rows if r["bucket"] == "5" for o in r["opp_offered"]]
-    pre = unit_pre(keys, 3, a.net or None) if keys else {}
+    has_units = os.path.exists(os.path.join(a.root, "units", "units.json"))
+    pre = unit_pre(keys, 3, a.net or None, a.root) if keys and has_units else {}
     for r in rows:
         for o in r["opp_offered"]:
             pr = pre.get(o["step_key"])
@@ -546,9 +550,9 @@ def write(rows, errors, stats_check, a):
            "%d plans; a decision of anyone's in the opponent's end step in %d of them." % (
                len(b6), sum(1 for r in b6 if r["decisions_any_opp_end"]))]
     for r in b6[:2]:
-        md.append("- `runs/plan-input/seed/games/%s/%s/match.rmlog`: seat %s, game %d, plan at decision %d, "
+        md.append("- `%s/games/%s/%s/match.rmlog`: seat %s, game %d, plan at decision %d, "
                   "the opponent's turn from decision %s, the plan's end %s" % (
-                      a.set, r["match"], r["seat"], r["game"], r["plan_decision"],
+                      os.path.relpath(a.root, ROOT), a.set, r["match"], r["seat"], r["game"], r["plan_decision"],
                       r["opp_start"][2] if r["opp_start"] else "?", r["end"]))
     md.append("")
     # the plan step itself

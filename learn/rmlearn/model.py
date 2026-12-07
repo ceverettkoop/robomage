@@ -49,7 +49,10 @@ step, whose turn it is, the stack's size and its top object's controller), so en
 silence what it computes, while every one of its weights trains like any other. Every plan feature is
 exactly 0 when no plan is in force. Its fresh initialisation (``direct_fresh``: ``direct_fc2`` zero)
 adds exactly 0 at every row; ``install_keep`` writes the keep rule into one unit (a row's logit gains
-``w ×`` its mana shortfall on the seat's own turn, but at the reserved card's own rows). A plan-input
+``w ×`` its mana shortfall on the seat's own turn, but at the reserved card's own rows), and
+``install_rule`` the hold, release and respond rules into one unit each, exact conjunctions of the raw
+inputs (``DIRECT_CONJUNCTIONS``: a row's logit gains ``w`` where the rule's condition holds, exactly 0
+elsewhere and at every row of a decision with no plan in force). A plan-input
 checkpoint without the block loads with it fresh, or, when it holds a keep strength
 ``pointer.keep_weight`` (a scalar), with the keep rule installed at that strength
 (``PointerHead._load_from_state_dict``).
@@ -475,7 +478,12 @@ class PointerHead(nn.Module):
     def direct_hidden(self, tok_type, tok_num, tok_cat, tok_mask, act_tok, act_mask, rel, rel_mask):
         """[B, A, DIRECT_UNITS] f32: the direct block's hidden units (ReLU of ``direct_fc1``) at each row,
         computed with elementwise products so autocast keeps them in f32."""
-        f = self.direct_inputs(tok_type, tok_num, tok_cat, tok_mask, act_tok, act_mask, rel, rel_mask)
+        return self.direct_units(self.direct_inputs(tok_type, tok_num, tok_cat, tok_mask, act_tok, act_mask, rel,
+                                                    rel_mask))
+
+    def direct_units(self, f):
+        """[..., DIRECT_UNITS] f32: the direct block's hidden units over raw inputs `f`
+        ([..., len(``DIRECT_FEATURES``)])."""
         pre = (f.unsqueeze(-2) * self.direct_fc1.weight.float()).sum(-1) + self.direct_fc1.bias.float()
         return torch.relu(pre)
 
@@ -528,6 +536,14 @@ DIRECT_SEED = 0x5eed
 # to ±3, docs/featurizer.md §3.8).
 KEEP_UNIT = 0
 KEEP_GATE = 8.0
+# The conjunction rules (install_rule): per rule its unit, the raw inputs that must be 1 and those that
+# must be 0. Every one includes casts_reserved, so each is exactly 0 with no plan in force.
+DIRECT_CONJUNCTIONS = {
+    "hold": (1, ("plan_own_turn", "casts_reserved", "stack_empty"), ()),      # own turn, empty stack
+    "release": (2, ("casts_reserved", "step:END_STEP"), ("own_turn",)),       # the opponent's end step
+    "respond": (3, ("casts_reserved", "stack_top_opp"), ()),                  # over an opponent's object
+}
+DIRECT_RULE_UNITS = dict({"keep": KEEP_UNIT}, **{k: v[0] for k, v in DIRECT_CONJUNCTIONS.items()})
 
 
 def direct_fresh():
@@ -553,23 +569,52 @@ def direct_state(keep=None):
     return block
 
 
-def install_keep(block, weight: float, unit: int = KEEP_UNIT):
-    """Writes the keep rule at strength `weight` into hidden unit `unit` of `block` (a dict of the direct
-    block's four tensors by ``direct_fc*`` name, changed in place): the unit is
-    relu(shortfall − G·(1 − plan_own_turn) − G·casts_reserved), G = ``KEEP_GATE``, its output weight
-    `weight`. The row's logit gains `weight` × its mana shortfall on the seat's own turn while a plan is
-    in force, 0 at the reserved card's own rows (its margin counts the card's mana twice) and at every
-    row of a decision without a plan."""
+def direct_rule_pattern(name: str):
+    """({raw input: first-layer weight}, bias) of rule `name`'s unit as its installer writes it (the inputs
+    not named 0): ``keep`` (``install_keep``) or a conjunction of ``DIRECT_CONJUNCTIONS``: +1 on each input
+    that must be 1, −1 on each that must be 0, bias 1 − (the number that must be 1). Over inputs in {0, 1}
+    a conjunction's pre-activation is an integer, 1 exactly where the condition holds and at most 0
+    elsewhere, so its ReLU is the condition's indicator."""
+    if name == "keep":
+        return {"shortfall": 1.0, "plan_own_turn": KEEP_GATE, "casts_reserved": -KEEP_GATE}, -KEEP_GATE
+    _, pos, neg = DIRECT_CONJUNCTIONS[name]
+    return dict({k: 1.0 for k in pos}, **{k: -1.0 for k in neg}), 1.0 - len(pos)
+
+
+def install_direct_unit(block, unit: int, row: dict, bias: float, weight: float):
+    """Writes one hidden unit of `block` (a dict of the direct block's four tensors by ``direct_fc*`` name,
+    changed in place): its ``direct_fc1`` row `row` ({raw input: weight}, the others 0), its bias `bias`,
+    its output weight `weight`."""
     names = DIRECT_FEATURES
     w1 = torch.zeros(len(names), dtype=block["direct_fc1.weight"].dtype)
-    w1[names.index("shortfall")] = 1.0
-    w1[names.index("plan_own_turn")] = KEEP_GATE
-    w1[names.index("casts_reserved")] = -KEEP_GATE
+    for k, v in row.items():
+        w1[names.index(k)] = float(v)
     with torch.no_grad():
         block["direct_fc1.weight"][unit] = w1.to(block["direct_fc1.weight"].device)
-        block["direct_fc1.bias"][unit] = -KEEP_GATE
+        block["direct_fc1.bias"][unit] = float(bias)
         block["direct_fc2.weight"][0, unit] = float(weight)
     return block
+
+
+def install_keep(block, weight: float, unit: int = KEEP_UNIT):
+    """Writes the keep rule at strength `weight` into hidden unit `unit` of `block` (``install_direct_unit``):
+    the unit is relu(shortfall − G·(1 − plan_own_turn) − G·casts_reserved), G = ``KEEP_GATE``, its output
+    weight `weight`. The row's logit gains `weight` × its mana shortfall on the seat's own turn while a plan
+    is in force, 0 at the reserved card's own rows (its margin counts the card's mana twice) and at every
+    row of a decision without a plan."""
+    row, bias = direct_rule_pattern("keep")
+    return install_direct_unit(block, unit, row, bias, weight)
+
+
+def install_rule(block, name: str, weight: float):
+    """Writes conjunction rule `name` of ``DIRECT_CONJUNCTIONS`` at strength `weight` into its unit of
+    `block` (``direct_rule_pattern``, ``install_direct_unit``): a row's logit gains `weight` where the
+    rule's condition holds and exactly 0 elsewhere, at every row of a decision without a plan included.
+    hold: the row acts with the reserved card on the seat's own turn with an empty stack; release: it acts
+    with it in the opponent's end step; respond: it acts with it while the stack's top object is the
+    opponent's."""
+    row, bias = direct_rule_pattern(name)
+    return install_direct_unit(block, DIRECT_CONJUNCTIONS[name][0], row, bias, weight)
 
 
 def direct_block(head):

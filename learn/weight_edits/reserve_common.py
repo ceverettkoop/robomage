@@ -78,10 +78,10 @@ def json_safe(o):
 
 # ── the recorded sets ────────────────────────────────────────────────────────────────────────
 
-def match_dirs(name):
-    """The finished matches of set `name` (``exit.txt`` 0)."""
+def match_dirs(name, root=OUT):
+    """The finished matches of set `name` under `root` (``<root>/games/<name>``; ``exit.txt`` 0)."""
     out = []
-    for d in sorted(glob.glob(os.path.join(OUT, "games", name, "*"))):
+    for d in sorted(glob.glob(os.path.join(root, "games", name, "*"))):
         e = os.path.join(d, "exit.txt")
         if os.path.isdir(d) and os.path.exists(e) and open(e).read().strip() == "0":
             out.append(d)
@@ -92,12 +92,12 @@ def fold(match_dir):
     return zlib.crc32(os.path.basename(match_dir).encode()) % FOLDS
 
 
-def episode_files(name, split="all", drop_capped=False):
-    """The episodes of set `name`: ``fit`` (matches of folds 1-4), ``held`` (fold 0) or ``all``; with `drop_capped`
-    not those of games ended by the per-game decision cap (``end_reason`` cap, as the learner drops them: a capped
-    game is mostly a loop of near-identical decisions)."""
+def episode_files(name, split="all", drop_capped=False, root=OUT):
+    """The episodes of set `name` (under `root`, ``match_dirs``): ``fit`` (matches of folds 1-4), ``held`` (fold 0)
+    or ``all``; with `drop_capped` not those of games ended by the per-game decision cap (``end_reason`` cap, as the
+    learner drops them: a capped game is mostly a loop of near-identical decisions)."""
     out = []
-    for d in match_dirs(name):
+    for d in match_dirs(name, root):
         f = fold(d)
         if split == "fit" and f == 0 or split == "held" and f != 0:
             continue

@@ -1013,7 +1013,10 @@ handshake JSON, the shared region, request / response layouts.
   direct block, `model.install_keep`), `reserve_check.py` the exact,
   plan-step, learner and game checks, `reserve_diagnose.py` each plan followed to its end, `reserve_keep.py`
   the keep rule's flips, the release unit at end steps and the report; `reserve_common.py` shared; outputs
-  under `runs/plan-input/`); datasets, fitted units and edited
+  under `runs/plan-input/`); the second seed, `reserve_direct.py` with `reserve_direct.json` (hold, release
+  and respond written into the direct block of `plan-reserve-12h-2`'s final network, `model.install_rule`:
+  the grid's networks, the chosen one as `seeded2.pt`, the exact check and the report; outputs under
+  `runs/plan-input/seed2/`); datasets, fitted units and edited
   networks stay under `runs/weight-edits/` (git-ignored); results go into `docs/weight_map.md` §9
 
 **Python (`python/`, stdlib only)**

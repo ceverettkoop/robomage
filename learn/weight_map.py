@@ -1088,7 +1088,8 @@ def build(args):
 
 def direct_section(md, J, sd, st):
     """§6.2.1: the pointer head's direct block (``model.PointerHead.direct_fc1`` / ``direct_fc2``), a row per unit
-    with its strongest inputs; the keep rule's unit (``model.install_keep``) read against its pattern."""
+    with its strongest inputs; the rule units (keep, ``model.install_keep``; hold, release and respond,
+    ``model.install_rule``) read against their patterns (``model.direct_rule_pattern``)."""
     W1, b1 = sd["pointer.direct_fc1.weight"], sd["pointer.direct_fc1.bias"]
     w2 = sd["pointer.direct_fc2.weight"][0]
     names = M.DIRECT_FEATURES
@@ -1100,30 +1101,47 @@ def direct_section(md, J, sd, st):
               "them). Raw inputs nonzero on the sampled rows: %s." % (len(names), ", ".join(
                   "`%s` %.0f%%" % (n_, 100 * float(st["direct_feat"][i]) / rows_n) for i, n_ in enumerate(names))))
     md.append("")
-    k = M.KEEP_UNIT
-    keep_pattern = {i: 0.0 for i in range(len(names))}
-    keep_pattern.update({names.index("shortfall"): 1.0, names.index("plan_own_turn"): M.KEEP_GATE,
-                         names.index("casts_reserved"): -M.KEEP_GATE})
-    dev = max(abs(float(W1[k, i]) - v) for i, v in keep_pattern.items())
-    dev = max(dev, abs(float(b1[k]) + M.KEEP_GATE))
-    md.append("The keep rule (`model.install_keep`) is unit %d: relu(shortfall − %g·(1 − plan_own_turn) − %g·casts_reserved) "
-              "at strength `direct_fc2` %+.4f; its first-layer weights are %.4g at most from the installed pattern."
-              % (k, M.KEEP_GATE, M.KEEP_GATE, float(w2[k]), dev))
+    md.append("The rule units, each read against the pattern its installer writes (`model.direct_rule_pattern`): keep "
+              "(`model.install_keep`), and hold, release and respond (`model.install_rule`: exact conjunctions of 0/1 "
+              "inputs, 1 where the condition holds and 0 elsewhere while the first-layer weights keep the pattern).")
     md.append("")
+    conditions = {"keep": "relu(shortfall − %g·(1 − plan_own_turn) − %g·casts_reserved): the row's mana shortfall on "
+                          "the seat's own turn, not at the reserved card's own rows" % (M.KEEP_GATE, M.KEEP_GATE),
+                  "hold": "plan_own_turn ∧ casts_reserved ∧ stack_empty",
+                  "release": "casts_reserved ∧ step:END_STEP ∧ ¬own_turn",
+                  "respond": "casts_reserved ∧ stack_top_opp"}
+    rule_rows, rules = [], {}
+    for rule, k in M.DIRECT_RULE_UNITS.items():
+        row, bias = M.direct_rule_pattern(rule)
+        pattern = torch.zeros(len(names))
+        for n_, v in row.items():
+            pattern[names.index(n_)] = v
+        dev = max(float((W1[k] - pattern).abs().max()), abs(float(b1[k]) - bias))
+        on = float(st["direct_on"][k]) / rows_n
+        # A unit whose output weight is 0 and whose first layer is not the pattern was never installed (fresh).
+        state = "not installed" if float(w2[k]) == 0.0 and dev > 1e-3 else "installed"
+        rule_rows.append((rule, k, conditions[rule], state, "%+.4f" % float(w2[k]), "%.4g" % dev, "%.2f%%" % (100 * on)))
+        rules[rule] = {"unit": k, "state": state, "strength": round(float(w2[k]), 5), "pattern_deviation": round(dev, 6),
+                       "active_on": round(on, 6)}
+    md.append(table(["rule", "unit", "condition", "state", "strength (`direct_fc2`)", "first layer and bias: largest deviation "
+                     "from the pattern", "active on (sampled rows)"], rule_rows))
+    md.append("")
+    named = {k: r for r, k in M.DIRECT_RULE_UNITS.items()}
     rows = []
     units = []
     for j in range(W1.shape[0]):
         top = sorted(range(len(names)), key=lambda i: -abs(float(W1[j, i])))[:4]
         on = float(st["direct_on"][j]) / rows_n
         eff = float(st["direct_effect"][j]) / max(st["decisions"], 1)
-        rows.append((j, "%+.4f" % float(w2[j]), "%.0f%%" % (100 * on), "%.4f" % eff, "%+.3f" % float(b1[j]),
-                     ", ".join("`%s` %+.3f" % (names[i], float(W1[j, i])) for i in top)))
-        units.append({"unit": j, "fc2": round(float(w2[j]), 5), "bias": round(float(b1[j]), 5), "active_on": round(on, 4),
+        rows.append((j, named.get(j, "—"), "%+.4f" % float(w2[j]), "%.0f%%" % (100 * on), "%.4f" % eff,
+                     "%+.3f" % float(b1[j]), ", ".join("`%s` %+.3f" % (names[i], float(W1[j, i])) for i in top)))
+        units.append({"unit": j, "rule": named.get(j), "fc2": round(float(w2[j]), 5), "bias": round(float(b1[j]), 5), "active_on": round(on, 4),
                       "effect": round(eff, 5), "fc1": {names[i]: round(float(W1[j, i]), 5) for i in range(len(names))}})
-    md.append(table(["unit", "`direct_fc2`", "active on", "mean |effect|", "bias", "strongest inputs"], rows))
+    md.append(table(["unit", "rule", "`direct_fc2`", "active on", "mean |effect|", "bias", "strongest inputs"], rows))
     md.append("")
     J["direct_units"] = units
-    J["direct_keep"] = {"unit": k, "strength": round(float(w2[k]), 5), "pattern_deviation": round(dev, 6)}
+    J["direct_rules"] = rules
+    J["direct_keep"] = rules["keep"]
 
 
 def main():

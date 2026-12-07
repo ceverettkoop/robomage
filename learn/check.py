@@ -21,7 +21,9 @@ without the relations refused, the head reading the source token, gradients at t
 TorchScript, ``.pt2`` and ONNX exports with them against the network); the plan input (with
 ``--engine-dir``: the plan spec's sizes, the network widened bit for bit the source's with and without a
 plan in force, its exports on the plan spec; the pointer head's direct block: fresh, migrated from a keep
-strength, its raw inputs against the spec read by hand, the keep rule installed, gradients, exports); the seen-card mask
+strength, its raw inputs against the spec read by hand, the keep rule and the hold, release and respond
+rules installed (exact conjunctions: unchanged without a plan, over every 0/1 input combination), gradients,
+exports); the seen-card mask
 (an unseen card's folded row is its features plus ``unknown_id``, marking it seen changes that row
 alone, training's marking moves no output, the mask through a checkpoint and the exports); model
 compatibility (``spec.check_compatible``: a checkpoint loads on tables with a card appended and
@@ -616,8 +618,8 @@ def check_direct_block(args, wide, pt, sd, xs, sp, prefix):
     (``pointer.keep_weight``) with the keep rule installed at it; its raw inputs equal to ones recomputed here
     from the spec by name, the plan features exactly 0 without a plan; with the keep rule installed at -1.5 the
     logits of decisions with no plan in force bit for bit unchanged and the others moved by exactly -1.5 × the
-    shortfall on the seat's own turn but at the reserved card's own rows; gradients reaching both layers; the
-    exports against eager."""
+    shortfall on the seat's own turn but at the reserved card's own rows; the hold, release and respond rules
+    (``check_direct_rules``); gradients reaching both layers; the exports against eager."""
     fresh = M.direct_fresh()
     names = M.DIRECT_PARAMS
     ok(all(torch.equal(sd[k], fresh[k[len("pointer."):]]) for k in names) and
@@ -654,6 +656,7 @@ def check_direct_block(args, wide, pt, sd, xs, sp, prefix):
        torch.allclose(moved, (-1.5 * gate).masked_fill(~act, 0), atol=1e-4),
        "direct block: with keep at -1.5 the logits without a plan unchanged, with one moved by -1.5 × the gate "
        "(max diff %.3g)" % maxdiff(moved, (-1.5 * gate).masked_fill(~act, 0)))
+    counts = check_direct_rules(wide, xs, hand, before, gate)
     wide.train()
     wide.zero_grad()
     out = wide(*xs[2])
@@ -669,11 +672,98 @@ def check_direct_block(args, wide, pt, sd, xs, sp, prefix):
         for fmt, p in paths.items():
             r = E.load(p)(*xs[2])
             d = max(maxdiff(r[0], eager[0]), maxdiff(r[1], eager[1]))
-            ok(d <= 1e-4, "direct block: the %s export with keep at -1.5 vs eager: %.3g" % (fmt, d))
+            ok(d <= 1e-4, "direct block: the %s export with keep and the rules installed vs eager: %.3g" % (fmt, d))
     info("direct block: %d rows with a keep gate over %d decisions with a plan in force (%d of the reserved card's "
-         "own rows left out); |grad| fc1 %.3g, fc2 %.3g"
-         % (int((gate > 0).sum()), int((hand[:, 0, M.DIRECT_FEATURES.index("plan")] > 0).sum()), own_rows,
+         "own rows left out); rule rows %s; |grad| fc1 %.3g, fc2 %.3g"
+         % (int((gate > 0).sum()), int((hand[:, 0, M.DIRECT_FEATURES.index("plan")] > 0).sum()), own_rows, counts,
             float(g1.abs().max()), float(g2.abs().max())))
+
+
+# The hold, release and respond rules' conditions over the raw inputs, written here independently of
+# model.DIRECT_CONJUNCTIONS (the inputs are 0 or 1).
+RULE_CONDITIONS = {
+    "hold": lambda f: f["plan_own_turn"] * f["casts_reserved"] * f["stack_empty"],
+    "release": lambda f: f["casts_reserved"] * f["step:END_STEP"] * (1 - f["own_turn"]),
+    "respond": lambda f: f["casts_reserved"] * f["stack_top_opp"],
+}
+RULE_TEST_WEIGHTS = {"hold": -1.25, "release": 0.75, "respond": 0.5}
+
+
+def rule_conditions(f):
+    """{rule: [...] 0/1}: each rule's condition at raw inputs `f` ([..., len(M.DIRECT_FEATURES)])."""
+    cols = {k: f[..., i] for i, k in enumerate(M.DIRECT_FEATURES)}
+    return {r: c(cols) for r, c in RULE_CONDITIONS.items()}
+
+
+def every_binary_input(n_random=3, seed=0):
+    """[N, len(M.DIRECT_FEATURES)] raw inputs: every combination of the 0/1 inputs (plan and its own-turn
+    flag, casts_reserved, pass, the step one-hot or none, own_turn, stack_empty, stack_top_opp), each
+    `n_random` times with random values of the continuous ones (shortfall, surplus, plan_age, stack_size)."""
+    names = M.DIRECT_FEATURES
+    flags = ("plan_own_turn", "casts_reserved", "pass", "own_turn", "stack_empty", "stack_top_opp")
+    steps = [None] + ["step:" + s for s in M.DIRECT_STEPS]
+    gen = torch.Generator().manual_seed(seed)
+    rows = []
+    for plan in (0, 1):
+        for bits in range(1 << len(flags)):
+            for st in steps:
+                for _ in range(n_random):
+                    f = torch.zeros(len(names))
+                    for j, k in enumerate(flags):
+                        f[names.index(k)] = float((bits >> j) & 1)
+                    if not plan:   # the plan features are 0 with no plan in force
+                        for k in M.DIRECT_PLAN_FEATURES:
+                            f[names.index(k)] = 0.0
+                    else:
+                        f[names.index("plan")] = 1.0
+                        for k in ("shortfall", "surplus", "plan_age"):
+                            f[names.index(k)] = float(torch.rand(1, generator=gen)) * 20
+                    f[names.index("stack_size")] = float(torch.rand(1, generator=gen)) * 3
+                    if st is not None:
+                        f[names.index(st)] = 1.0
+                    rows.append(f)
+    return torch.stack(rows)
+
+
+def check_direct_rules(wide, xs, hand, before, gate):
+    """The hold, release and respond rules (``M.install_rule``) installed beside keep at -1.5 at the
+    strengths of ``RULE_TEST_WEIGHTS``: the logits of decisions with no plan in force bit for bit
+    unchanged and the others moved by exactly keep's term plus each rule's strength where its condition
+    (``RULE_CONDITIONS``) holds; over every combination of the 0/1 raw inputs each rule's unit equal to its
+    condition exactly (0 where it fails, with no plan in force included), and gradients reaching each rule
+    unit's ``direct_fc1`` row and ``direct_fc2`` weight. Returns the rule rows per rule in the plan decisions."""
+    act = xs[2][9]
+    cond = rule_conditions(hand)
+    want = -1.5 * gate + sum(w * cond[r] for r, w in RULE_TEST_WEIGHTS.items())
+    with torch.no_grad():
+        for r, w in RULE_TEST_WEIGHTS.items():
+            M.install_rule(M.direct_block(wide.pointer), r, w)
+        after = [wide(*x)["logits"] for x in xs[1:]]
+    moved = (after[1] - before[1]).masked_fill(~act, 0)
+    ok(torch.equal(after[0], before[0]) and torch.allclose(moved, want.masked_fill(~act, 0), atol=1e-4),
+       "direct block: hold, release and respond at %s with keep: the logits without a plan unchanged, with one "
+       "moved by keep's term plus each rule's strength where its condition holds (max diff %.3g)"
+       % (RULE_TEST_WEIGHTS, maxdiff(moved, want.masked_fill(~act, 0))))
+    f = every_binary_input()
+    units = M.DIRECT_RULE_UNITS
+    with torch.no_grad():
+        h = wide.pointer.direct_units(f)
+    ec = rule_conditions(f)
+    noplan = f[:, M.DIRECT_FEATURES.index("plan")] == 0
+    ok(all(torch.equal(h[:, units[r]], ec[r]) for r in RULE_CONDITIONS) and
+       all(float(ec[r].sum()) > 0 for r in RULE_CONDITIONS) and
+       float(h[noplan][:, [units[r] for r in RULE_CONDITIONS]].abs().max()) == 0.0,
+       "direct block: over %d raw inputs (every 0/1 combination) each rule unit is its condition exactly, 0 "
+       "with no plan in force" % f.shape[0])
+    w2 = wide.pointer.direct_fc2.weight
+    wide.zero_grad()
+    out = (wide.pointer.direct_units(f) * w2[0]).sum(-1)
+    (out * torch.randn(out.shape, generator=torch.Generator().manual_seed(1))).sum().backward()
+    g1, g2 = wide.pointer.direct_fc1.weight.grad, w2.grad
+    ok(all(float(g1[units[r]].abs().max()) > 0 and float(g2[0, units[r]].abs()) > 0 for r in RULE_CONDITIONS),
+       "direct block: gradients reach each rule unit's direct_fc1 row and direct_fc2 weight")
+    wide.zero_grad()
+    return {r: int((cond[r] > 0).sum()) for r in RULE_CONDITIONS}
 
 
 def check_seen(args, tables, model, x):

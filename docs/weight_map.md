@@ -14,7 +14,7 @@ Per-position detail (every numeric column, categorical row, card id, relation bi
 | run | `runs/plan-reserve-12h-2` |
 | checkpoint | `runs/plan-reserve-12h-2/ckpt/rnad-final.pt` (sha256 `91c6d3ecdf89a517…`) |
 | learner step / policy version | 5,251 / 5,250 |
-| network | d 192, 4 heads of 48, 4 layers, feed-forward 768, pointer links on; 5,095,268 parameters |
+| network | d 192, 4 heads of 48, 4 layers, feed-forward 768, pointer links on; 5,095,684 parameters |
 | layout | spec `e3ee29e61f3f24b4`, layout `e3a65b1f5306272f`, vocab `05fe7908d19d06f1`, tables `03f9f30585b44bd7` |
 | sample | 16,389 decisions (67,379 menu rows, 2,589,067 tokens) from 120 recent self-play episodes, every decision, seed 0 |
 | compared with | `runs/plan-reserve-12h/final-model.pt` |
@@ -68,11 +68,14 @@ Per-position detail (every numeric column, categorical row, card id, relation bi
 | `summary.score.bias` | 1 | 1 | 1 |  | 0.8% |
 | `summary.mix.weight` | 192×384 | 73,728 | d × [mean, pool] of d each |  | 11.0% |
 | `summary.mix.bias` | 192 | 192 | d |  | 10.5% |
-| `pointer.keep_weight` |  | 1 |  |  | 6.3% |
 | `pointer.fc1.weight` | 192×1152 | 221,184 | hidden unit × column blocks `row`, `g`, `row·g`, `src`, `ctx`, `src·ctx` of 192 each | 160 live, 10 faint, 22 off | 1.3% |
 | `pointer.fc1.bias` | 192 | 192 | hidden unit |  | 0.1% |
 | `pointer.fc2.weight` | 1×192 | 192 | 1 × hidden unit | a row's logit | 3.4% |
 | `pointer.fc2.bias` | 1 | 1 | 1 | the same for every row of a decision: no effect on the policy | 1.9% |
+| `pointer.direct_fc1.weight` | 16×24 | 384 | direct unit × raw input (§6.2.1) | reads the featurized inputs, no learned weight before it | 0.0% |
+| `pointer.direct_fc1.bias` | 16 | 16 | direct unit |  | 0.0% |
+| `pointer.direct_fc2.weight` | 1×16 | 16 | 1 × direct unit | added to a row's logit | 6.3% |
+| `pointer.direct_fc2.bias` | 1 | 1 | 1 | the same for every row of a decision: no effect on the policy | n/a |
 | `value.fc1.weight` | 192×192 | 36,864 | hidden unit × d (reads `g`) | 163 live, 18 faint, 11 off | 13.8% |
 | `value.fc1.bias` | 192 | 192 | hidden unit |  | 7.4% |
 | `value.fc2.weight` | 1×192 | 192 | 1 × hidden unit | the value before tanh | 14.2% |
@@ -546,6 +549,38 @@ All 192 units in the JSON's `pointer_units`. The same by action category: a cate
 | CHOOSE_REPLACEMENT | 26 | -0.00 | 130 +0.00, 122 +0.00, 16 +0.00 | 147 -0.00, 162 -0.00, 144 -0.00 |
 | EXILE_FROM_YARD | 20 | +0.00 | 144 +0.00, 16 +0.00, 70 +0.00 | 54 -0.00, 96 -0.00, 191 -0.00 |
 
+#### 6.2.1 The direct block (`pointer.direct_fc1`, `pointer.direct_fc2`)
+
+A row's logit also gains `direct_fc2 · relu(direct_fc1 · f + b1) + b2`, `f` the row's 24 raw inputs (`model.DIRECT_FEATURES`: read from the featurized tensors by fixed index code, so no encoder change moves them). Raw inputs nonzero on the sampled rows: `shortfall` 2%, `surplus` 0%, `plan` 8%, `plan_own_turn` 7%, `plan_age` 7%, `casts_reserved` 1%, `pass` 13%, `step:UNTAP` 2%, `step:UPKEEP` 5%, `step:DRAW` 5%, `step:FIRST_MAIN` 48%, `step:BEGIN_COMBAT` 2%, `step:DECLARE_ATTACKERS` 8%, `step:DECLARE_BLOCKERS` 2%, `step:FIRST_STRIKE_DAMAGE` 0%, `step:COMBAT_DAMAGE` 16%, `step:END_OF_COMBAT` 1%, `step:SECOND_MAIN` 9%, `step:END_STEP` 1%, `step:CLEANUP` 0%, `own_turn` 81%, `stack_empty` 66%, `stack_size` 34%, `stack_top_opp` 3%.
+
+The rule units, each read against the pattern its installer writes (`model.direct_rule_pattern`): keep (`model.install_keep`), and hold, release and respond (`model.install_rule`: exact conjunctions of 0/1 inputs, 1 where the condition holds and 0 elsewhere while the first-layer weights keep the pattern).
+
+| rule | unit | condition | state | strength (`direct_fc2`) | first layer and bias: largest deviation from the pattern | active on (sampled rows) |
+|---|---|---|---|---|---|---|
+| keep | 0 | relu(shortfall − 8·(1 − plan_own_turn) − 8·casts_reserved): the row's mana shortfall on the seat's own turn, not at the reserved card's own rows | installed | -2.4825 | 0 | 0.94% |
+| hold | 1 | plan_own_turn ∧ casts_reserved ∧ stack_empty | not installed | +0.0000 | 1.959 | 3.91% |
+| release | 2 | casts_reserved ∧ step:END_STEP ∧ ¬own_turn | not installed | +0.0000 | 1.046 | 29.80% |
+| respond | 3 | casts_reserved ∧ stack_top_opp | not installed | +0.0000 | 1.189 | 89.91% |
+
+| unit | rule | `direct_fc2` | active on | mean |effect| | bias | strongest inputs |
+|---|---|---|---|---|---|---|
+| 0 | keep | -2.4825 | 1% | 0.0508 | -8.000 | `plan_own_turn` +8.000, `casts_reserved` -8.000, `shortfall` +1.000, `surplus` +0.000 |
+| 1 | hold | +0.0000 | 4% | 0.0000 | -0.041 | `surplus` +0.204, `casts_reserved` +0.182, `plan_own_turn` -0.180, `plan_age` -0.179 |
+| 2 | release | +0.0000 | 30% | 0.0000 | -0.021 | `stack_empty` -0.190, `step:DECLARE_BLOCKERS` +0.177, `step:CLEANUP` +0.177, `step:SECOND_MAIN` +0.175 |
+| 3 | respond | +0.0000 | 90% | 0.0000 | +0.025 | `step:COMBAT_DAMAGE` -0.203, `plan_age` +0.197, `plan` -0.191, `casts_reserved` -0.189 |
+| 4 | — | +0.0000 | 96% | 0.0000 | +0.124 | `plan` -0.203, `own_turn` +0.195, `step:BEGIN_COMBAT` -0.180, `stack_empty` +0.153 |
+| 5 | — | +0.0000 | 76% | 0.0000 | -0.146 | `surplus` +0.203, `plan_age` +0.194, `step:END_OF_COMBAT` +0.188, `step:CLEANUP` -0.186 |
+| 6 | — | +0.0000 | 23% | 0.0000 | +0.041 | `step:DECLARE_ATTACKERS` +0.172, `stack_empty` -0.171, `step:COMBAT_DAMAGE` -0.165, `step:END_STEP` -0.138 |
+| 7 | — | +0.0000 | 48% | 0.0000 | -0.016 | `step:END_OF_COMBAT` -0.201, `step:DECLARE_ATTACKERS` +0.200, `stack_top_opp` +0.197, `step:FIRST_MAIN` -0.184 |
+| 8 | — | +0.0000 | 65% | 0.0000 | -0.153 | `step:BEGIN_COMBAT` +0.201, `step:END_OF_COMBAT` -0.193, `step:DECLARE_ATTACKERS` -0.171, `surplus` +0.157 |
+| 9 | — | +0.0000 | 88% | 0.0000 | +0.041 | `plan` -0.203, `pass` -0.202, `step:CLEANUP` +0.197, `stack_size` +0.186 |
+| 10 | — | +0.0000 | 3% | 0.0000 | -0.183 | `step:END_OF_COMBAT` +0.202, `step:DRAW` -0.200, `plan` -0.200, `step:DECLARE_BLOCKERS` +0.171 |
+| 11 | — | +0.0000 | 52% | 0.0000 | -0.065 | `step:DRAW` +0.199, `plan_age` -0.197, `stack_empty` +0.182, `step:UNTAP` +0.180 |
+| 12 | — | +0.0000 | 59% | 0.0000 | -0.051 | `step:DRAW` +0.201, `step:END_OF_COMBAT` +0.199, `step:END_STEP` -0.192, `stack_empty` +0.186 |
+| 13 | — | +0.0000 | 42% | 0.0000 | -0.180 | `own_turn` +0.186, `casts_reserved` -0.179, `plan_age` +0.178, `step:UPKEEP` -0.165 |
+| 14 | — | +0.0000 | 99% | 0.0000 | +0.118 | `step:COMBAT_DAMAGE` -0.200, `step:UNTAP` -0.192, `step:FIRST_STRIKE_DAMAGE` +0.189, `stack_top_opp` -0.187 |
+| 15 | — | +0.0000 | 84% | 0.0000 | -0.077 | `step:DECLARE_ATTACKERS` -0.190, `step:SECOND_MAIN` +0.188, `step:COMBAT_DAMAGE` +0.174, `step:DECLARE_BLOCKERS` +0.167 |
+
 ### 6.3 Value head (`value.*`)
 
 `value = tanh(fc2 · gelu(fc1 · g + b1) + b2)`. Play at argmax or by sampling never reads the value; it matters to training and to the workbench's displays. Hidden units (192): 163 live, 18 faint, 11 off.
@@ -580,18 +615,18 @@ A linear map fitted on four fifths of the sampled decisions and scored on the re
 
 | fact | read from | held-out accuracy | most common class | rows scored |
 |---|---|---|---|---|
-| the step (13 classes) | summary `g` | 0.615 | 0.499 | 3,278 |
-| the step (13 classes) | a menu row's token | 0.800 | 0.485 | 8,092 |
-| whose turn it is | summary `g` | 0.889 | 0.856 | 3,278 |
-| whose turn it is | a menu row's token | 0.931 | 0.811 | 8,030 |
-| whether the stack is empty | summary `g` | 0.721 | 0.677 | 3,278 |
-| whether the stack is empty | a menu row's token | 0.910 | 0.660 | 8,025 |
-| the row's action category | a menu row's token | 0.999 | 0.135 | 8,062 |
-| the row's card is instant | a menu row's token | 0.965 | 0.846 | 8,096 |
+| the step (13 classes) | summary `g` | 0.614 | 0.499 | 3,278 |
+| the step (13 classes) | a menu row's token | 0.808 | 0.480 | 8,048 |
+| whose turn it is | summary `g` | 0.891 | 0.856 | 3,278 |
+| whose turn it is | a menu row's token | 0.927 | 0.812 | 8,102 |
+| whether the stack is empty | summary `g` | 0.720 | 0.677 | 3,278 |
+| whether the stack is empty | a menu row's token | 0.908 | 0.662 | 8,087 |
+| the row's action category | a menu row's token | 0.999 | 0.134 | 8,025 |
+| the row's card is instant | a menu row's token | 0.967 | 0.850 | 8,030 |
 | the row's card is instant | the row's source object (`src`) | 1.000 | 0.871 | 7,703 |
-| the row's card is creature | a menu row's token | 0.943 | 0.741 | 8,084 |
-| the row's card is creature | the row's source object (`src`) | 0.996 | 0.716 | 7,703 |
-| the row's card is land | a menu row's token | 0.976 | 0.706 | 8,052 |
+| the row's card is creature | a menu row's token | 0.943 | 0.742 | 8,066 |
+| the row's card is creature | the row's source object (`src`) | 0.997 | 0.716 | 7,703 |
+| the row's card is land | a menu row's token | 0.973 | 0.707 | 8,074 |
 | the row's card is land | the row's source object (`src`) | 1.000 | 0.684 | 7,703 |
 
 ## 8. Changes since the previous snapshot
@@ -754,6 +789,7 @@ states under `<out>/locate/<name>`. `wedit_check.py class | hold | smoke` are th
 
 | date | snapshot | name | edit | measured |
 |---|---|---|---|---|
+| 2026-12-07 | plan-reserve-12h-2 final | `seeded2` (`runs/plan-input/seeded2.pt`) | hold −6, release +6, respond +3 in the pointer head's direct block (units 1–3, exact conjunctions of raw inputs, `model.install_rule`), keep left at −2.4825; below, "`reserve`: the rules in the direct block" | bit-identical without a plan on 60,000 decisions; against the unseeded network +0.001 ± 0.001 (2,408 matches, argmax, paired); end step or response, counted plans: sampled 16.7 → 36.2%, argmax 33.0 → 55.4%; argmax reserve share 6.5% (unchanged) |
 | 2026-12-06 | plan-reserve-12h final | `noplan` (`runs/weight-edits/plan-reserve-12h/`) | plan steps disabled: the plan option's kind RESERVE row of `cat_emb` moved (|δ| 50) so every candidate is ≥ 8 logits below none; below, "`reserve`: training from the seed" | reserves at 0 of 2,861 held-out plan steps; bit-identical to the final export on 23,799 other decisions; against scripted:hard +0.001 ± 0.004 over the final network (1,800 matches, paired): its plans are worth nothing measurable |
 | 2026-12-07 | plan-reserve-12h final | — | training on: `plan-reserve-12h-2`, 5,250 more learner steps of R-NaD; below, "`reserve`: a second run from the first run's network" | against scripted:hard 0.711 (+0.034 ± 0.008 over the base, +0.021 over its start), against its start 0.512 (+0.018 ± 0.008); plans per game 0.28 → 0.18, argmax reserve share 10.2 → 6.7%; hold, release and respond units off, choose and class tilt live; keep −2.65 → −2.48; no plan ablation |
 | 2026-12-06 | `seeded` | — | training on from the seed: `plan-reserve-12h`, 5,250 learner steps of R-NaD; no control run | against scripted:hard 0.690 (+0.013 ± 0.007 over the base), against the base 0.507 (+0.013 ± 0.008); plans per game 0.82 → 0.28, argmax reserve share 27.5 → 10.2%; end step or response 46.7 → 35.0% of counted plans, end step 95 → 0; hold, release and respond units dead from step 1,750 (encoder drift, their weights unchanged), keep −3 → −2.65 and still acting |
@@ -1242,3 +1278,89 @@ The weight map above (§1–§8) is of this run's final network, compared with t
 - The first run's ablation found its plans worth +0.001 ± 0.004. This run plans less again, so its gain is not
   attributed to the plan input.
 - No plan ablation was run for this network.
+### `reserve`: the rules in the direct block
+
+2026-12-07. Hold, release and respond written again, this time into the pointer head's direct block, on
+`plan-reserve-12h-2`'s final network (`runs/plan-reserve-12h-2/ckpt/rnad-final.pt`, loaded with today's code: its
+`pointer.keep_weight` migrated into the block's keep unit at the trained −2.4825, left there). Settings
+`learn/weight_edits/reserve_direct.json`, script `learn/weight_edits/reserve_direct.py`; the sets and diagnoses
+reuse `reserve_games.py` and `reserve_diagnose.py` (`--out` / `--root runs/plan-input/seed2`).
+
+**Why.** The first seed's hold, release and respond were `pointer.fc1` units fitted to the residual stream; in
+`plan-reserve-12h` the encoder drifted under them and switched them off by step 1,750, with their own weights
+nearly unchanged ("training from the seed" above), and a GELU unit that far below zero gets no gradient back. Keep
+survived because it reads raw inputs, but as a fixed gate it was beyond training's reach except for its strength.
+The design rule since then: nothing in the model may be beyond training's reach, and a rule must not depend on
+learned features that drift. The direct block (`docs/plan_input_plan.md` §2) is a trainable MLP over 24 raw
+inputs read by fixed index code, so a rule written there reads the same inputs whatever the encoder does, and
+every one of its weights trains.
+
+**The units** (`model.install_rule`, `model.DIRECT_CONJUNCTIONS`; first layer +1 on each input that must be 1, −1
+on each that must be 0, bias 1 − their count; all inputs used are 0 or 1, so the ReLU is the condition's
+indicator, exactly 0 where it fails; every condition includes `casts_reserved`, which is 0 with no plan in force):
+
+| rule | unit | condition (a row's raw inputs) | strength installed |
+|---|---|---|---|
+| keep | 0 | relu(shortfall − 8·(1 − plan_own_turn) − 8·casts_reserved) | −2.4825 (trained, unchanged) |
+| hold | 1 | plan_own_turn ∧ casts_reserved ∧ stack_empty | −6 |
+| release | 2 | casts_reserved ∧ step:END_STEP ∧ ¬own_turn | +6 |
+| respond | 3 | casts_reserved ∧ stack_top_opp | +3 |
+
+**The grid** (`runs/plan-input/seed2/report_tables.md`). Sampled self-play (temperature 1, as the training actors
+play), 290 bo3 matches per arm (every third ordered pair of the 30 league and held-out decks, the same match seeds
+for every arm), each plan followed to its end (`reserve_diagnose.py`). Counted: the plans that could have been cast
+(the first seed's counting). "Response" is the engine's `cast_response`: cast in the opponent's turn other than its
+end step with an empty stack. ± two SEs.
+
+| arm | hold | release | respond | plans / seat-game | reserve share | end step | response | own turn | dropped | end step or response, all | counted plans | end step or response, counted |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| unseeded | 0 | 0 | 0 | 0.99 | 0.410 | 0.0% | 11.0% | 29.4% | 53.9% | 11.0% | 863 | 16.7% ± 2.5 |
+| h1r1p05 | −1 | +1 | +0.5 | 0.99 | 0.411 | 0.0% | 13.6% | 20.6% | 60.0% | 13.5% | 845 | 21.1% ± 2.8 |
+| h2r2p1 | −2 | +2 | +1 | 1.01 | 0.420 | 0.3% | 17.0% | 15.1% | 61.5% | 17.2% | 886 | 26.7% ± 3.0 |
+| h2r2p2 | −2 | +2 | +2 | 1.01 | 0.421 | 0.2% | 17.5% | 14.7% | 61.4% | 17.6% | 857 | 27.9% ± 3.1 |
+| h2r4p1 | −2 | +4 | +1 | 1.00 | 0.418 | 1.6% | 17.1% | 15.0% | 60.4% | 18.5% | 874 | 29.1% ± 3.1 |
+| h4r2p1 | −4 | +2 | +1 | 1.02 | 0.416 | 0.3% | 19.3% | 10.6% | 63.7% | 19.5% | 901 | 30.3% ± 3.1 |
+| h4r4p2 | −4 | +4 | +2 | 1.02 | 0.418 | 1.1% | 20.1% | 10.7% | 62.1% | 21.0% | 888 | 33.0% ± 3.2 |
+| h4r4p4 | −4 | +4 | +4 | 1.03 | 0.419 | 0.6% | 20.9% | 10.8% | 62.2% | 21.4% | 889 | 33.4% ± 3.2 |
+| h4r8p2 | −4 | +8 | +2 | 1.02 | 0.419 | 1.7% | 19.8% | 10.5% | 62.0% | 21.4% | 873 | 34.1% ± 3.2 |
+| **h6r6p3** | **−6** | **+6** | **+3** | 1.02 | 0.421 | 1.2% | 22.1% | 8.9% | 62.0% | 23.2% | 885 | **36.2% ± 3.2** |
+| h8r8p4 | −8 | +8 | +4 | 1.02 | 0.419 | 1.2% | 22.5% | 8.7% | 61.8% | 23.5% | 886 | 36.5% ± 3.2 |
+
+- Hold moves the most: own-turn casts of the reserved card fall from 29% of plans to 9–11% from −4 on. Release
+  and respond add a little each; the share levels off at about 36% from h6r6p3 (h8r8p4 the same within 0.3).
+- What stops it there is keep's job, not these rules': with h6r6p3, 42% of plans (611) end with the mana spent in
+  the seat's own turn (bucket 2; unseeded 33%). The spend that broke the plan was a permanent (200 plans), an
+  instant or sorcery (129) or an activated ability (95), at a negative `reserve_margin` in 97%, 86% and 100% of
+  them, which keep at −2.48 per point does not stop under sampling; most of the rest (166) were short at the plan
+  step. The rules turn own-turn casts of the reserved card into holds, and a held card's mana then often goes to
+  another spell. Keep was left at
+  its trained strength (the brief); the 50% aim on the counted plans is not reached under sampled play.
+- The opponent's end step stays rare: 18 end-step casts in 1,446 plans. The plans reach it with the mana seldom.
+- h6r6p3 is installed: the highest share of the grid but for h8r8p4, which is no better and twice as far from 0.
+
+**Checks of the installed network** (`runs/plan-input/seeded2.pt`, `seeded2.ts.pt`):
+
+| check | result |
+|---|---|
+| (a) exact | `seeded2.ts.pt` against `seed2/unseeded.ts.pt` (both exported with today's code; TorchScript on the CPU): **bit-identical** logits and value on 60,000 decisions without a plan (248,784 rows) of `sampled_unseeded` and `sampled_h6r6p3`. **Pass**. With a plan in force (30,183 decisions): the 87,007 rows no rule's condition holds on bit-identical, value bit-identical; 6,429 rule rows |
+| (b) win rate | 2,408 bo3 matches, league and held-out decks, seed 11, argmax, against the unseeded network (`runs/plan-input/benchrun/bench/direct-vs-unseeded.ts.pt/`): mirror 0.484, seeded2 0.485, **+0.001 ± 0.001** paired (95% of matches the same), limit −0.010. **Pass** |
+| (c) sampled | counted plans cast at the end step or in response 16.7% → **36.2%** (all plans 11.0 → 23.2%); own turn 29.4 → 8.9%, dropped 53.9 → 62.0% of plans. Aim 50%: **not met** |
+| (c) argmax, self-play | 870 matches each (every ordered pair, seeds as above): plans 0.16 per seat-game in both, reserve share of plan steps 0.066 → **0.065**; counted share 33.0% → **55.4% ± 5.2** (361 counted plans of 656; all plans 18.4 → 30.9%); own turn 11.4 → 2.6%, dropped 65.1 → 62.7% (of them the game ending with the plan in force: 222 and 213 plans). Aim met at argmax |
+| (c) argmax, bench | seeded2's own plans: 0.15 per game, reserve share 0.061 (mirror 0.062); end step 0.4%, response 26.6% (mirror 17.6%), own turn 2.1% (8.4%), dropped 66.9% (69.9%) |
+| export | `seeded2.ts.pt` played the bench through `rmtrain bench` on the run's tables (spec `e3ee29e61f3f24b4`) |
+| checks | `learn/check.py` (the rules' exactness over every 0/1 input combination, unchanged logits without a plan, gradients to each rule unit), `check_rnad.py`, `check_rmtrain.py`: ok |
+
+- **At argmax the rules rarely get to act.** The plan step reserves at 6.5% of plan steps (unseeded 6.6%), so
+  argmax play makes 0.16 plans per game; the rules change what happens to those plans, not how many there are. The
+  plan step's logits were not changed. Under sampled play (training's actors) the reserve share is 0.42 and the
+  rules act on about one plan per game.
+- Why (b) is tight: 95% of the bench's matches are played identically, because at argmax plans are rare.
+
+**Not verified**: the network after training (the next run, from `seeded2.pt`, is not run); sculpted states;
+the first seed's per-card casts and stranded-card checks.
+
+**Files.** `runs/plan-input/seeded2.pt` / `.ts.pt` (the installed network); under `runs/plan-input/seed2/`:
+`unseeded.pt` / `.ts.pt` (the source with today's code), `nets/<arm>.pt` / `.ts.pt` (the grid), `games/<set>/`
+(self-play sets `sampled_<arm>`, `argmax_unseeded`, `argmax_h6r6p3`), `diagnose/<set>/` (each plan followed),
+`exact.json`, `report_tables.md`, `logs/`, and the shell scripts that ran the sets and the bench.
+<!-- notes:end -->

@@ -67,6 +67,13 @@ unchanged in what it asks; the plan is the agent's, like the event history.
   `pointer.keep_weight` (one scalar) loads with the rule installed at it and the block's other units fresh
   (a learner state also with zero Adam moments for the block); one holding neither loads with the block
   fresh.
+- **Hold, release and respond** (the second seed, §6 and §8). `model.install_rule` writes each into a unit of
+  the direct block as an exact conjunction of 0/1 raw inputs (`model.DIRECT_CONJUNCTIONS`: +1 on each input
+  that must be 1, −1 on each that must be 0, bias 1 − their count): unit 1 hold, `plan_own_turn ∧
+  casts_reserved ∧ stack_empty`; unit 2 release, `casts_reserved ∧ step:END_STEP ∧ ¬own_turn`; unit 3
+  respond, `casts_reserved ∧ stack_top_opp`. A unit is 1 where its condition holds and exactly 0 elsewhere;
+  every condition includes `casts_reserved`, so each is exactly 0 with no plan in force. Their weights train
+  like keep's.
 - **Writing the plan.** No new head. The plan step is a decision like any other: its menu rows are synthetic
   `plan_option` tokens (one "none", one per candidate, each related to its card's object by
   `plan_option.card`), `act_tok` names them, and the existing pointer head scores them and the value head
@@ -189,6 +196,12 @@ each keyed on the new inputs (rule file `learn/weight_edits/reserve.json`):
   since the seeded network is the control plus the rules and the seed's checks compare the two, but it is
   not trained. So a gain of the trained network over the base cannot be told from twelve more hours of
   training; whether it still reserves, and where, is read from its plans.
+- **The second seed** (2026-12-07, stage 8). Both runs from the first seed kept the keep term and lost the other
+  rules to encoder drift (§8). The second seed writes hold, release and respond into the pointer head's direct
+  block (§2: exact conjunctions of raw inputs, trainable, unreachable by encoder drift) of `plan-reserve-12h-2`'s
+  final network, keep left at its trained −2.48: hold −6, release +6, respond +3, chosen from a grid on sampled
+  self-play (`learn/weight_edits/reserve_direct.py`, `reserve_direct.json`; `runs/plan-input/seeded2.pt`). No
+  plan-step logit is changed. Record: `docs/weight_map.md` §9, "`reserve`: the rules in the direct block".
 - **Benches are played afresh.** `bin/release` was rebuilt on 2026-12-05; the binary that played every
   earlier run and bench was built on 2026-11-21 before 937ba530 (the "may search" effects ask first), so
   its logs do not all replay on today's engine (38 of 240 diverged) and its matches are not today's. Every
@@ -369,6 +382,17 @@ Each stage ends with `make check` green and a commit. Estimates are rough.
      - It plans less again: 0.18 plans per game at argmax, reserve share 6.7% of plan steps (start 0.28, 10.2%).
      - Hold, release and respond units are off; keep −2.65 → −2.48. No plan ablation was run; with the first
        run's (+0.001 ± 0.004) the gain is not attributed to the plan input.
+   - ~~The second seed: hold, release and respond in the direct block of `plan-reserve-12h-2`'s final network
+     (§2, §6).~~ Done. Record: `docs/weight_map.md` §9, "`reserve`: the rules in the direct block".
+     - Units 1–3 of the direct block: hold −6, release +6, respond +3; keep left at −2.4825. Chosen from eleven arms
+       of sampled self-play (290 matches each): the share of counted plans cast at the opponent's end step or in
+       response rises with strength and levels off at about 36% from this arm.
+     - Bit-identical to the unseeded network without a plan (60,000 decisions); against it +0.001 ± 0.001 (2,408
+       matches, argmax, paired).
+     - Counted plans cast at the end step or in response: sampled 16.7% → 36.2% (aim 50%, not met: 42% of plans lose
+       their mana to own-turn spends keep does not stop); argmax 33.0% → 55.4%.
+     - The plan step's reserve share at argmax stays 6.5%, so at argmax the rules act on 0.16 plans per game.
+     - Not yet run: the next run from `runs/plan-input/seeded2.pt`.
 
 Stages 1–5 and 7–8 answer the question; stage 6 can follow the first results.
 
@@ -416,3 +440,7 @@ Stages 1–5 and 7–8 answer the question; stage 6 can follow the first results
     training keeps would need either rules that survive trunk drift (rules on raw inputs like keep: the direct
     block, §2) or a league where
     an instant-speed reserve wins games.
+  - The second seed (`seeded2.pt`, §8) puts hold, release and respond in the direct block. Open: whether training
+    keeps them and makes reserving pay; whether keep must be stronger for the 50% aim under sampled play (42% of
+    the seeded network's sampled plans lose their mana to own-turn spends); and whether the plan step's argmax
+    share (6.5%) moves, since at argmax the rules see few plans.
