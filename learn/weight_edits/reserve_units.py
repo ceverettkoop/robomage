@@ -578,13 +578,13 @@ def build(a):
 
 
 def keep(a):
-    """The pointer head's keep term (``pointer.keep_weight``, the model's exact keep: a row's logit gains the weight
-    times its mana shortfall under the plan in force, own turn only) set to ``--weight`` on the network at
-    ``--src`` (default the seeded network without it, ``seed/v2-nokeep/seeded.pt``), saved at ``--out`` with its
-    TorchScript export."""
+    """The keep rule (``model.install_keep``: a row's logit gains the strength times its mana shortfall under the
+    plan in force, own turn only, written into the pointer head's direct block's keep unit) at ``--weight`` on the
+    network at ``--src`` (default the seeded network without it, ``seed/v2-nokeep/seeded.pt``), saved at ``--out``
+    with its TorchScript export."""
     net = R.load_net(a.src)
     with torch.no_grad():
-        net.pointer.keep_weight.fill_(float(a.weight))
+        R.M.install_keep(R.M.direct_block(net.pointer), float(a.weight))
     from reserve_open import save_network
     save_network(net, a.out, {"name": "reserve/seeded with keep", "keep_weight": float(a.weight), "from": a.src})
 

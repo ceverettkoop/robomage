@@ -79,7 +79,7 @@ def forward(net, t, bias=None, keep=(), layers=None):
     out["x"] = x
     out["g"] = g
     out["logits"] = net.pointer(x, g, t["act_tok"], t["act_mask"], t["rel"], t["rel_mask"], t["tok_type"],
-                                t["tok_num"])
+                                t["tok_num"], t["tok_cat"], mask)
     out["value"] = net.value(g)
     return out
 

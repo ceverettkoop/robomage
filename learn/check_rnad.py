@@ -524,7 +524,11 @@ def fake_tables(n_cards=12, seed=0, links=False, plan=False):
     With `plan` the plan input's (``plan_tokens``): the menu's ``reserve_margin`` slot (column 3), a
     ``plan`` type 2 (numeric ``age`` and ``own_turn``, columns 4 and 5) and a ``plan_option`` type 3
     (categorical ids 24–25 and 26–27, numeric column 6, relations 1 plan.card and 2 plan_option.card, and
-    without `links` 3 menu.source, which no fabricated decision uses)."""
+    without `links` 3 menu.source, which no fabricated decision uses), and what the pointer head's direct
+    block reads besides (model.direct_slots): the menu's ``category`` (its categorical ids from 8, so a
+    row with id 9 is a pass), a ``turn`` type 4 (``step`` ids 28–41, ``active_rel`` 42–45) and a ``stack``
+    type 5 (``pos``, ``pos:none``, columns 7 and 8; ``controller_rel`` 46–49), with the ``step`` and
+    ``action_category`` enums; no fabricated decision has a turn or stack token."""
     rels = [{"id": 0, "table": "menu", "column": "player", "target": "of"}] if not links else \
         [{"id": 0, "table": "menu", "column": "source", "target": "handle"},
          {"id": 1, "table": "pending", "column": "source", "target": "handle"}]
@@ -538,17 +542,25 @@ def fake_tables(n_cards=12, seed=0, links=False, plan=False):
                        {"id": n0 + 1, "table": "plan_option", "column": "card", "target": "card"}]
         if not links:   # the keep term's menu.source (no decision here relates a row by it)
             rels.append({"id": n0 + 2, "table": "menu", "column": "source", "target": "handle"})
-        types[1] = dict(types[1], num_capacity=2, numeric=[{"name": "z", "at": 0}, {"name": "reserve_margin", "at": 1}])
+        types[1] = dict(types[1], num_capacity=2, numeric=[{"name": "z", "at": 0}, {"name": "reserve_margin", "at": 1}],
+                        categorical=[{"name": "category", "col": 0, "offset": 8, "size": 16}])
         types += [{"name": "plan", "id": 2, "num_at": 4, "num_capacity": 2,
                    "numeric": [{"name": "age", "at": 0}, {"name": "own_turn", "at": 1}],
                    "categorical": [{"name": "kind", "offset": 24, "size": 2}], "relations": [n0]},
                   {"name": "plan_option", "id": 3, "num_at": 6, "num_capacity": 1,
                    "numeric": [{"name": "cost", "at": 0}],
-                   "categorical": [{"name": "kind", "offset": 26, "size": 2}], "relations": [n0 + 1]}]
+                   "categorical": [{"name": "kind", "offset": 26, "size": 2}], "relations": [n0 + 1]},
+                  {"name": "turn", "id": 4, "num_at": 7, "num_capacity": 0, "numeric": [],
+                   "categorical": [{"name": "step", "col": 0, "offset": 28, "size": 14},
+                                   {"name": "active_rel", "col": 1, "offset": 42, "size": 4}]},
+                  {"name": "stack", "id": 5, "num_at": 7, "num_capacity": 2,
+                   "numeric": [{"name": "pos", "at": 0}, {"name": "pos:none", "at": 1}],
+                   "categorical": [{"name": "controller_rel", "col": 1, "offset": 46, "size": 4}]}]
         extra = {"plan": {"kinds": ["RESERVE"], "plan_type": "plan", "option_type": "plan_option",
-                          "margin": {"type": "menu", "slot": "reserve_margin", "clip": 3}}}
+                          "margin": {"type": "menu", "slot": "reserve_margin", "clip": 3}},
+                 "enums": {"step": list(M.DIRECT_STEPS), "action_category": ["PASS_PRIORITY", "CAST_SPELL"]}}
     doc = {"vocab_hash": "00000000000000aa", "layout_hash": "00000000000000bb", "F": 2, "C": 2, "K": 1, "Q": 1,
-           "G": 7 if plan else 3, "categorical_size": 28 if plan else 24, "type_capacity": len(types),
+           "G": 9 if plan else 3, "categorical_size": 50 if plan else 24, "type_capacity": len(types),
            "relation_capacity": len(rels), "token_types": types, "relation_types": rels, "menu": "menu",
            "library_depth": 2, "card_tables": {"card": {"rows": n_cards + 1}}}
     doc.update(extra)
@@ -589,7 +601,7 @@ TENSOR_NAMES = ("tok_type", "tok_num", "tok_cat", "tok_card", "tok_ability", "to
 # The fabricated spec's per-type slot widths (num, cat, card, ability): the player token, a menu row
 # (and with the plan input the plan token and a plan option).
 FAKE_WIDTHS = np.array([[2, 2, 1, 1], [1, 2, 1, 1]], np.int64)
-PLAN_WIDTHS = np.array([[2, 2, 1, 1], [2, 2, 1, 1], [2, 2, 1, 1], [1, 2, 1, 1]], np.int64)
+PLAN_WIDTHS = np.array([[2, 2, 1, 1], [2, 2, 1, 1], [2, 2, 1, 1], [1, 2, 1, 1], [0, 2, 0, 0], [2, 2, 0, 0]], np.int64)
 
 
 def plan_tokens(obs, menu, rng=None, margin=0.5, own_turn=1.0):
@@ -1385,10 +1397,12 @@ def check_plan_input(work):
     value at decisions without a plan and with one in force (padded alike), uniform at a plan step; a
     learner step over episodes with plan steps reports the ``plan`` block, leaves the closed key bias
     where it is (no gradient reaches it) and moves the plan option's embedding; BC labels skip plan
-    steps; the flag kept by ``from_state_dict``; on → off refused. The pointer head's keep weight: 0 in the
-    widened network, moved by a step over decisions with a mana shortfall on the seat's own turn, kept by
-    ``from_state_dict`` and by a start from a plan-input checkpoint (target and π_reg too), 0 from a
-    plan-input checkpoint saved without it; a learner state saved without it resumes with it 0."""
+    steps; the flag kept by ``from_state_dict``; on → off refused. The pointer head's direct block: fresh in
+    the widened network (it adds 0), moved by a learner step (network and target), kept by
+    ``from_state_dict`` and by a start from a plan-input checkpoint (target and π_reg too); a plan-input
+    checkpoint without it starts with it fresh, one with a keep strength (``pointer.keep_weight``) with the
+    keep rule installed at it; a learner state with a keep strength resumes with the rule installed and zero
+    Adam moments for the block."""
     print("plan input: widening, plan steps in the learner, BC labels", flush=True)
     pt = fake_tables(plan=True)
     narrow = tiny_model(pt, seed=11)
@@ -1400,7 +1414,8 @@ def check_plan_input(work):
     wide = s.model
     ok(wide.cfg.plan_input and s.target.cfg.plan_input and s.regs[0].model.cfg.plan_input and
        float(wide.encoder.plan_key_bias.detach().max()) == M.PLAN_KEY_CLOSED and
-       float(wide.pointer.keep_weight.detach()) == 0.0 and wide.pointer.keep_weight.requires_grad,
+       float(wide.pointer.direct_fc2.weight.detach().abs().max()) == 0.0 and
+       all(wide.get_parameter(k).requires_grad for k in M.DIRECT_PARAMS),
        "plan input: B3 from a checkpoint without it widens the network, target and π_reg (key bias closed)")
     rng = np.random.RandomState(11)
     shape = [(1 + rng.randint(7), int(m)) for m in rng.randint(1, 7, size=12)]
@@ -1441,12 +1456,12 @@ def check_plan_input(work):
         eps.append(make_episode(pt.hashes["spec_hash"], seats, tokens, mus, chosen, (res, -res), plan_step=flags))
     batch = RP.TrajectoryBatch(eps, chunk_len=4, policies=(1, 2))
     opt0 = wide.encoder.embed.type_emb.weight.detach()[3].clone()
-    keep0 = float(wide.pointer.keep_weight.detach())
+    block0 = {k: wide.get_parameter(k).detach().clone() for k in M.DIRECT_PARAMS}
     m = s.step(batch)
-    keep1 = float(wide.pointer.keep_weight.detach())
-    ok(keep1 != keep0 and float(s.target.pointer.keep_weight.detach()) != keep0,
-       "keep: a learner step moves the keep weight (%.3g → %.3g; target %.3g)"
-       % (keep0, keep1, float(s.target.pointer.keep_weight.detach())))
+    moved_block = {k: float((wide.get_parameter(k).detach() - v).abs().max()) for k, v in block0.items()}
+    moved_target = float((s.target.pointer.direct_fc2.weight.detach() - block0[M.DIRECT_PARAMS[2]]).abs().max())
+    ok(moved_block[M.DIRECT_PARAMS[2]] > 0 and moved_target > 0,
+       "direct block: a learner step moves it (%s; target's direct_fc2 %.3g)" % (moved_block, moved_target))
     pb = m.get("plan") or {}
     moved = float((wide.encoder.embed.type_emb.weight.detach()[3] - opt0).abs().max())
     closed = float(wide.encoder.plan_key_bias.detach().max()) == M.PLAN_KEY_CLOSED and \
@@ -1476,33 +1491,50 @@ def check_plan_input(work):
         refused = "plan input" in str(err) or "plan_input" in str(err)
     ok(refused, "plan input: a start without it from a checkpoint with it is refused")
     with torch.no_grad():
-        s.model.pointer.keep_weight.fill_(-0.7)
+        M.install_keep(M.direct_block(s.model.pointer), -0.7)
     M.save_checkpoint(s.model, fixed)
     s2 = RL.RNaDLearner.from_bc_checkpoint(fixed, pt, cfg, model_cfg={"plan_input": True})
-    kept = [float(x.pointer.keep_weight.detach()) for x in (s2.model, s2.target, s2.regs[0].model)]
+
+    def block_of(net):
+        return {k[len("pointer."):]: net.get_parameter(k).detach() for k in M.DIRECT_PARAMS}
+
+    def same_block(net, want):
+        return all(torch.equal(v, want[k]) for k, v in block_of(net).items())
+    kept = [same_block(x, block_of(s.model)) for x in (s2.model, s2.target, s2.regs[0].model)]
     data = torch.load(fixed, map_location="cpu", weights_only=True)
-    del data["state_dict"][M.KEEP_WEIGHT]
-    old = os.path.join(work, "fixed-plan-nokeep.pt")
+    for k in M.DIRECT_PARAMS:
+        del data["state_dict"][k]
+    old = os.path.join(work, "fixed-plan-noblock.pt")
     torch.save(data, old)
     s3 = RL.RNaDLearner.from_bc_checkpoint(old, pt, cfg, model_cfg={"plan_input": True})
-    zero = [float(x.pointer.keep_weight.detach()) for x in (s3.model, M.load_checkpoint(old, pt))]
-    ok(all(abs(v + 0.7) < 1e-7 for v in kept) and zero == [0.0, 0.0],
-       "keep: a start from a plan-input checkpoint keeps its keep weight in the network, target and π_reg (%s); one "
-       "saved without it starts at 0 (%s)" % (kept, zero))
+    fresh_ok = [same_block(x, M.direct_fresh()) for x in (s3.model, s3.target, M.load_checkpoint(old, pt))]
+    data["state_dict"][M.KEEP_WEIGHT] = torch.tensor(-0.7)
+    torch.save(data, old)
+    s3 = RL.RNaDLearner.from_bc_checkpoint(old, pt, cfg, model_cfg={"plan_input": True})
+    want = M.install_keep(M.direct_fresh(), -0.7)
+    keep_ok = [same_block(x, want) for x in (s3.model, s3.target, s3.regs[0].model, M.load_checkpoint(old, pt))]
+    ok(all(kept) and all(fresh_ok) and all(keep_ok),
+       "direct block: a start from a plan-input checkpoint keeps it in the network, target and π_reg (%s); one "
+       "without it starts with it fresh (%s), one with a keep strength with the keep rule installed (%s)"
+       % (kept, fresh_ok, keep_ok))
     st = s.state_dict()
     names = [k for k, _ in s.model.named_parameters()]
-    i = names.index(M.KEEP_WEIGHT)
-    for part in ("model", "target"):
-        del st[part][M.KEEP_WEIGHT]
-    for r in st["regs"]:
-        if "state" in r:
-            del r["state"][M.KEEP_WEIGHT]
-    st["adam"] = dict(st["adam"], m=st["adam"]["m"][:i] + st["adam"]["m"][i + 1:],
-                      v=st["adam"]["v"][:i] + st["adam"]["v"][i + 1:])
+    i = names.index(M.DIRECT_PARAMS[0])
+    for sd in [st["model"], st["target"]] + [r["state"] for r in st["regs"] if "state" in r]:
+        for k in M.DIRECT_PARAMS:
+            del sd[k]
+        sd[M.KEEP_WEIGHT] = torch.tensor(-0.7)
+    nb = len(M.DIRECT_PARAMS)
+    st["adam"] = dict(st["adam"], m=st["adam"]["m"][:i] + [torch.ones(())] + st["adam"]["m"][i + nb:],
+                      v=st["adam"]["v"][:i] + [torch.ones(())] + st["adam"]["v"][i + nb:])
     s4 = RL.RNaDLearner.from_state_dict(st, pt)
-    ok(float(s4.model.pointer.keep_weight.detach()) == 0.0 and float(s4.opt.m[i]) == 0.0 and
+    zero_moments = all(float(s4.opt.m[j].abs().max()) == 0.0 and float(s4.opt.v[j].abs().max()) == 0.0
+                       for j in range(i, i + nb))
+    ok(all(same_block(x, want) for x in (s4.model, s4.target)) and zero_moments and
+       torch.equal(s4.opt.m[i + nb], s.opt.m[i + nb]) and
        torch.equal(params_of(s4.model.encoder), params_of(s.model.encoder)),
-       "keep: a learner state saved without the keep weight resumes with it 0 (Adam's moments too)")
+       "direct block: a learner state with a keep strength resumes with the keep rule installed and zero Adam "
+       "moments for the block (zero %s)" % zero_moments)
     fresh = tiny_model(pt, seed=3, plan_input=True)
     ok(float(fresh.encoder.plan_key_bias.detach().abs().max()) == 0.0 and fresh.encoder.plan_key_bias.requires_grad,
        "plan input: a fresh network's key bias is 0 and learnable")

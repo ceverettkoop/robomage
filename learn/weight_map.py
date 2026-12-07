@@ -222,6 +222,8 @@ def trace(net, items, layout, batch, attention=True, keep=True, progress=None):
         "att_key": torch.zeros(L, H, n_types), "head_write": torch.zeros(L, H),
         "write": torch.zeros(L, 3), "blocks": torch.zeros(6 if net.pointer.links else 3),
         "p_effect": torch.zeros(d), "p_cat": torch.zeros(n_cat, d), "p_cat_n": torch.zeros(n_cat), "p_cov": torch.zeros(d, d),
+        "direct_on": torch.zeros(M.DIRECT_UNITS), "direct_effect": torch.zeros(M.DIRECT_UNITS),
+        "direct_feat": torch.zeros(len(M.DIRECT_FEATURES)),
         "feat": {k: [] for k in ("row", "src", "has_src", "g", "row_dec", "cat", "card", "step", "active", "stack",
                                  "turn", "value", "vpre")},
     }
@@ -300,7 +302,18 @@ def trace(net, items, layout, batch, attention=True, keep=True, progress=None):
         inp = torch.cat(parts, -1)
         ppre = net.pointer.fc1(inp)
         logits = (Fn.gelu(ppre) * w2).sum(-1) + net.pointer.fc2.bias + \
-            net.pointer.keep_term(tt, t["tok_num"], at, am, rel, rmask)
+            net.pointer.direct_term(tt, tn, tc, mask, at, am, rel, rmask)
+        if net.pointer.direct_on:
+            # The direct block's units: the rows each is active on, its part of a row's logit against the mean
+            # over the decision's rows, and the rows each raw input is nonzero at.
+            dh = net.pointer.direct_hidden(tt, tn, tc, mask, at, am, rel, rmask)
+            amf_ = am.float().unsqueeze(-1)
+            out["direct_on"] += ((dh > 0).float() * amf_).sum((0, 1))
+            dp = dh * net.pointer.direct_fc2.weight[0] * amf_
+            dp = (dp - dp.sum(1, keepdim=True) / amf_.sum(1, keepdim=True).clamp(min=1.0)) * amf_
+            out["direct_effect"] += (dp.abs() / amf_.sum(1, keepdim=True).clamp(min=1.0)).sum((0, 1))
+            df = net.pointer.direct_inputs(tt, tn, tc, mask, at, am, rel, rmask)
+            out["direct_feat"] += ((df != 0).float() * amf_).sum((0, 1))
         vpre = net.value.fc1(g)
         value = torch.tanh(net.value.fc2(Fn.gelu(vpre))).squeeze(-1)
         ref = net(*[t[k] for k in EP.INPUTS], aux=False)
@@ -697,6 +710,11 @@ def build(args):
         "pointer.fc1.bias": ("hidden unit", ""),
         "pointer.fc2.weight": ("1 × hidden unit", "a row's logit"),
         "pointer.fc2.bias": ("1", "the same for every row of a decision: no effect on the policy"),
+        "pointer.direct_fc1.weight": ("direct unit × raw input (§6.2.1)", "reads the featurized inputs, no learned weight "
+                                      "before it"),
+        "pointer.direct_fc1.bias": ("direct unit", ""),
+        "pointer.direct_fc2.weight": ("1 × direct unit", "added to a row's logit"),
+        "pointer.direct_fc2.bias": ("1", "the same for every row of a decision: no effect on the policy"),
         "value.fc1.weight": ("hidden unit × d (reads `g`)", "%d live, %d faint, %d off" % status_counts(vs)),
         "value.fc1.bias": ("hidden unit", ""), "value.fc2.weight": ("1 × hidden unit", "the value before tanh"),
         "value.fc2.bias": ("1", ""),
@@ -1001,6 +1019,8 @@ def build(args):
     J["pointer_by_category"] = {cat_names[c]: {"rows": int(cat_seen[c]), "units": [round(float(v), 4) for v in by_cat[c]]}
                                 for c in range(len(cat_names)) if cat_seen[c] >= 20}
     md.append("")
+    if net.pointer.direct_on:
+        direct_section(md, J, sd, st)
     md.append("### 6.3 Value head (`value.*`)")
     md.append("")
     live, faint, off = status_counts(vs)
@@ -1064,6 +1084,46 @@ def build(args):
             md.append("%s zero then and not now: %s." % (label, listed([".".join(names[i]) if names[i] else "#%d" % i for i in woke], 20) or "none"))
     md.append("")
     return "\n".join(md), J, json_path
+
+
+def direct_section(md, J, sd, st):
+    """§6.2.1: the pointer head's direct block (``model.PointerHead.direct_fc1`` / ``direct_fc2``), a row per unit
+    with its strongest inputs; the keep rule's unit (``model.install_keep``) read against its pattern."""
+    W1, b1 = sd["pointer.direct_fc1.weight"], sd["pointer.direct_fc1.bias"]
+    w2 = sd["pointer.direct_fc2.weight"][0]
+    names = M.DIRECT_FEATURES
+    rows_n = max(st["rows"], 1)
+    md.append("#### 6.2.1 The direct block (`pointer.direct_fc1`, `pointer.direct_fc2`)")
+    md.append("")
+    md.append("A row's logit also gains `direct_fc2 · relu(direct_fc1 · f + b1) + b2`, `f` the row's %d raw inputs "
+              "(`model.DIRECT_FEATURES`: read from the featurized tensors by fixed index code, so no encoder change moves "
+              "them). Raw inputs nonzero on the sampled rows: %s." % (len(names), ", ".join(
+                  "`%s` %.0f%%" % (n_, 100 * float(st["direct_feat"][i]) / rows_n) for i, n_ in enumerate(names))))
+    md.append("")
+    k = M.KEEP_UNIT
+    keep_pattern = {i: 0.0 for i in range(len(names))}
+    keep_pattern.update({names.index("shortfall"): 1.0, names.index("plan_own_turn"): M.KEEP_GATE,
+                         names.index("casts_reserved"): -M.KEEP_GATE})
+    dev = max(abs(float(W1[k, i]) - v) for i, v in keep_pattern.items())
+    dev = max(dev, abs(float(b1[k]) + M.KEEP_GATE))
+    md.append("The keep rule (`model.install_keep`) is unit %d: relu(shortfall − %g·(1 − plan_own_turn) − %g·casts_reserved) "
+              "at strength `direct_fc2` %+.4f; its first-layer weights are %.4g at most from the installed pattern."
+              % (k, M.KEEP_GATE, M.KEEP_GATE, float(w2[k]), dev))
+    md.append("")
+    rows = []
+    units = []
+    for j in range(W1.shape[0]):
+        top = sorted(range(len(names)), key=lambda i: -abs(float(W1[j, i])))[:4]
+        on = float(st["direct_on"][j]) / rows_n
+        eff = float(st["direct_effect"][j]) / max(st["decisions"], 1)
+        rows.append((j, "%+.4f" % float(w2[j]), "%.0f%%" % (100 * on), "%.4f" % eff, "%+.3f" % float(b1[j]),
+                     ", ".join("`%s` %+.3f" % (names[i], float(W1[j, i])) for i in top)))
+        units.append({"unit": j, "fc2": round(float(w2[j]), 5), "bias": round(float(b1[j]), 5), "active_on": round(on, 4),
+                      "effect": round(eff, 5), "fc1": {names[i]: round(float(W1[j, i]), 5) for i in range(len(names))}})
+    md.append(table(["unit", "`direct_fc2`", "active on", "mean |effect|", "bias", "strongest inputs"], rows))
+    md.append("")
+    J["direct_units"] = units
+    J["direct_keep"] = {"unit": k, "strength": round(float(w2[k]), 5), "pattern_deviation": round(dev, 6)}
 
 
 def main():

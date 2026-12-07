@@ -325,6 +325,12 @@ def migrate_state(lm, old_sd, model):
     tables): every new key from its old one, remapped or copied; ``card_seen`` copied when the old
     network carries it, else left to the caller."""
     tmpl = model.state_dict()
+    if M.DIRECT_PARAMS[0] in tmpl and M.DIRECT_PARAMS[0] not in old_sd:
+        # A plan-input network without the pointer head's direct block: the block fresh, a keep strength
+        # installed in it (model.direct_state).
+        old_sd = dict(old_sd)
+        keep = old_sd.pop(M.KEEP_WEIGHT, None)
+        old_sd.update({"pointer." + k: v for k, v in M.direct_state(keep).items()})
     out = {}
     for k, t in tmpl.items():
         if k == "cards.card_seen":
@@ -398,6 +404,9 @@ def migrate_adam(lm, adam, old_sd, model):
     order = [k for k, _ in model.named_parameters()]
     m, v = {}, {}
     for k, p in model.named_parameters():
+        if k not in at and k in M.DIRECT_PARAMS:
+            m[k], v[k] = torch.zeros_like(p.detach().cpu()), torch.zeros_like(p.detach().cpu())   # a block added fresh
+            continue
         if k not in at:
             raise MigrationError("no Adam moment for %s" % k)
         m[k] = migrate_moment(lm, k, adam["m"][at[k]], p, mask)

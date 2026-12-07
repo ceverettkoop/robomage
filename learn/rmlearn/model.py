@@ -40,14 +40,19 @@ built, so the contract's ten inputs are unchanged. ``widen_pointer_links`` turns
 the links into one with them computing the same logits and value (the link columns of the head's
 first layer zero), the path a run with the flag takes from a checkpoint without it.
 
-**The keep term** (with ``plan_input``): the pointer head adds ``keep_weight · keep_gate`` to every
-menu row's logit, ``keep_gate`` read straight from the inputs (``keep_gate``): the row's mana shortfall
-under the plan in force (``relu(-reserve_margin)`` in margin points, the menu slot's ``signed_log1p``
-undone) times the plan token's ``own_turn``, 0 at a row acting with the reserved card itself (its
-``menu.source`` the plan's ``plan.card`` token: its margin counts the card's mana twice). Both are
-exactly 0 when no plan is in force (no plan token, every margin 0), so the term adds exactly 0 there;
-``keep_weight`` is one trainable scalar, 0 in ``widen_plan_input``'s output and in a checkpoint saved
-without it.
+**The direct block** (with ``plan_input``): the pointer head adds to every menu row's logit the output
+of a small MLP (``direct_fc1``: ``DIRECT_FEATURES`` → ``DIRECT_UNITS``, ReLU, ``direct_fc2``: → 1) over
+the row's **raw inputs** (``PointerHead.direct_inputs``): numbers read from the featurized tensors by
+fixed index code before any learned weight (the row's mana shortfall and surplus under the plan in
+force, the plan token's slots, whether the row acts with the reserved card or is a pass, the turn's
+step, whose turn it is, the stack's size and its top object's controller), so encoder drift cannot
+silence what it computes, while every one of its weights trains like any other. Every plan feature is
+exactly 0 when no plan is in force. Its fresh initialisation (``direct_fresh``: ``direct_fc2`` zero)
+adds exactly 0 at every row; ``install_keep`` writes the keep rule into one unit (a row's logit gains
+``w ×`` its mana shortfall on the seat's own turn, but at the reserved card's own rows). A plan-input
+checkpoint without the block loads with it fresh, or, when it holds a keep strength
+``pointer.keep_weight`` (a scalar), with the keep rule installed at that strength
+(``PointerHead._load_from_state_dict``).
 
 **Auxiliary heads** (training only, never exported) predict the learner targets from ``g``: the
 opponent's hand as a distribution over card ids and each seat's library tops (``library_depth``
@@ -81,7 +86,7 @@ each row once, the slot vectors added at lookup) and the four metadata strings; 
 import copy
 import math
 from dataclasses import asdict, dataclass
-from typing import List, Tuple
+from typing import Final, List, Tuple
 
 import torch
 import torch.nn as nn
@@ -108,7 +113,7 @@ class ModelConfig:
     plan_input: bool = False      # the plan input's tokens (docs/featurizer.md §3.8; tables exported with
     #                               rmfeat --plan): a learned key bias per plan type, layer and head
     #                               (Encoder.plan_key_bias), the plan types out of the summary, the
-    #                               pointer head's keep term (PointerHead.keep_weight)
+    #                               pointer head's direct block (PointerHead.direct_fc1 / direct_fc2)
 
     def to_dict(self):
         return asdict(self)
@@ -377,46 +382,104 @@ class PointerHead(nn.Module):
     follow the first three in ``fc1``'s columns, so a head without links is the head with links whose
     link columns are zero (``widen_pointer_links``).
 
-    With `keep` (``keep_slots``: the menu type id and its ``reserve_margin`` slot, the plan type id and
-    its ``own_turn`` slot, the menu.source and plan.card relation type ids; ``ModelConfig.plan_input``)
-    every row's logit gains ``keep_weight ·
-    keep_gate`` (the module docstring), ``keep_weight`` a trainable scalar initialised to 0. A
-    checkpoint of a plan-input network saved without it loads with it 0."""
+    With `direct` (``direct_slots``: where the raw inputs sit in the spec; ``ModelConfig.plan_input``)
+    every row's logit gains the direct block's output (``direct_term``; the module docstring):
+    ``direct_fc1`` [``DIRECT_UNITS``, len(``DIRECT_FEATURES``)] over the row's raw inputs
+    (``direct_inputs``), ReLU, ``direct_fc2`` [1, ``DIRECT_UNITS``], computed in f32. A new head has
+    the fresh block (``direct_fresh``: output 0 at every row); a state without the block loads with it
+    fresh, a state with a keep strength ``keep_weight`` (a scalar) with the keep rule installed at it
+    (``install_keep``)."""
 
-    def __init__(self, d: int, links: Tuple[int, int] = (-1, -1),
-                 keep: Tuple[int, int, int, int, int, int] = (-1, -1, -1, -1, -1, -1)):
+    direct_on: Final[bool]
+
+    def __init__(self, d: int, links: Tuple[int, int] = (-1, -1), direct: dict = None):
         super().__init__()
         self.links = links[0] >= 0
         self.row_rel = int(links[0])
         self.ctx_rel = int(links[1])
         self.fc1 = Linear((6 if self.links else 3) * d, d)
         self.fc2 = nn.Linear(d, 1)
-        self.keep_on = keep[0] >= 0
-        self.keep_menu_type, self.keep_margin_slot, self.keep_plan_type, self.keep_own_slot = (int(v) for v in keep[:4])
-        self.keep_source_rel, self.keep_card_rel = int(keep[4]), int(keep[5])
-        if self.keep_on:
-            self.keep_weight = nn.Parameter(torch.zeros(()))
-        else:
-            self.register_buffer("keep_weight", torch.zeros(()), persistent=False)
+        self.direct_on = direct is not None
+        s = direct if direct is not None else {k: -1 for k in DIRECT_SLOT_KEYS}
+        self.d_menu_type, self.d_margin, self.d_category_col, self.d_pass_id = (
+            int(s["menu_type"]), int(s["margin"]), int(s["category_col"]), int(s["pass_id"]))
+        self.d_plan_type, self.d_own, self.d_age = int(s["plan_type"]), int(s["own_turn"]), int(s["age"])
+        self.d_source_rel, self.d_card_rel = int(s["source_rel"]), int(s["card_rel"])
+        self.d_turn_type, self.d_step_col, self.d_active_col, self.d_self_id = (
+            int(s["turn_type"]), int(s["step_col"]), int(s["active_col"]), int(s["self_id"]))
+        self.d_stack_type, self.d_pos, self.d_pos_none, self.d_controller_col, self.d_opp_id = (
+            int(s["stack_type"]), int(s["pos"]), int(s["pos_none"]), int(s["controller_col"]), int(s["opp_id"]))
+        # The categorical ids of DIRECT_STEPS' values in the turn token's step slot.
+        steps = [int(s["step_first"]) + i for i in s["step_index"]] if direct is not None else []
+        self.register_buffer("d_step_ids", torch.tensor(steps, dtype=torch.int64), persistent=False)
+        if self.direct_on:
+            fresh = direct_fresh()
+            self.direct_fc1 = nn.Linear(len(DIRECT_FEATURES), DIRECT_UNITS)
+            self.direct_fc2 = nn.Linear(DIRECT_UNITS, 1)
+            with torch.no_grad():
+                for k, v in fresh.items():
+                    self.get_parameter(k).copy_(v)
 
     def _load_from_state_dict(self, state_dict, prefix, local_metadata, strict, missing_keys, unexpected_keys,
                               error_msgs):
-        # A plan-input network saved before the keep term: its weight 0 (the term adds nothing).
-        if self.keep_on and prefix + "keep_weight" not in state_dict:
-            state_dict[prefix + "keep_weight"] = torch.zeros(())
+        # A plan-input state without the direct block: the block fresh, with the keep rule installed at
+        # the state's keep strength when it holds one.
+        if self.direct_on and prefix + "direct_fc1.weight" not in state_dict:
+            keep = state_dict.pop(prefix + "keep_weight", None)
+            for k, v in direct_state(keep).items():
+                state_dict[prefix + k] = v
         super()._load_from_state_dict(state_dict, prefix, local_metadata, strict, missing_keys, unexpected_keys,
                                       error_msgs)
 
-    def keep_term(self, tok_type, tok_num, act_tok, act_mask, rel, rel_mask):
-        """[B, A] f32: the keep term each row's logit gains (zeros without ``keep``)."""
-        if not self.keep_on:
-            return torch.zeros(act_tok.shape, dtype=torch.float32, device=act_tok.device)
-        gate = keep_gate(tok_type, tok_num, act_tok, act_mask, rel, rel_mask, self.keep_menu_type,
-                         self.keep_margin_slot, self.keep_plan_type, self.keep_own_slot, self.keep_source_rel,
-                         self.keep_card_rel)
-        return self.keep_weight.float() * gate
+    def direct_inputs(self, tok_type, tok_num, tok_cat, tok_mask, act_tok, act_mask, rel, rel_mask):
+        """[B, A, len(DIRECT_FEATURES)] f32: per menu row its raw inputs, in ``DIRECT_FEATURES``' order
+        (that list's comments say what each is); 0 at padded rows."""
+        b, a = act_tok.shape
+        n = tok_type.shape[1]
+        row_type = tok_type.gather(1, act_tok)
+        menu = ((row_type == self.d_menu_type) & act_mask).float()
+        plan_tok = (tok_type == self.d_plan_type) & tok_mask
+        plan = plan_tok.any(1).float()                                                        # [B]
+        own = (tok_num[:, :, self.d_own].float() * plan_tok.float()).amax(1)
+        age = (tok_num[:, :, self.d_age].float() * plan_tok.float()).amax(1)
+        v = tok_num[:, :, self.d_margin].gather(1, act_tok).float()
+        on_plan = menu * plan.unsqueeze(1)
+        short = torch.expm1(torch.relu(-v)) * on_plan
+        surplus = torch.expm1(torch.relu(v)) * on_plan
+        src, reserved = link_tokens(act_tok, act_mask, rel, rel_mask, n, self.d_source_rel, self.d_card_rel)
+        casts = ((src >= 0) & (src == reserved.unsqueeze(1))).float() * plan.unsqueeze(1)
+        is_pass = (tok_cat[:, :, self.d_category_col].gather(1, act_tok) == self.d_pass_id).float() * menu
+        turn_tok = (tok_type == self.d_turn_type) & tok_mask
+        step = ((tok_cat[:, :, self.d_step_col].unsqueeze(-1) == self.d_step_ids) &
+                turn_tok.unsqueeze(-1)).any(1).float()                                        # [B, steps]
+        active = ((tok_cat[:, :, self.d_active_col] == self.d_self_id) & turn_tok).any(1).float()
+        stack_tok = (tok_type == self.d_stack_type) & tok_mask
+        size = stack_tok.sum(1).float()
+        top_opp = (stack_tok & (tok_num[:, :, self.d_pos] == 0) & (tok_num[:, :, self.d_pos_none] == 0) &
+                   (tok_cat[:, :, self.d_controller_col] == self.d_opp_id)).any(1).float()
+        per_row = torch.stack([short, surplus, casts, is_pass], -1)                          # [B, A, 4]
+        per_dec = torch.cat([torch.stack([plan, own * plan, age * plan], -1), step,
+                             torch.stack([active, (size == 0).float(), torch.log1p(size), top_opp], -1)], -1)
+        out = torch.cat([per_row[:, :, :2], per_dec[:, :3].unsqueeze(1).expand(b, a, 3), per_row[:, :, 2:],
+                         per_dec[:, 3:].unsqueeze(1).expand(b, a, per_dec.shape[1] - 3)], -1)
+        return out * act_mask.float().unsqueeze(-1)
 
-    def forward(self, x, g, act_tok, act_mask, rel, rel_mask, tok_type, tok_num):
+    def direct_term(self, tok_type, tok_num, tok_cat, tok_mask, act_tok, act_mask, rel, rel_mask):
+        """[B, A] f32: the direct block's output at each row (the hidden units ``direct_hidden``); zeros
+        in a head without the block."""
+        if not self.direct_on:
+            return torch.zeros(act_tok.shape, dtype=torch.float32, device=act_tok.device)
+        h = self.direct_hidden(tok_type, tok_num, tok_cat, tok_mask, act_tok, act_mask, rel, rel_mask)
+        return (h * self.direct_fc2.weight[0].float()).sum(-1) + self.direct_fc2.bias.float()
+
+    def direct_hidden(self, tok_type, tok_num, tok_cat, tok_mask, act_tok, act_mask, rel, rel_mask):
+        """[B, A, DIRECT_UNITS] f32: the direct block's hidden units (ReLU of ``direct_fc1``) at each row,
+        computed with elementwise products so autocast keeps them in f32."""
+        f = self.direct_inputs(tok_type, tok_num, tok_cat, tok_mask, act_tok, act_mask, rel, rel_mask)
+        pre = (f.unsqueeze(-2) * self.direct_fc1.weight.float()).sum(-1) + self.direct_fc1.bias.float()
+        return torch.relu(pre)
+
+    def forward(self, x, g, act_tok, act_mask, rel, rel_mask, tok_type, tok_num, tok_cat, tok_mask):
         b, a = act_tok.shape
         d = x.shape[2]
         acts = x.gather(1, act_tok.unsqueeze(-1).expand(b, a, d))
@@ -431,26 +494,150 @@ class PointerHead(nn.Module):
             parts.append(src * cx)
         hid = Fn.gelu(self.fc1(torch.cat(parts, -1)))
         logits = (hid * self.fc2.weight[0].to(hid.dtype)).sum(-1, dtype=torch.float32) + self.fc2.bias.float()
-        if self.keep_on:
-            logits = logits + self.keep_term(tok_type, tok_num, act_tok, act_mask, rel, rel_mask)
+        if self.direct_on:
+            logits = logits + self.direct_term(tok_type, tok_num, tok_cat, tok_mask, act_tok, act_mask, rel, rel_mask)
         return torch.where(act_mask, logits, torch.full_like(logits, -1e9))
 
 
-def keep_gate(tok_type, tok_num, act_tok, act_mask, rel, rel_mask, menu_type: int, margin_slot: int,
-              plan_type: int, own_slot: int, source_rel: int, card_rel: int):
-    """[B, A] f32: per menu row its mana shortfall under the plan in force, in margin points
-    (``expm1(relu(-v))``, `v` the row token's ``reserve_margin`` slot as ``signed_log1p`` stores it; 0 at
-    a row whose token is not of the menu type, a plan step's options), times the decision's plan token's
-    ``own_turn`` (0 without a plan token); 0 at a row whose ``menu.source`` (`source_rel`) is the token the
-    plan's ``plan.card`` (`card_rel`) points to, the reserved card's own rows. Exactly 0 at every row of a
-    decision with no plan in force."""
-    row_type = tok_type.gather(1, act_tok)
-    v = tok_num[:, :, margin_slot].gather(1, act_tok).float()
-    short = torch.expm1(torch.relu(-v)) * (row_type == menu_type).float()
-    own = (tok_num[:, :, own_slot].float() * (tok_type == plan_type).float()).amax(1)
-    src, reserved = link_tokens(act_tok, act_mask, rel, rel_mask, tok_type.shape[1], source_rel, card_rel)
-    other = ((src < 0) | (src != reserved.unsqueeze(1))).float()
-    return short * other * own.unsqueeze(1)
+# The direct block's raw inputs, in its first layer's column order (PointerHead.direct_inputs). Each is
+# a plain number per menu row, read by fixed index code from the featurized tensors:
+DIRECT_STEPS = ("UNTAP", "UPKEEP", "DRAW", "FIRST_MAIN", "BEGIN_COMBAT", "DECLARE_ATTACKERS", "DECLARE_BLOCKERS",
+                "FIRST_STRIKE_DAMAGE", "COMBAT_DAMAGE", "END_OF_COMBAT", "SECOND_MAIN", "END_STEP", "CLEANUP")
+DIRECT_FEATURES = (
+    "shortfall",       # expm1(relu(-menu.reserve_margin)): the row's mana shortfall under the plan, margin points
+    "surplus",         # expm1(relu(+menu.reserve_margin)): the mana the row leaves beyond the reserve
+    "plan",            # 1 when a plan is in force (a plan token)
+    "plan_own_turn",   # the plan token's own_turn slot
+    "plan_age",        # the plan token's age slot (log1p of the decisions since the plan was made)
+    "casts_reserved",  # the row's menu.source is the token plan.card points to: it acts with the reserved card
+    "pass",            # the row's menu.category is PASS_PRIORITY
+) + tuple("step:" + s for s in DIRECT_STEPS) + (   # the turn token's step, one-hot
+    "own_turn",        # the turn token's active_rel is the seat
+    "stack_empty",     # no stack token
+    "stack_size",      # log1p of the number of stack tokens
+    "stack_top_opp",   # the top stack object (pos 0) is the opponent's (controller_rel)
+)
+# The plan features: exactly 0 at every row of a decision with no plan in force.
+DIRECT_PLAN_FEATURES = ("shortfall", "surplus", "plan", "plan_own_turn", "plan_age", "casts_reserved")
+DIRECT_UNITS = 16
+DIRECT_SLOT_KEYS = ("menu_type", "margin", "category_col", "pass_id", "plan_type", "own_turn", "age", "source_rel",
+                    "card_rel", "turn_type", "step_col", "step_first", "step_index", "active_col", "self_id",
+                    "stack_type", "pos", "pos_none", "controller_col", "opp_id")
+DIRECT_SEED = 0x5eed
+# The keep rule's unit (install_keep) and its gate margin, above any shortfall (the margin is clipped
+# to ±3, docs/featurizer.md §3.8).
+KEEP_UNIT = 0
+KEEP_GATE = 8.0
+
+
+def direct_fresh():
+    """The direct block's fresh initialisation ({``direct_fc1.weight``, ``direct_fc1.bias``,
+    ``direct_fc2.weight``, ``direct_fc2.bias``}, f32 on the CPU): ``direct_fc1`` drawn as ``nn.Linear``
+    draws it (uniform within ±1/√fan-in) from a generator seeded with ``DIRECT_SEED``, so every network
+    (a learner's model, target and regularisation networks) starts with the same one; ``direct_fc2``
+    zero, so the block adds exactly 0 at every row."""
+    gen = torch.Generator().manual_seed(DIRECT_SEED)
+    f, k = len(DIRECT_FEATURES), DIRECT_UNITS
+    bound = 1.0 / math.sqrt(f)
+    return {"direct_fc1.weight": (torch.rand(k, f, generator=gen) * 2 - 1) * bound,
+            "direct_fc1.bias": (torch.rand(k, generator=gen) * 2 - 1) * bound,
+            "direct_fc2.weight": torch.zeros(1, k), "direct_fc2.bias": torch.zeros(1)}
+
+
+def direct_state(keep=None):
+    """The direct block's four tensors for a plan-input state without them: fresh (``direct_fresh``), the
+    keep rule installed at `keep` (a keep strength, ``pointer.keep_weight``'s value) when given."""
+    block = direct_fresh()
+    if keep is not None:
+        install_keep(block, float(keep))
+    return block
+
+
+def install_keep(block, weight: float, unit: int = KEEP_UNIT):
+    """Writes the keep rule at strength `weight` into hidden unit `unit` of `block` (a dict of the direct
+    block's four tensors by ``direct_fc*`` name, changed in place): the unit is
+    relu(shortfall − G·(1 − plan_own_turn) − G·casts_reserved), G = ``KEEP_GATE``, its output weight
+    `weight`. The row's logit gains `weight` × its mana shortfall on the seat's own turn while a plan is
+    in force, 0 at the reserved card's own rows (its margin counts the card's mana twice) and at every
+    row of a decision without a plan."""
+    names = DIRECT_FEATURES
+    w1 = torch.zeros(len(names), dtype=block["direct_fc1.weight"].dtype)
+    w1[names.index("shortfall")] = 1.0
+    w1[names.index("plan_own_turn")] = KEEP_GATE
+    w1[names.index("casts_reserved")] = -KEEP_GATE
+    with torch.no_grad():
+        block["direct_fc1.weight"][unit] = w1.to(block["direct_fc1.weight"].device)
+        block["direct_fc1.bias"][unit] = -KEEP_GATE
+        block["direct_fc2.weight"][0, unit] = float(weight)
+    return block
+
+
+def direct_block(head):
+    """{name: parameter} of `head`'s (a PointerHead with the block) direct block, as ``install_keep``
+    takes it."""
+    return {"direct_fc1.weight": head.direct_fc1.weight, "direct_fc1.bias": head.direct_fc1.bias,
+            "direct_fc2.weight": head.direct_fc2.weight, "direct_fc2.bias": head.direct_fc2.bias}
+
+
+def direct_slots(spec):
+    """Where the direct block's raw inputs sit in `spec` (a plan spec), by name: the menu type, its
+    ``reserve_margin`` slot and ``category`` categorical column with PASS_PRIORITY's id; the plan type,
+    its ``own_turn`` and ``age`` slots; the menu.source and plan.card relation type ids; the turn type,
+    its ``step`` column with the step enum's first value id and ``DIRECT_STEPS``' indices in it, its
+    ``active_rel`` column with the self id; the stack type, its ``pos`` and ``pos:none`` slots, its
+    ``controller_rel`` column with the opponent id. ValueError when the spec has no plan input or any of
+    them is missing."""
+    if not spec.plan:
+        raise ValueError("plan_input: the spec has no plan input (export the tables with rmfeat --plan)")
+
+    def typ(name):
+        if name not in spec.type_ids:
+            raise ValueError("plan_input: the spec has no %s token type" % name)
+        return spec.type_by_id[spec.type_ids[name]]
+
+    def num(t, slot):
+        at = [s["at"] for s in t["numeric"] if s["name"] == slot]
+        if len(at) != 1:
+            raise ValueError("plan_input: the spec's %s type has no single %s slot" % (t["name"], slot))
+        return int(at[0])
+
+    def cat(t, slot):
+        c = [s for s in t["categorical"] if s["name"] == slot]
+        if len(c) != 1:
+            raise ValueError("plan_input: the spec's %s type has no single %s categorical slot" % (t["name"], slot))
+        return int(c[0]["col"]), int(c[0]["offset"]) + 1      # the column, its first value's id
+
+    def value(enum, v):
+        vals = spec.enum_values(enum) or []
+        if v not in vals:
+            raise ValueError("plan_input: the spec's %s enum has no %s" % (enum, v))
+        return vals.index(v)
+
+    rels = {}
+    for r in spec.doc.get("relation_types", []):
+        rels.setdefault((r["table"], r["column"]), []).append(int(r["id"]))
+
+    def rel(table, column):
+        if len(rels.get((table, column), [])) != 1:
+            raise ValueError("plan_input: the spec has no single %s.%s relation type" % (table, column))
+        return rels[(table, column)][0]
+
+    m = spec.plan["margin"]
+    menu, plan = typ(m["type"]), typ(spec.plan["plan_type"])
+    turn, stack = typ("turn"), typ("stack")
+    category_col, category_first = cat(menu, "category")
+    step_col, step_first = cat(turn, "step")
+    active_col, rel_first = cat(turn, "active_rel")
+    controller_col, ctl_first = cat(stack, "controller_rel")
+    # A player-rel slot's values: none, self, opponent (docs/featurizer.md §3.2).
+    return {"menu_type": int(menu["id"]), "margin": num(menu, m["slot"]), "category_col": category_col,
+            "pass_id": category_first + value("action_category", "PASS_PRIORITY"),
+            "plan_type": int(plan["id"]), "own_turn": num(plan, "own_turn"), "age": num(plan, "age"),
+            "source_rel": rel(m["type"], "source"), "card_rel": rel(spec.plan["plan_type"], "card"),
+            "turn_type": int(turn["id"]), "step_col": step_col, "step_first": step_first,
+            "step_index": [value("step", s) for s in DIRECT_STEPS], "active_col": active_col,
+            "self_id": rel_first + 1, "stack_type": int(stack["id"]), "pos": num(stack, "pos"),
+            "pos_none": num(stack, "pos:none"), "controller_col": controller_col, "opp_id": ctl_first + 2}
 
 
 def link_tokens(act_tok, act_mask, rel, rel_mask, n: int, row_rel: int, ctx_rel: int):
@@ -494,31 +681,6 @@ def link_relation_types(spec):
     if bad:
         raise ValueError("pointer_links: the spec has no single %s relation type" % " / ".join(bad))
     return ids[LINK_RELATIONS[0]][0], ids[LINK_RELATIONS[1]][0]
-
-
-def keep_slots(spec):
-    """(menu type id, its reserve_margin slot, plan type id, its own_turn slot, the menu.source and
-    plan.card relation type ids): the keep term's inputs, the types from the spec's ``plan`` key (the
-    margin's type, the plan type), the slots by name, the relations by (table, column); ValueError when
-    the spec has no plan input or any of them is missing."""
-    if not spec.plan:
-        raise ValueError("plan_input: the spec has no plan input (export the tables with rmfeat --plan)")
-    m = spec.plan["margin"]
-    out = []
-    for tname, slot in ((m["type"], m["slot"]), (spec.plan["plan_type"], "own_turn")):
-        t = spec.type_by_id[spec.type_ids[tname]]
-        at = [s["at"] for s in t["numeric"] if s["name"] == slot]
-        if len(at) != 1:
-            raise ValueError("plan_input: the spec's %s type has no single %s slot" % (tname, slot))
-        out += [int(t["id"]), int(at[0])]
-    ids = {}
-    for r in spec.doc.get("relation_types", []):
-        ids.setdefault((r["table"], r["column"]), []).append(int(r["id"]))
-    for key in ((m["type"], "source"), (spec.plan["plan_type"], "card")):
-        if len(ids.get(key, [])) != 1:
-            raise ValueError("plan_input: the spec has no single %s.%s relation type" % key)
-        out.append(ids[key][0])
-    return tuple(out)
 
 
 def plan_types(spec):
@@ -728,7 +890,7 @@ class RMNet(nn.Module):
                                plan_types(spec) if cfg.plan_input else ())
         self.summary = Summary(d)
         self.pointer = PointerHead(d, link_relation_types(spec) if cfg.pointer_links else (-1, -1),
-                                   keep_slots(spec) if cfg.plan_input else (-1,) * 6)
+                                   direct_slots(spec) if cfg.plan_input else None)
         self.value = ValueHead(d)
         if cfg.aux_heads:
             self.aux_hand = nn.Linear(d, d)
@@ -745,8 +907,8 @@ class RMNet(nn.Module):
         extra = self.cards.gather(tok_card, tok_ability, self.cfg.id_dropout)
         x = self.encoder(tok_type, tok_num, tok_cat, tok_mask, rel, rel_mask, extra)
         g = self.summary(x, self.encoder.summary_mask(tok_type, tok_mask))
-        out = {"logits": self.pointer(x, g, act_tok, act_mask, rel, rel_mask, tok_type, tok_num), "value": self.value(g),
-               "summary": g}
+        out = {"logits": self.pointer(x, g, act_tok, act_mask, rel, rel_mask, tok_type, tok_num, tok_cat, tok_mask),
+               "value": self.value(g), "summary": g}
         if self.cfg.aux_heads and aux:
             out.update(self.aux(g))
         if self.critic is not None and omni is not None:
@@ -869,7 +1031,8 @@ class InferencePolicy(nn.Module):
         extra = gather_folded(tok_card, tok_ability, self.folded_rows, self.ability_index, self.slot_at, self.K)
         x = self.encoder(tok_type, tok_num, tok_cat, tok_mask, rel, rel_mask, extra)
         g = self.summary(x, self.encoder.summary_mask(tok_type, tok_mask))
-        return self.pointer(x, g, act_tok, act_mask, rel, rel_mask, tok_type, tok_num), self.value(g)
+        return (self.pointer(x, g, act_tok, act_mask, rel, rel_mask, tok_type, tok_num, tok_cat, tok_mask),
+                self.value(g))
 
 
 def _fold_rows(cards):
@@ -992,7 +1155,9 @@ def widen_pointer_links(sd, held, cfg, what):
 
 
 PLAN_KEY_BIAS = "encoder.plan_key_bias"
-KEEP_WEIGHT = "pointer.keep_weight"
+KEEP_WEIGHT = "pointer.keep_weight"            # a keep strength, migrated into the direct block on load
+DIRECT_PARAMS = tuple("pointer." + k for k in ("direct_fc1.weight", "direct_fc1.bias", "direct_fc2.weight",
+                                               "direct_fc2.bias"))
 
 
 def widen_plan_input(sd, held, cfg, spec, what):
@@ -1001,9 +1166,8 @@ def widen_plan_input(sd, held, cfg, spec, what):
     plan input's learned positions (``spec.plan_positions``: the plan and plan-option types' embedding
     rows, their categorical slots' rows and numeric columns, the menu's ``reserve_margin`` column of the
     numeric projection, every layer's relation-bias rows of plan.card and plan_option.card both ways)
-    set to zero, ``pointer.keep_weight`` added at 0 and ``encoder.plan_key_bias`` added at
-    ``PLAN_KEY_CLOSED``: the network computes the
-    source's logits and value at every engine decision, a plan in force or not, and is uniform over a
+    set to zero, the pointer head's direct block added fresh (``direct_fresh``: it adds 0) and
+    ``encoder.plan_key_bias`` added at ``PLAN_KEY_CLOSED``: the network computes the source's logits and value at every engine decision, a plan in force or not, and is uniform over a
     plan step's rows (Encoder's docstring). The same flag in both, `sd` as it is; on in `held` and off
     in `cfg` refused (ValueError naming `what`). A new dict, the changed tensors new."""
     def on(c):
@@ -1032,7 +1196,7 @@ def widen_plan_input(sd, held, cfg, spec, what):
         zeroed("encoder.layers.%d.rel_bias.weight" % i,
                rows=[r for x in pos["relations"] for r in (x, x + int(spec.n_rel))])
     out[PLAN_KEY_BIAS] = torch.full((len(pos["types"]), int(c["layers"]), int(c["heads"])), PLAN_KEY_CLOSED)
-    out[KEEP_WEIGHT] = torch.zeros(())
+    out.update({"pointer." + k: v for k, v in direct_fresh().items()})
     return out
 
 

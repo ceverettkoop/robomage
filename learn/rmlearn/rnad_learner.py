@@ -135,8 +135,8 @@ from . import rnad as R
 from . import spec as S
 from .replay import spec_accepted
 from .batch import INPUTS, attention_cells, forward_groups, padded
-from .model import (KEEP_WEIGHT, ModelConfig, RMNet, appended_positions, checkpoint_state, inherit_values,
-                    load_checkpoint, smoothed_log_policy, widen_plan_input, widen_pointer_links)
+from .model import (DIRECT_PARAMS, KEEP_WEIGHT, ModelConfig, RMNet, appended_positions, checkpoint_state,
+                    inherit_values, load_checkpoint, smoothed_log_policy, widen_plan_input, widen_pointer_links)
 
 
 @dataclass
@@ -362,7 +362,7 @@ class RNaDLearner:
         S.require_compatible(sd["hashes"], tables, "learner state")
         model = RMNet(ModelConfig.from_dict(sd["model_config"]), tables)
         learner = cls(model, RNaDConfig.from_dict(sd["config"]), device)
-        sd = _keep_weight_added(sd, model)
+        sd = _direct_block_added(sd, model)
         learner.load_state_dict(_inherited_learner_state(sd, appended_positions(sd["hashes"], tables), model))
         return learner
 
@@ -961,18 +961,24 @@ def _inherited_learner_state(sd, positions, model):
                 regs=regs, adam=adam)
 
 
-def _keep_weight_added(sd, model):
-    """A learner ``state_dict()`` of a plan-input network saved before the pointer head's keep term, for
-    `model` (which has it): Adam's moments get a zero entry at the keep weight's place in `model`'s
-    parameter order (the networks' own states take it as 0 when loaded, model.PointerHead). Other
-    states as they are."""
+def _direct_block_added(sd, model):
+    """A learner ``state_dict()`` of a plan-input network without the pointer head's direct block, for
+    `model` (which has it): Adam's moments get zero entries for the block's parameters at their place in
+    `model`'s parameter order, in place of the moment of a keep strength (``pointer.keep_weight``) when
+    the state holds one (the networks' own states take the block fresh, the keep rule installed at that
+    strength, when loaded: model.PointerHead). Other states as they are."""
     names = [k for k, _ in model.named_parameters()]
-    if KEEP_WEIGHT not in names or KEEP_WEIGHT in sd["model"] or len(sd["adam"]["m"]) != len(names) - 1:
+    if DIRECT_PARAMS[0] not in names or DIRECT_PARAMS[0] in sd["model"]:
         return sd
-    i = names.index(KEEP_WEIGHT)
+    keep = KEEP_WEIGHT in sd["model"]
+    if len(sd["adam"]["m"]) != len(names) - len(DIRECT_PARAMS) + (1 if keep else 0):
+        return sd
+    i = names.index(DIRECT_PARAMS[0])
+    params = dict(model.named_parameters())
+    zeros = [torch.zeros(params[k].shape) for k in DIRECT_PARAMS]
 
     def added(xs):
-        return list(xs[:i]) + [torch.zeros(())] + list(xs[i:])
+        return list(xs[:i]) + [z.clone() for z in zeros] + list(xs[i + (1 if keep else 0):])
     return dict(sd, adam=dict(sd["adam"], m=added(sd["adam"]["m"]), v=added(sd["adam"]["v"])))
 
 

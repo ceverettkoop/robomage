@@ -20,7 +20,8 @@ the relations, a narrow network widened computing its logits and value, the narr
 without the relations refused, the head reading the source token, gradients at the link columns, the
 TorchScript, ``.pt2`` and ONNX exports with them against the network); the plan input (with
 ``--engine-dir``: the plan spec's sizes, the network widened bit for bit the source's with and without a
-plan in force, its exports on the plan spec); the seen-card mask
+plan in force, its exports on the plan spec; the pointer head's direct block: fresh, migrated from a keep
+strength, its raw inputs against the spec read by hand, the keep rule installed, gradients, exports); the seen-card mask
 (an unseen card's folded row is its features plus ``unknown_id``, marking it seen changes that row
 alone, training's marking moves no output, the mask through a checkpoint and the exports); model
 compatibility (``spec.check_compatible``: a checkpoint loads on tables with a card appended and
@@ -45,6 +46,7 @@ os.environ["CUDA_VISIBLE_DEVICES"] = ""
 import argparse  # noqa: E402
 import copy  # noqa: E402
 import json  # noqa: E402
+import math  # noqa: E402
 import subprocess  # noqa: E402
 import sys  # noqa: E402
 import tempfile  # noqa: E402
@@ -426,7 +428,7 @@ def check_pointer_links(args, tables, decs, model):
         b, a = rows[0]
         h2 = h.clone()
         h2[b, int(want_r[b, a])] += torch.randn(d)
-        tt = (xp[0], xp[1])
+        tt = (xp[0], xp[1], xp[2], xp[5])
         dw = (wide.pointer(h2, g, *xp[8:10], xp[6], xp[7], *tt) -
               wide.pointer(h, g, *xp[8:10], xp[6], xp[7], *tt))[b, a]
         dn = (model.pointer(h2, g, *xp[8:10], xp[6], xp[7], *tt) -
@@ -544,7 +546,7 @@ def check_plan_input(args, model):
         d = max(maxdiff(r[0], eager[0]), maxdiff(r[1], eager[1]))
         ok(d <= 1e-4 and meta.get("spec_hash") == sp.hash, "plan input: the %s export on the plan spec (spec %s) vs "
            "eager: %.3g" % (f, meta.get("spec_hash"), d))
-    check_keep_term(args, wide, pt, sd, xs, sp, prefix)
+    check_direct_block(args, wide, pt, sd, xs, sp, prefix)
     try:
         M.widen_plan_input(sd, cfg, model.cfg, sp, "the widened network")
         refused = False
@@ -555,66 +557,123 @@ def check_plan_input(args, model):
          "force); exports %s" % (sp.hash, sp.plan_types, n, in_force, ", ".join(sorted(paths))))
 
 
-def check_keep_term(args, wide, pt, sd, xs, sp, prefix):
-    """The pointer head's keep term (``PointerHead.keep_weight``): 0 in the widened network; a state without it
-    loading with it 0; its gate ``relu(-reserve_margin) · own_turn`` (the margin in points; 0 at the reserved
-    card's own rows) recomputed here from the spec's slots and relations by name; at a nonzero weight the logits
-    of decisions with no plan in force bit for bit unchanged and the others moved by exactly weight · gate, a
-    gradient reaching the weight, the exports against eager."""
-    ok(float(sd[M.KEEP_WEIGHT]) == 0.0 and float(wide.pointer.keep_weight.detach()) == 0.0,
-       "keep: the widened network's keep weight is 0")
-    old = {k: v for k, v in sd.items() if k != M.KEEP_WEIGHT}
-    back = M.RMNet(wide.cfg, pt)
-    back.load_state_dict(old)
-    ok(float(back.pointer.keep_weight.detach()) == 0.0,
-       "keep: a plan-input state saved without the keep weight loads with 0")
-    tt, tn, rel, rm, at, am = xs[2][0], xs[2][1], xs[2][6], xs[2][7], xs[2][8], xs[2][9]
-    menu_t, plan_t = sp.type_ids["menu"], sp.plan_types[0]
-    slot = {t["name"]: {s["name"]: s["at"] for s in t["numeric"]} for t in sp.token_types}
-    margin = tn[:, :, slot["menu"]["reserve_margin"]].gather(1, at)
-    margin = torch.sign(margin) * torch.expm1(margin.abs())
-    own = (tn[:, :, slot["plan"]["own_turn"]] * (tt == plan_t)).amax(1)
+def direct_inputs_by_hand(xs, sp):
+    """[B, A, len(M.DIRECT_FEATURES)]: the direct block's raw inputs recomputed decision by decision from the
+    spec's slots, enums and relations by name (``M.DIRECT_FEATURES``' comments), for ``check_direct_block``."""
+    tt, tn, tc, tm, rel, rm, at, am = (xs[i] for i in (0, 1, 2, 5, 6, 7, 8, 9))
+    types = {t["name"]: t for t in sp.token_types}
+    num = {n: {s["name"]: s["at"] for s in t["numeric"]} for n, t in types.items()}
+    cat = {n: {s["name"]: (s["col"], s["offset"] + 1) for s in t["categorical"]} for n, t in types.items()}
     rid = {(r["table"], r["column"]): r["id"] for r in sp.doc["relation_types"]}
-    want = torch.relu(-margin) * (tt.gather(1, at) == menu_t) * own.unsqueeze(1)
-    own_rows = 0
+    tid = {n: t["id"] for n, t in types.items()}
+    steps, cats = sp.enum_values("step"), sp.enum_values("action_category")
+    names = M.DIRECT_FEATURES
+    out = torch.zeros(at.shape[0], at.shape[1], len(names))
     for b in range(at.shape[0]):
+        toks = [i for i in range(tt.shape[1]) if tm[b, i]]
+        plan = [i for i in toks if int(tt[b, i]) == tid["plan"]]
+        turn = [i for i in toks if int(tt[b, i]) == tid["turn"]]
+        stack = [i for i in toks if int(tt[b, i]) == tid["stack"]]
         card = [int(r[1]) for r, m in zip(rel[b], rm[b]) if m and int(r[2]) == rid[("plan", "card")]]
         src = {int(r[0]): int(r[1]) for r, m in zip(rel[b], rm[b]) if m and int(r[2]) == rid[("menu", "source")]}
+        dec = dict.fromkeys(names, 0.0)
+        if plan:
+            dec.update(plan=1.0, plan_own_turn=float(tn[b, plan[0], num["plan"]["own_turn"]]),
+                       plan_age=float(tn[b, plan[0], num["plan"]["age"]]))
+        if turn:
+            col, first = cat["turn"]["step"]
+            v = int(tc[b, turn[0], col]) - first
+            if 0 <= v < len(steps) and steps[v] in M.DIRECT_STEPS:
+                dec["step:" + steps[v]] = 1.0
+            col, first = cat["turn"]["active_rel"]
+            dec["own_turn"] = float(int(tc[b, turn[0], col]) - first == 1)
+        dec["stack_empty"] = float(not stack)
+        dec["stack_size"] = math.log1p(len(stack))
+        col, first = cat["stack"]["controller_rel"]
+        dec["stack_top_opp"] = float(any(float(tn[b, i, num["stack"]["pos"]]) == 0 and
+                                         float(tn[b, i, num["stack"]["pos:none"]]) == 0 and
+                                         int(tc[b, i, col]) - first == 2 for i in stack))
         for a in range(at.shape[1]):
-            if am[b, a] and card and src.get(int(at[b, a])) == card[0]:
-                own_rows += int(want[b, a] > 0)
-                want[b, a] = 0
-    gate = M.keep_gate(tt, tn, at, am, rel, rm, *M.keep_slots(sp))
-    ok(torch.allclose(gate, want, atol=1e-5) and float(gate.max()) > 0,
-       "keep: the gate from the spec's slots and relations (max diff %.3g, %d rows with a gate, %d of the reserved "
-       "card's own left out)" % (maxdiff(gate, want), int((gate > 0).sum()), own_rows))
+            if not am[b, a]:
+                continue
+            row = dict(dec)
+            t = int(at[b, a])
+            if int(tt[b, t]) == tid["menu"]:
+                if plan:
+                    v = float(tn[b, t, num["menu"]["reserve_margin"]])
+                    m = math.copysign(math.expm1(abs(v)), v)
+                    row["shortfall"], row["surplus"] = max(-m, 0.0), max(m, 0.0)
+                    row["casts_reserved"] = float(bool(card) and src.get(t) == card[0])
+                col, first = cat["menu"]["category"]
+                row["pass"] = float(int(tc[b, t, col]) - first == cats.index("PASS_PRIORITY"))
+            out[b, a] = torch.tensor([row[k] for k in names])
+    return out
+
+
+def check_direct_block(args, wide, pt, sd, xs, sp, prefix):
+    """The pointer head's direct block (``PointerHead.direct_fc1`` / ``direct_fc2``): fresh in the widened
+    network (``direct_fc2`` zero); a plan-input state without it loading with it fresh, one with a keep strength
+    (``pointer.keep_weight``) with the keep rule installed at it; its raw inputs equal to ones recomputed here
+    from the spec by name, the plan features exactly 0 without a plan; with the keep rule installed at -1.5 the
+    logits of decisions with no plan in force bit for bit unchanged and the others moved by exactly -1.5 × the
+    shortfall on the seat's own turn but at the reserved card's own rows; gradients reaching both layers; the
+    exports against eager."""
+    fresh = M.direct_fresh()
+    names = M.DIRECT_PARAMS
+    ok(all(torch.equal(sd[k], fresh[k[len("pointer."):]]) for k in names) and
+       float(wide.pointer.direct_fc2.weight.detach().abs().max()) == 0.0 and
+       all(wide.get_parameter(k).requires_grad for k in names),
+       "direct block: fresh and trainable in the widened network (direct_fc2 zero)")
+    old = {k: v for k, v in sd.items() if k not in names}
+    back = M.RMNet(wide.cfg, pt)
+    back.load_state_dict(old)
+    ok(all(torch.equal(back.get_parameter(k).detach(), fresh[k[len("pointer."):]]) for k in names),
+       "direct block: a plan-input state without it loads with it fresh")
+    back = M.RMNet(wide.cfg, pt)
+    back.load_state_dict(dict(old, **{M.KEEP_WEIGHT: torch.tensor(-0.7)}))
+    want_keep = M.install_keep(M.direct_fresh(), -0.7)
+    ok(all(torch.equal(back.get_parameter(k).detach(), want_keep[k[len("pointer."):]]) for k in names),
+       "direct block: a state with a keep strength loads with the keep rule installed at it")
+    f = wide.pointer.direct_inputs(*(xs[2][i] for i in (0, 1, 2, 5, 8, 9, 6, 7)))
+    hand = direct_inputs_by_hand(xs[2], sp)
+    ok(torch.allclose(f, hand, atol=1e-5), "direct block: the raw inputs vs the spec's slots read by hand (max diff "
+       "%.3g; nonzero per feature %s)" % (maxdiff(f, hand), dict(zip(M.DIRECT_FEATURES, (f != 0).sum((0, 1)).tolist()))))
+    f0 = wide.pointer.direct_inputs(*(xs[1][i] for i in (0, 1, 2, 5, 8, 9, 6, 7)))
+    plan_cols = [M.DIRECT_FEATURES.index(k) for k in M.DIRECT_PLAN_FEATURES]
+    ok(float(f0[:, :, plan_cols].abs().max()) == 0.0, "direct block: the plan features are 0 without a plan")
+    col = {k: M.DIRECT_FEATURES.index(k) for k in ("shortfall", "plan_own_turn", "casts_reserved")}
+    gate = hand[:, :, col["shortfall"]] * hand[:, :, col["plan_own_turn"]] * (1 - hand[:, :, col["casts_reserved"]])
+    own_rows = int(((hand[:, :, col["shortfall"]] > 0) & (hand[:, :, col["casts_reserved"]] > 0)).sum())
     with torch.no_grad():
         before = [wide(*x)["logits"] for x in xs[1:]]
-        wide.pointer.keep_weight.fill_(-1.5)
+        M.install_keep(M.direct_block(wide.pointer), -1.5)
         after = [wide(*x)["logits"] for x in xs[1:]]
     act = xs[2][9]
     moved = (after[1] - before[1]).masked_fill(~act, 0)
-    ok(torch.equal(after[0], before[0]) and torch.allclose(moved, (-1.5 * gate).masked_fill(~act, 0), atol=1e-4),
-       "keep: at weight -1.5 the logits without a plan unchanged, with one moved by weight · gate (max diff %.3g)"
-       % maxdiff(moved, (-1.5 * gate).masked_fill(~act, 0)))
+    ok(torch.equal(after[0], before[0]) and float(gate.max()) > 0 and
+       torch.allclose(moved, (-1.5 * gate).masked_fill(~act, 0), atol=1e-4),
+       "direct block: with keep at -1.5 the logits without a plan unchanged, with one moved by -1.5 × the gate "
+       "(max diff %.3g)" % maxdiff(moved, (-1.5 * gate).masked_fill(~act, 0)))
     wide.train()
     wide.zero_grad()
     out = wide(*xs[2])
     (out["logits"].masked_fill(~act, 0).float() * torch.randn_like(out["logits"].float())).sum().backward()
-    gw = wide.pointer.keep_weight.grad
-    ok(gw is not None and float(gw.abs()) > 0, "keep: a gradient reaches the keep weight (%s)" % gw)
+    g1, g2 = wide.pointer.direct_fc1.weight.grad, wide.pointer.direct_fc2.weight.grad
+    ok(g1 is not None and g2 is not None and float(g1[M.KEEP_UNIT].abs().max()) > 0 and float(g2.abs().max()) > 0,
+       "direct block: gradients reach direct_fc1 (keep unit) and direct_fc2")
     wide.eval()
-    paths = E.export_policy(wide.inference_module(), prefix + "_keep", 1,
+    paths = E.export_policy(wide.inference_module(), prefix + "_direct", 1,
                             formats=("ts",) if args.no_pt2 else ("ts", "pt2"))
     with torch.no_grad():
         eager = wide.inference_module()(*xs[2])
-        for f, p in paths.items():
+        for fmt, p in paths.items():
             r = E.load(p)(*xs[2])
             d = max(maxdiff(r[0], eager[0]), maxdiff(r[1], eager[1]))
-            ok(d <= 1e-4, "keep: the %s export at weight -1.5 vs eager: %.3g" % (f, d))
-    info("keep: %d rows with a gate over %d decisions with a plan in force on the seat's turn (%d of the reserved "
-         "card's own rows left out); weight gradient %.3g"
-         % (int((gate > 0).sum()), int((own > 0).sum()), own_rows, float(gw.abs()) if gw is not None else 0.0))
+            ok(d <= 1e-4, "direct block: the %s export with keep at -1.5 vs eager: %.3g" % (fmt, d))
+    info("direct block: %d rows with a keep gate over %d decisions with a plan in force (%d of the reserved card's "
+         "own rows left out); |grad| fc1 %.3g, fc2 %.3g"
+         % (int((gate > 0).sum()), int((hand[:, 0, M.DIRECT_FEATURES.index("plan")] > 0).sum()), own_rows,
+            float(g1.abs().max()), float(g2.abs().max())))
 
 
 def check_seen(args, tables, model, x):

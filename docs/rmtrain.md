@@ -160,21 +160,25 @@ capacities), so a network without the plan input loads on plan tables unchanged,
 - the network's key bias per plan type, layer and head (`encoder.plan_key_bias`, [2, layers, heads])
   set **closed** (−30000, the padding's mask): no token attends to a plan or plan-option token, and
   the summary (the mean and the attention pool) never reads them;
-- the pointer head's **keep weight** (`pointer.keep_weight`, one scalar) set to 0. A plan-input network
-  adds `keep_weight · relu(−reserve_margin) · own_turn` to each menu row's logit (the margin in points,
-  read from the row's `reserve_margin` slot; `own_turn` from the plan token; 0 at the reserved card's
-  own rows, whose `menu.source` is the plan's `plan.card` object), so it is exactly 0 with no plan in
-  force. It is an ordinary parameter (the optimizer, the target and regularisation networks, the
-  exports); a plan-input checkpoint or learner state saved without it loads with it 0.
+- the pointer head's **direct block** (`pointer.direct_fc1`, `pointer.direct_fc2`) added fresh: a
+  `Linear(24, 16)` → ReLU → `Linear(16, 1)` over each menu row's raw inputs (read from the featurized
+  tensors by fixed index code: the row's mana shortfall and surplus under the plan, the plan token's
+  slots, whether the row acts with the reserved card or passes, the step, whose turn, the stack; every
+  plan input exactly 0 with no plan in force; `docs/plan_input_plan.md` §2), its output added to the
+  row's logit. Fresh, `direct_fc2` is zero, so the block adds exactly 0. Its weights are ordinary
+  parameters (the optimizer, the target and regularisation networks, the exports). A plan-input
+  checkpoint or learner state without the block loads with it fresh, or, when it holds a keep strength
+  (`pointer.keep_weight`, one scalar), with the keep rule (`model.install_keep`) installed at that
+  strength in the block's unit 0; a learner state's Adam moments for the block start at zero.
 
 The widened network computes the source's logits and value **bit for bit** at every engine decision,
 with a plan in force or not (the plan token takes a padded slot's place with the same mask value; the
 `reserve_margin` column is zero), and is uniform over a plan step's rows (identical inputs; at argmax
 it makes no plan). A closed key gets no gradient (its attention weight is exactly 0), so training does
 not open it: a widened network learns plan steps (the options' rows through their embeddings and
-relation biases), the margin (its column) and the keep weight, not the plan token's own influence on
-other tokens. A fresh network (`model.plan_input` on from the start) has the key bias and the keep weight
-at 0 and learns them.
+relation biases), the margin (its column) and the direct block, not the plan token's own influence on
+other tokens. A fresh network (`model.plan_input` on from the start) has the key bias at 0 and the
+direct block fresh and learns them.
 
 - **A run** with `model.plan_input = true` and `run.start_from` a checkpoint without it starts R-NaD
   from that network widened (the GPU process, `RNaDLearner.from_bc_checkpoint`); the target and

@@ -271,11 +271,26 @@ def forward(net, t, grad=False):
         ce = cx.unsqueeze(1).expand(b, a, d)
         pre = p.fc1(torch.cat([row, ge, row * ge, src, ce, src * ce], -1))
         hid = Fn.gelu(pre)
-        keep = p.keep_term(t["tok_type"], t["tok_num"], at, am, t["rel"], t["rel_mask"])
-        logits = (hid * p.fc2.weight[0]).sum(-1) + p.fc2.bias + keep
+        direct = p.direct_term(t["tok_type"], t["tok_num"], t["tok_cat"], t["tok_mask"], at, am, t["rel"],
+                               t["rel_mask"])
+        logits = (hid * p.fc2.weight[0]).sum(-1) + p.fc2.bias + direct
         logits = torch.where(am, logits, torch.full_like(logits, -1e9))
         return {"x": x, "g": g, "row": row, "src": src, "ctx": cx, "link": link, "ctx_tok": ctx_tok, "pre": pre,
                 "hid": hid, "logits": logits, "value": net.value(g)}
+
+
+def keep_strength(net):
+    """The keep rule's strength: the direct block's keep unit's output weight (``model.install_keep``)."""
+    return float(net.pointer.direct_fc2.weight[0, M.KEEP_UNIT].detach())
+
+
+def keep_gate(net, t):
+    """[B, A]: per row the keep rule's gate from the direct block's raw inputs: the mana shortfall under the plan in
+    force on the seat's own turn, 0 at the reserved card's own rows and without a plan."""
+    f = net.pointer.direct_inputs(t["tok_type"], t["tok_num"], t["tok_cat"], t["tok_mask"], t["act_tok"],
+                                  t["act_mask"], t["rel"], t["rel_mask"])
+    col = {k: M.DIRECT_FEATURES.index(k) for k in ("shortfall", "plan_own_turn", "casts_reserved")}
+    return f[:, :, col["shortfall"]] * f[:, :, col["plan_own_turn"]] * (1 - f[:, :, col["casts_reserved"]])
 
 
 def head_x(out):

@@ -43,15 +43,30 @@ unchanged in what it asks; the plan is the agent's, like the event history.
     §1), so it is listed among the spec's overrides (§3.4). It ignores colour and cost changes; the exact
     alternative is a frame column the engine fills with `can_pay` (`src/queries/costs.h`), a state-format
     change, left for later (§9).
-- **Keeping the plan** (the keep term, added with the stage 7 seed's diagnosis: most dropped plans were
-  the plan's mana spent on the seat's own turn). The pointer head adds `keep_weight · relu(−reserve_margin)
-  · own_turn` to each menu row's logit: the row's shortfall in margin points (`signed_log1p` undone) on the
-  seat's own turn, 0 at the reserved card's own rows (their `menu.source` is the `plan.card` object; their
-  margin counts the card's mana twice, and the seed's hold rule already weighs casting it) and exactly 0
-  with no plan in force. `keep_weight` is one trainable scalar (`PointerHead.keep_weight`): a vector per
-  action category would buy little, as the rows with a shortfall are almost all casts and activations, the
-  two categories whose mana the margin counts. The slots and relations are found by name in the spec; it
-  is 0 in `widen_plan_input`'s output and in a checkpoint saved without it.
+- **The direct block** (`PointerHead.direct_fc1` / `direct_fc2`, with `plan_input`). A small MLP in the
+  pointer head, `Linear(24, 16)` → ReLU → `Linear(16, 1)`, whose output is added to each menu row's logit.
+  It reads only **raw inputs** (`model.DIRECT_FEATURES`, `PointerHead.direct_inputs`): numbers read from
+  the featurized tensors by fixed index code, before any learned weight, so encoder drift cannot silence a
+  rule written into it, while every weight of it trains like any other (the R-NaD optimizer, the target
+  and regularisation networks, checkpoints and exports). Per row: its mana shortfall and surplus under the
+  plan in force in margin points (`expm1(relu(∓reserve_margin))`, the menu slot's `signed_log1p` undone);
+  whether a plan is in force, the plan token's `own_turn` and `age`; whether the row acts with the reserved
+  card (its `menu.source` is the `plan.card` object) and whether it is a pass (`menu.category`); the turn's
+  step one-hot (`turn.step`), whether it is the seat's turn (`turn.active_rel`), whether the stack is empty,
+  its size (`log1p` of the stack tokens) and whether its top object (`stack.pos` 0) is the opponent's
+  (`stack.controller_rel`). Every plan feature is exactly 0 with no plan in force. The slots, enum values
+  and relations are found by name in the spec (`model.direct_slots`). Fresh (`model.direct_fresh`: `direct_fc1`
+  drawn from a fixed seed, `direct_fc2` zero) it adds exactly 0 at every row, so `widen_plan_input`'s
+  output computes its source's logits bit for bit.
+- **Keeping the plan** (the keep rule, added with the stage 7 seed's diagnosis: most dropped plans were the
+  plan's mana spent on the seat's own turn). `model.install_keep` writes it into the direct block's unit 0:
+  relu(shortfall − 8·(1 − plan_own_turn) − 8·casts_reserved) at output weight `w`, so a row's logit gains
+  `w ×` its shortfall on the seat's own turn, 0 at the reserved card's own rows (their margin counts the
+  card's mana twice, and the seed's hold rule already weighs casting it) and exactly 0 with no plan in force.
+  Training may reshape or erase it like any unit. A plan-input checkpoint holding a keep strength
+  `pointer.keep_weight` (one scalar) loads with the rule installed at it and the block's other units fresh
+  (a learner state also with zero Adam moments for the block); one holding neither loads with the block
+  fresh.
 - **Writing the plan.** No new head. The plan step is a decision like any other: its menu rows are synthetic
   `plan_option` tokens (one "none", one per candidate, each related to its card's object by
   `plan_option.card`), `act_tok` names them, and the existing pointer head scores them and the value head
@@ -138,7 +153,7 @@ each keyed on the new inputs (rule file `learn/weight_edits/reserve.json`):
 |---|---|---|---|
 | choose | the plan step | raise "reserve X" over "none" for the candidates listed in the rule file, when the seat has more untapped sources than X costs | `plan_option.card` → the card's class direction (`hold2` task 3's read) |
 | hold | own turn, a plan in force, X's own cast row | −3 | the row's source is the `plan.card` object |
-| keep | own turn, a plan in force, another row that spends mana | −3 per point of shortfall when `reserve_margin` < 0, nothing otherwise (the pointer head's keep term, §2, not a unit) | `reserve_margin`, the plan token's `own_turn` |
+| keep | own turn, a plan in force, another row that spends mana | −3 per point of shortfall when `reserve_margin` < 0, nothing otherwise (the keep rule in the pointer head's direct block, §2, which reads the inputs directly) | `reserve_margin`, the plan token's `own_turn` |
 | release | opponent's end step, empty stack, X's cast row | +4 | the `plan` token, the turn token |
 | respond | opponent's turn, a stack object of the opponent's, X's cast row | +2 | the `plan` token, the stack tokens (`hold2`'s stack dial) |
 
@@ -323,7 +338,8 @@ Each stage ends with `make check` green and a commit. Estimates are rough.
    **Second build: keep as a model term.** The first build is kept in `runs/plan-input/seed/v2-nokeep/`.
    - The diagnosis: each plan followed to its end (`reserve_diagnose.py`). 59% of plans had their mana spent in
      the seat's own turn; at the end step the release unit did not fire.
-   - Keep became the pointer head's keep term (§2). It is installed at −3 per margin point.
+   - Keep became a model term read from the inputs, today the keep unit of the pointer head's direct block (§2).
+     It is installed at −3 per margin point.
    - The release unit was refitted with the end-step rows of games played at keep −3.
    - Results, the frontier and the counting: `docs/weight_map.md` §9, "The keep term and the release refit",
      and `runs/plan-input/seed/keep/report_tables.md`.
@@ -394,7 +410,9 @@ Stages 1–5 and 7–8 answer the question; stage 6 can follow the first results
   - The plan step's probability barely moved: its mean p(reserve) went 0.545 → 0.513 on the same states. It
     stayed near 0.5 in every context measured. The argmax share is a knife-edge function of that probability.
   - The seed's hold, release and respond units went dead in the first third of the run, as the encoder drifted
-    under them. The keep term (a model term, not a unit) is the only rule still acting as written.
+    under them. The keep rule (read from the raw inputs, not by an `fc1` unit) is the only rule still acting as
+    written.
   - With the plan steps disabled, the trained network plays as well as it does with them. A plan input that
-    training keeps would need either rules that survive trunk drift (model terms like keep) or a league where
+    training keeps would need either rules that survive trunk drift (rules on raw inputs like keep: the direct
+    block, §2) or a league where
     an instant-speed reserve wins games.

@@ -198,7 +198,8 @@ def trace(net, b, selector, acc, attention=True):
     ce = cx.unsqueeze(1).expand(bsz, a, d)
     pre_p = net.pointer.fc1(torch.cat([row, ge, row * ge, src, ce, src * ce], -1))
     logits = (Fn.gelu(pre_p) * net.pointer.fc2.weight[0]).sum(-1) + net.pointer.fc2.bias + \
-        net.pointer.keep_term(t["tok_type"], t["tok_num"], act_tok, act_mask, t["rel"], t["rel_mask"])
+        net.pointer.direct_term(t["tok_type"], t["tok_num"], t["tok_cat"], mask, act_tok, act_mask, t["rel"],
+                                t["rel_mask"])
     value = net.value(g)
     module = net(*[t[kk] for kk in E.INPUTS], aux=False) if acc.check else None
     diff = 0.0

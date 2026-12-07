@@ -454,10 +454,12 @@ def games(a):
 def learner(a):
     """For the control and the seeded network: a learner started as ``run.start_from`` starts one (B3,
     ``RNaDLearner.from_bc_checkpoint`` with the run's model keys, plan input and pointer links on) holds the
-    checkpoint's network unchanged (no re-widening, the key biases not closed, the keep weight the checkpoint's, in
+    checkpoint's network unchanged (no re-widening, the key biases not closed, the keep strength the checkpoint's, in
     the network, target and regularisation networks); the gradient of one learner step's loss over recorded episodes
-    with plan steps reaches the plan inputs, the keep weight (and the seeded units); one step moves them."""
+    with plan steps reaches the plan inputs, the keep strength (the direct block's keep unit's output weight; and the
+    seeded units); one step moves them."""
     from rmlearn import model as M
+    KEEP_FC2 = M.DIRECT_PARAMS[2]
     from rmlearn import replay as RP
     from rmlearn import rnad_learner as RL
     import reserve_open as O
@@ -488,8 +490,7 @@ def learner(a):
              "key_bias_max": float(kb.max()), "key_bias_closed": float(kb.max()) == M.PLAN_KEY_CLOSED,
              "targets_same": all(torch.equal(s_.target.state_dict()[k].cpu(), rs[k]) for k in rs
                                  if k in s_.target.state_dict()),
-             "keep_weight": [float(x.pointer.keep_weight.detach()) for x in (ref, s_.model, s_.target,
-                                                                              s_.regs[0].model)]}
+             "keep_weight": [R.keep_strength(x) for x in (ref, s_.model, s_.target, s_.regs[0].model)]}
         batch = RP.TrajectoryBatch(eps, chunk_len=cfg.chunk_len, policies=cfg.reg_policy_ids)
         alpha, _ = s_.schedule(s_.learner_steps)
         s_.accumulate_gradients(batch, alpha, False)
@@ -502,19 +503,19 @@ def learner(a):
                  "num_proj own_turn": float(g("encoder.embed.num_proj.weight")[:, O.OWN_COL].norm()),
                  "num_proj reserve_margin": float(g("encoder.embed.num_proj.weight")[:, R.MARGIN_COL].norm()),
                  "rel_bias plan.card (layer 3)": float(g("encoder.layers.3.rel_bias.weight")[[R.REL_PLAN, R.REL_PLAN + R.N_REL]].norm()),
-                 "keep_weight": float(g(M.KEEP_WEIGHT).abs())}
+                 "keep_weight": float(g(KEEP_FC2)[0, M.KEEP_UNIT].abs())}
         if units:
             us = sorted(units.values())
             grads["seeded units fc1"] = float(g("pointer.fc1.weight")[us].norm())
             grads["seeded units fc2"] = float(g("pointer.fc2.weight")[0, us].norm())
         r["grad_norms"] = grads
         before = {k: P[k].detach().clone() for k in ("encoder.plan_key_bias", "encoder.embed.type_emb.weight",
-                                                      M.KEEP_WEIGHT)}
+                                                      KEEP_FC2)}
         m = s_.step(batch)
         r["step_moved"] = {"plan_key_bias": float((P["encoder.plan_key_bias"].detach() - before["encoder.plan_key_bias"]).abs().max()),
                            "type_emb plan": float((P["encoder.embed.type_emb.weight"].detach()[R.T_PLAN] -
                                                    before["encoder.embed.type_emb.weight"][R.T_PLAN]).abs().max()),
-                           "keep_weight": float((P[M.KEEP_WEIGHT].detach() - before[M.KEEP_WEIGHT]).abs())}
+                           "keep_weight": float((P[KEEP_FC2].detach() - before[KEEP_FC2])[0, M.KEEP_UNIT].abs())}
         r["step_plan_block"] = m.get("plan")
         r["pass"] = r["same_as_checkpoint"] and not r["key_bias_closed"] and grads["plan_key_bias"] > 0 and \
             grads["type_emb plan"] > 0 and len(set(r["keep_weight"])) == 1 and \

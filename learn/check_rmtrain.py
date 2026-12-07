@@ -1866,13 +1866,15 @@ def smoke_plan(args, rmtrain):
     check(bool(spec.plan_types), "the run's tables are of the plan spec (%s)" % spec.hash)
     later = sorted((os.path.join(run.ckpt, f) for f in os.listdir(run.ckpt)
                     if f.startswith("rnad-") and f.endswith(".pt") and f != "rnad-seed.pt"), key=os.path.getmtime)
-    keeps = []
+    outs = []
     for f in [os.path.join(run.ckpt, "rnad-seed.pt")] + later[-1:]:
         if os.path.exists(f):
             lr = torch.load(f, map_location="cpu", weights_only=False)["learner"]
-            keeps.append(float(lr["model"].get(M.KEEP_WEIGHT, float("nan"))))
-    check(len(keeps) == 2 and keeps[0] == 0.0 and keeps[1] == keeps[1],
-          "the pointer head's keep weight: 0 in the widened seed, present in the newest learner state (%s)" % keeps)
+            fc2 = lr["model"].get(M.DIRECT_PARAMS[2])
+            outs.append(float(fc2.abs().max()) if fc2 is not None else float("nan"))
+    check(len(outs) == 2 and outs[0] == 0.0 and outs[1] == outs[1],
+          "the pointer head's direct block: fresh (direct_fc2 zero) in the widened seed, present in the newest "
+          "learner state (max |direct_fc2| %s)" % outs)
     mets = RD.read_jsonl(run.metrics)
     tr = [(m["from"], m["to"]) for m in mets if m["event"] == "transition"]
     check(("B0", "B3") in tr and ("B3", "B4") in tr and not any(m["event"] == "fatal" for m in mets),

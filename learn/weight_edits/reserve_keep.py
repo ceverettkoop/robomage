@@ -1,14 +1,15 @@
-"""reserve, part 4: the pointer head's keep term (``PointerHead.keep_weight``, docs/plan_input_plan.md §2 and §6) on
-the seeded network, sized and checked.
+"""reserve, part 4: the keep rule (the pointer head's direct block's keep unit, ``model.install_keep``,
+docs/plan_input_plan.md §2 and §6) on the seeded network, sized and checked.
 
     learn/.venv/bin/python learn/weight_edits/reserve_keep.py flip --set seeded_argmax       # weights vs flips
     learn/.venv/bin/python learn/weight_edits/reserve_keep.py release --set keep1_argmax --net N.pt
     learn/.venv/bin/python learn/weight_edits/reserve_keep.py report                          # report_tables.md
 
 - ``flip``: every decision with a plan in force on the seat's own turn of a recorded set, under the network without
-  the keep term (``--net``, default ``seed/v2-nokeep/seeded.pt``): the rows with a gate (``model.keep_gate``), and per
-  keep weight of ``--weights`` the share of those decisions whose engine argmax is a gated row and moves to another
-  row, and what that row is (its action category); a weight w here is the keep weight −w.
+  the keep rule (``--net``, default ``seed/v2-nokeep/seeded.pt``; its direct block's output taken out): the rows with a
+  gate (``reserve_common.keep_gate``), and per keep weight of ``--weights`` the share of those decisions whose engine
+  argmax is a gated row and moves to another row, and what that row is (its action category); a weight w here is the
+  keep strength −w.
 - ``release``: the release unit (``units.json``) at the release rows of a set (a plan in force, the opponent's end step,
   an empty stack, the reserved card's cast row): its pre-activation, the cast row's logit lead it lacks, and whether
   the cast row is the engine argmax, under ``--net``; beside the same on the held-out rows the unit was fitted on.
@@ -67,10 +68,9 @@ def flip(a):
         t = R.to_torch(x, DEV)
         o = R.forward(net, t)
         am = t["act_mask"]
-        gate = R.M.keep_gate(t["tok_type"], t["tok_num"], t["act_tok"], am, t["rel"], t["rel_mask"],
-                             p.keep_menu_type, p.keep_margin_slot, p.keep_plan_type, p.keep_own_slot,
-                             p.keep_source_rel, p.keep_card_rel)
-        base = o["logits"] - p.keep_term(t["tok_type"], t["tok_num"], t["act_tok"], am, t["rel"], t["rel_mask"])
+        gate = R.keep_gate(net, t)
+        base = o["logits"] - p.direct_term(t["tok_type"], t["tok_num"], t["tok_cat"], t["tok_mask"], t["act_tok"], am,
+                                           t["rel"], t["rel_mask"])
         pick0 = R.engine_argmax(base, am)
         g0 = gate.gather(1, pick0.unsqueeze(1))[:, 0]
         own = torch.from_numpy(np.asarray(L["own"])).to(DEV)
