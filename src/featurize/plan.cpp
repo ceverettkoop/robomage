@@ -13,7 +13,9 @@ static const Row *object_row(const featurize::PlanInput &p, const rmstate::Decod
 static bool in_own_hand(const featurize::PlanInput &p, const Row &object);
 static bool has_type(const featurize::PlanInput &p, const Row &object, uint64_t bit);
 static bool has_flash(const featurize::PlanInput &p, const rmstate::DecodedFrame &state, uint64_t handle);
-static uint64_t follow_links(const featurize::PlanInput &p, const rmstate::DecodedFrame &state, uint64_t handle);
+static void collect_links(
+    const featurize::PlanInput &p, const rmstate::DecodedFrame &state, std::map<uint64_t, uint64_t> *links);
+static uint64_t follow_links(uint64_t handle, const std::map<uint64_t, uint64_t> &links);
 static bool has_game_start(const featurize::PlanInput &p, const rmstate::DecodedFrame &state);
 static bool main_phase_priority(const featurize::PlanInput &p, const rmstate::DecodedFrame &state);
 static uint32_t row_mana(const featurize::PlanInput &p, const featurize::CardTables &tables,
@@ -66,15 +68,19 @@ static bool has_flash(const featurize::PlanInput &p, const rmstate::DecodedFrame
     return false;
 }
 
-// The handle `handle` became through the frame's event_card old → new links (0: retired).
-static uint64_t follow_links(const featurize::PlanInput &p, const rmstate::DecodedFrame &state, uint64_t handle) {
+// The frame's event_card old → new links into `links`.
+static void collect_links(
+    const featurize::PlanInput &p, const rmstate::DecodedFrame &state, std::map<uint64_t, uint64_t> *links) {
     const rmstate::DecodedTable *t = table_of(state, p.card_table);
-    if (!t) return handle;
-    std::map<uint64_t, uint64_t> links;
+    if (!t) return;
     for (const Row &r : t->rows) {
         const uint64_t before = cell(r, p.card_before), after = cell(r, p.card_after);
-        if (before != 0 && before != after) links[before] = after;
+        if (before != 0 && before != after) (*links)[before] = after;
     }
+}
+
+// The handle `handle` became through the old → new links (0: retired).
+static uint64_t follow_links(uint64_t handle, const std::map<uint64_t, uint64_t> &links) {
     for (size_t steps = 0; handle != 0 && steps <= links.size(); ++steps) {
         const auto it = links.find(handle);
         if (it == links.end()) break;
@@ -244,13 +250,17 @@ void PlanState::observe(const FeatureSpec &spec, const rmstate::DecodedFrame &st
     outcome_ = PlanOutcome::NONE;
     point_ = chosen_ = false;
     candidates_.clear();
-    const bool game_start = has_game_start(p, state);
+    const bool game_start = carried_game_start_ || has_game_start(p, state);
+    std::map<uint64_t, uint64_t> links;
+    links.swap(carried_links_);
+    carried_game_start_ = false;
     if (game_start) considered_ = false;
     if (in_force()) {
         if (observed_.game != made_.game || observed_.sideboarding || game_start) {
             ended_ = PlanEnd::GAME_BOUNDARY;
         } else {
-            handle_ = follow_links(p, state, handle_);
+            collect_links(p, state, &links);
+            handle_ = follow_links(handle_, links);
             const Row *o = object_row(p, state, handle_);
             if (!o || !in_own_hand(p, *o)) {
                 ended_ = PlanEnd::LEFT_HAND;
@@ -273,6 +283,13 @@ void PlanState::observe(const FeatureSpec &spec, const rmstate::DecodedFrame &st
     considered_turn_ = observed_turn_;
     plan_candidates(spec, state, &candidates_);
     point_ = !candidates_.empty();
+}
+
+void PlanState::skip(const FeatureSpec &spec, const rmstate::DecodedFrame &state) {
+    const PlanInput &p = spec.plan;
+    if (!p.on()) return;
+    if (has_game_start(p, state)) carried_game_start_ = true;
+    if (in_force()) collect_links(p, state, &carried_links_);
 }
 
 bool PlanState::set_plan(size_t row, std::string *err) {

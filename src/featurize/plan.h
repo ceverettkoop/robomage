@@ -2,6 +2,7 @@
 #define FEATURIZE_PLAN_H
 
 #include <cstdint>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -13,12 +14,14 @@
 //
 // Standard library and the decoder only. A plan holds one instant-speed card of the seat's hand in
 // reserve; it is the deciding agent's, not the engine's, so a spec with the plan types
-// (FeatureOptions::plan) is fed by a PlanState the caller keeps per seat and match, like the event
-// history (history.h): observe() every frame of the seat, in order (frames without a menu too),
-// before featurizing it. The frame reads are the seat's own (player_rel / owner_rel / active_rel
-// self).
+// (FeatureOptions::plan) is fed by a PlanState the caller keeps per seat and match: observe() each
+// frame of the seat's own decisions, in order, before featurizing it, and skip() every other frame
+// of the seat a caller holds (a dump's frames at the other seat's decisions), so the plan is the one
+// the seat's own frames (the RMSTATE stream, the in-process feed) give. The frame reads are the
+// seat's own (player_rel / owner_rel / active_rel self).
 //
-// A plan in force ends, at the first frame that shows it:
+// A plan in force ends, at the first observed frame that shows it (with the frames skipped before
+// it):
 //   GAME_BOUNDARY  the frame is of another game than the plan's, of a sideboarding phase, or carries
 //                  a game_start event;
 //   LEFT_HAND      the reserved card (its handle followed through the frame's event_card old → new
@@ -99,10 +102,14 @@ struct PlanCandidate {
 
 class PlanState {
     public:
-        // Reads the frame: ends a plan in force (ended()), follows the reserved card's handle, and
-        // decides whether the frame is a plan point and its candidates (a no-op for a spec without
-        // the plan input).
+        // Reads a frame of the seat's own decision: ends a plan in force (ended()), follows the
+        // reserved card's handle, and decides whether the frame is a plan point and its candidates (a
+        // no-op for a spec without the plan input).
         void observe(const FeatureSpec &spec, const rmstate::DecodedFrame &state);
+        // A frame of the seat at a decision not its own: ends nothing and is no plan point; its
+        // event_card links and game_start are kept for the next observe(), which reads them as the
+        // seat's own frame would (its events since the seat's previous frame).
+        void skip(const FeatureSpec &spec, const rmstate::DecodedFrame &state);
         // Forgets everything (a new match).
         void clear() { *this = PlanState(); }
 
@@ -150,6 +157,10 @@ class PlanState {
         PlanEnd ended_ = PlanEnd::NONE;
         PlanOutcome cast_ = PlanOutcome::NONE;  // the plan in force was cast (a CAST_* outcome)
         PlanOutcome outcome_ = PlanOutcome::NONE;
+        // From the frames skipped since the last observe(): their old → new handle links (while a
+        // plan is in force) and whether one carried a game_start event.
+        std::map<uint64_t, uint64_t> carried_links_;
+        bool carried_game_start_ = false;
         // The (game, turn) whose first empty-stack main-phase priority decision was seen.
         bool considered_ = false;
         int64_t considered_game_ = -1;

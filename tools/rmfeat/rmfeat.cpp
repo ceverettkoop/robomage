@@ -21,7 +21,8 @@
 // vocab's) and the featurizing modes --tables DIR (read the exported card tables instead of building
 // them; they must carry the spec's hash), --history N (the spec's recent-event history tokens, at
 // most N events: docs/featurizer.md §3.7; a seat's frames are fed to its event history in order) and
-// --plan (the plan input's spec, §3.8: a seat's frames are fed to its plan state in order; with
+// --plan (the plan input's spec, §3.8: a seat's frames are fed to its plan state in order, those at
+// its own decisions observed and the others skipped, as the engine's own frames give it; with
 // --plan-policy first, --featurize, --stats and --slot-stats reserve the first candidate at each plan
 // point, a deterministic stand-in for an agent's plan; with --plan-policy log:RMLOG the plans the
 // decision log's PLAN annotations record (docs/game_running.md: each applied at its seat's frame of
@@ -358,10 +359,14 @@ static void print_stats(const featurize::FeatureSpec &spec, const Stats &s) {
         s.total_s > 0 ? d / s.total_s : 0.0);
 }
 
-// The seat's frame into its plan state; under --plan-policy first the first candidate reserved at a
-// plan point.
+// The seat's frame into its plan state: observed at the seat's own decisions (a menu), skipped at
+// the other seat's; under --plan-policy first the first candidate reserved at a plan point.
 static bool observe_plan(const Options &opt, const featurize::FeatureSpec &spec, const rmstate::DecodedFrame &state,
     featurize::PlanState *plan, std::string *err) {
+    if (menu_rows(spec, state) == 0) {
+        plan->skip(spec, state);
+        return true;
+    }
     plan->observe(spec, state);
     if (opt.plan_first) return !plan->plan_point() || plan->set_plan(1, err);
     const featurize::DecisionKey &k = plan->observed();

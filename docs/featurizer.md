@@ -250,12 +250,16 @@ A plan holds one instant-speed card of the seat's hand in reserve, so a policy c
 - **Off**, every output is byte-identical to no option. **On**, the spec gains two token types, the
   menu's `reserve_margin` slot (and its §3.4 override) and a `plan` key, so `spec_hash` differs;
   `layout_hash` does not (the same consequences as §3.7's).
-- **Plan state** (`featurize::PlanState`, `src/featurize/plan.h`): kept per seat and match like the
-  event history, fed every frame of the seat in order (`observe`). A plan in force ends at the first
-  frame of another game, of a sideboarding phase or with a `game_start` event (`GAME_BOUNDARY`); when
-  the reserved card (its handle followed through the frame's `event_card` old → new links) is no
-  object of the seat's hand (`LEFT_HAND`); at a frame of a later turn of the seat's own at or after
-  its precombat main phase (`NEXT_MAIN`).
+- **Plan state** (`featurize::PlanState`, `src/featurize/plan.h`): kept per seat and match, fed the
+  seat's frames at its own decisions in order (`observe`), as the RMSTATE stream and the in-process
+  feed give them. A caller holding the seat's other frames too (a dump's frames at the other seat's
+  decisions: `rmfeat`, the workbench, `--selfcheck-featurize`) passes those to `skip`, which keeps
+  only their `event_card` links and `game_start` events for the next `observe`, so every caller gets
+  the plan the seat's own frames give. A plan in force ends at the first observed frame of another
+  game, of a sideboarding phase or with a `game_start` event (`GAME_BOUNDARY`); when the reserved card
+  (its handle followed through the frame's `event_card` old → new links) is no object of the seat's
+  hand (`LEFT_HAND`); at a frame of a later turn of the seat's own at or after its precombat main
+  phase (`NEXT_MAIN`).
 - **Plan point and step.** The seat's first priority decision of its own precombat main phase with
   an empty stack (a `PASS_PRIORITY` row, the turn's priority window open, no pending or stack row) is
   a plan point when the seat has a candidate: a card in its hand that is an Instant or has Flash,

@@ -103,7 +103,7 @@ struct PlanStepInfo {
 };
 
 // A plan a seat made: in force from the decision of its plan step until the first frame of the
-// seat that shows it ended (featurize::PlanState, fed every frame of the seat in order).
+// seat's own decisions that shows it ended (featurize::PlanState, plans.h).
 struct PlanInfo {
         int seat = 0;
         int step = -1;  // its plan step (MatchPlans::steps)

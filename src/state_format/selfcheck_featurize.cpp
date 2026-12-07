@@ -110,7 +110,7 @@ void selfcheck_featurize_match_frames(Zone::Ownership viewer, const std::vector<
     in.ready = true;
 }
 
-void selfcheck_featurize_seat_frame(Zone::Ownership viewer, const std::string &frame) {
+void selfcheck_featurize_seat_frame(Zone::Ownership viewer, const std::string &frame, bool own_decision) {
     const int s = seat_index(viewer);
     if (!selfcheck_featurize || s < 0 || !seats[s].ready) return;
     SeatInputs &in = seats[s];
@@ -122,6 +122,10 @@ void selfcheck_featurize_seat_frame(Zone::Ownership viewer, const std::string &f
         return;
     }
     in.history.observe(in.spec, f);
+    if (!own_decision) {
+        in.plan.skip(in.spec, f);
+        return;
+    }
     in.plan.observe(in.spec, f);
     std::string err;
     if (in.plan.plan_point() && !in.plan.set_plan(1, &err)) fail("plan", viewer, err);

@@ -79,8 +79,8 @@ static bool open_wait(rmwork::App &app, const std::function<void(int)> &frames, 
 }
 
 // Each seat's plan points in `m` (its frames fed to the featurizer's plan state in decision order, as
-// build_match_plans feeds them), each answered: the first candidate at every other plan point, else
-// no plan.
+// build_match_plans feeds them: observed at the seat's decisions, else skipped), each answered: the
+// first candidate at every other plan point, else no plan.
 static bool find_plan_points(const rmwork::Match &m, const featurize::Featurization &f, std::vector<Annotation> *out,
     std::string *err) {
     std::array<featurize::PlanState, 2> state;
@@ -91,8 +91,11 @@ static bool find_plan_points(const rmwork::Match &m, const featurize::Featurizat
             const auto frame = m.frame(i, s, err);
             if (!frame) return false;
             featurize::PlanState &ps = state[static_cast<size_t>(s)];
+            if (s != d.decider) {
+                ps.skip(f.spec, *frame);
+                continue;
+            }
             ps.observe(f.spec, *frame);
-            if (s != d.decider) continue;
             if (ps.plan_point()) {
                 Annotation a;
                 a.decision = i;

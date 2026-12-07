@@ -253,18 +253,19 @@ bool build_match_plans(Match *m, const featurize::Featurization &f, std::string 
                 return fail("decision " + std::to_string(i + 1) + ", " + view_name(s) + ": " + why);
             const rmstate::DecodedFrame &frame = *frames[static_cast<size_t>(s)];
             featurize::PlanState &ps = state[static_cast<size_t>(s)];
-            ps.observe(spec, frame);
             int &cur = current[static_cast<size_t>(s)];
+            if (s != d.decider) {
+                ps.skip(spec, frame);
+                at.in_force[static_cast<size_t>(s)] = cur;
+                continue;
+            }
+            ps.observe(spec, frame);
             if (ps.outcome() != featurize::PlanOutcome::NONE && cur >= 0) {
                 PlanInfo &p = P.plans[static_cast<size_t>(cur)];
                 p.ended_at = static_cast<long>(i);
                 p.outcome = ps.outcome();
                 p.end = ps.ended();
                 cur = -1;
-            }
-            if (s != d.decider) {
-                at.in_force[static_cast<size_t>(s)] = cur;
-                continue;
             }
             const PlanKey key(s, d.game, d.sideboarding, d.decision);
             const auto a = annotations.find(key);

@@ -16,7 +16,8 @@
 // of its own (plan_step 1, kept in MatchPlans::episode_steps by join_episode). Neither says which
 // plan was in force at a later decision or how it ended, so build_match_plans derives them from the
 // frames with the featurizer's own plan state (featurize::PlanState, the one the engine and the nn:
-// agent keep): per seat, every frame of the seat in decision order observed; at the seat's decision
+// agent keep): per seat, the seat's frames at its own decisions observed and its other frames skipped
+// (PlanState::skip), in decision order, as the engine's own frames give it; at the seat's decision
 // with a plan step (the log's annotation, else the episode's) its row set as the plan in force,
 // checked against the plan point and its candidates; the seat's reply noted (a cast of the reserved
 // card). An annotation and an episode's plan step of the same key that disagree, or one at no plan

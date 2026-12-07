@@ -39,6 +39,34 @@ const char *const MAX_DECISIONS = "60";
 // gone).
 const char *const CORPUS_GAME = "lg_bug__ur_tempo";
 
+// A sculpted game where seat A's frames at seat B's decisions show what A's own frames do not: a
+// plan made at A's first plan point (reserving `reserve`) is still in force at a later decision of
+// A's own, though a frame of A at one of B's decisions in between, observed, would end it.
+struct SkippedCase {
+        const char *name, *what, *reserve, *play;
+        std::vector<std::string> setup;  // the engine's setup flags
+};
+
+// The reserved Brazen Borrower cast in B's turn and returned to A's hand by B's Petty Theft before
+// A decides again (on the battlefield only in A's frames at B's decisions: its handle followed
+// across them); A's precombat main phase of turn 3 seen only in A's frames at B's decisions (A has
+// nothing to do there), A's next decision in B's turn 4.
+const SkippedCase SKIPPED_CASES[] = {
+    {"bounced", "the reserved Brazen Borrower cast and bounced back in B's turn", "Brazen Borrower",
+        "A:keep,B:keep,B:cast:Grizzly Bears,A:cast:Brazen Borrower,B:cast:Petty Theft,B:target:Brazen Borrower@opp",
+        {"--battlefield-a", "Island,Island,Island", "--battlefield-b", "Island,Island,Mountain,Forest", "--hand-a",
+            "Island,Brazen Borrower,Grizzly Bears", "--library-a", "Grizzly Bears", "--hand-b",
+            "Grizzly Bears,Brazen Borrower", "--library-b", "Grizzly Bears"}},
+    {"next_main", "A's next precombat main phase seen only at B's decisions", "Counterspell",
+        "A:keep,B:keep,A:land:Island,B:land:Mountain,B:land:Forest,B:cast:Grizzly Bears",
+        {"--battlefield-a", "Island,Island", "--battlefield-b", "Mountain", "--hand-a",
+            "Island,Counterspell,Force of Will,Force of Will,Force of Will,Force of Will,Force of Will", "--library-a",
+            "Force of Will", "--hand-b",
+            "Lightning Bolt,Mountain,Grizzly Bears,Grizzly Bears,Grizzly Bears,Grizzly Bears,Grizzly Bears",
+            "--library-b", "Grizzly Bears,Forest,Grizzly Bears"}},
+};
+const char *const SKIPPED_MAX_DECISIONS = "40";
+
 // What the corpus pass found.
 struct CorpusPass {
         std::vector<std::string> fails;
@@ -80,6 +108,9 @@ static void rewrite_checks(const Featurization &on, const rmstate::DecodedFrame 
     const rmstate::DecodedFrame &next, const PlanState &made, std::vector<std::string> *fails);
 static void sculpted_hold(const Options &opt, Report &rep, const Featurization &on);
 static void sculpted_cast(const Options &opt, Report &rep, const Featurization &on);
+static bool annotate_log(const std::string &rmlog, size_t reply, const std::string &plan_line, std::string *out);
+static void sculpted_skipped(const Options &opt, Report &rep, const Featurization &on, const SkippedCase &c,
+    const std::string &cards, const std::string &text);
 
 static void add(std::vector<std::string> *fails, const std::string &m) {
     if (fails->size() < MAX_FAILS) fails->push_back(m);
@@ -222,9 +253,10 @@ static std::string check_plan_step(
     return "";
 }
 
-// Every seat frame of the dump: plan states making no plan (each decision against the off
-// tensors), and plan states reserving the first candidate at each plan point (the checks of
-// check_planned and check_plan_step, determinism, sampled row-order checks).
+// Every seat frame of the dump (observed at the seat's decisions, else skipped): plan states making
+// no plan (each decision against the off tensors), and plan states reserving the first candidate at
+// each plan point (the checks of check_planned and check_plan_step, determinism, sampled row-order
+// checks).
 static void corpus_pass(const Options &opt, const Featurization &on, const Featurization &off, const std::string &dump,
     CorpusPass *out, std::string *err) {
     (void)opt;
@@ -234,8 +266,13 @@ static void corpus_pass(const Options &opt, const Featurization &on, const Featu
         [&](const featurize::ViewerFrames &v, const rmstate::DecodedFrame &state, std::string *e) {
             const uint8_t viewer = state.header.viewer;
             if (viewer > 1) return true;
-            none[viewer].observe(on.spec, state);
             PlanState &plan = first[viewer];
+            if (menu_rows(on.spec, state) == 0) {
+                none[viewer].skip(on.spec, state);
+                plan.skip(on.spec, state);
+                return true;
+            }
+            none[viewer].observe(on.spec, state);
             plan.observe(on.spec, state);
             if (plan.ended() != featurize::PlanEnd::NONE) ++out->ends[plan.ended()];
             const std::string at = "decision " + std::to_string(state.header.viewer) + "/" +
@@ -254,7 +291,6 @@ static void corpus_pass(const Options &opt, const Featurization &on, const Featu
                         add(&out->fails, at + "a candidate the seat cannot pay for");
                 if (!plan.set_plan(1, e)) return false;
             }
-            if (menu_rows(on.spec, state) == 0) return true;
             ++out->decisions;
             Tensors off_t, none_t, t, again;
             if (!featurize::featurize_seat(off.spec, off.tables, state, &off_t, e) ||
@@ -365,7 +401,8 @@ static bool run_sculpted(const Options &opt, const std::string &dump, const std:
     return out->ok();
 }
 
-// Seat A's STATE frames of a dump, copied, their tables bound to the plan featurizer's schema.
+// Seat A's STATE frames of a dump (its decisions' and the others), copied, their tables bound to the
+// plan featurizer's schema.
 static bool seat_a_frames(
     const Featurization &on, const std::string &dump, std::vector<rmstate::DecodedFrame> *out, std::string *err) {
     return featurize::read_stream(
@@ -513,7 +550,7 @@ static void rewrite_checks(const Featurization &on, const rmstate::DecodedFrame 
 }
 
 // The sculpted game played with passes: A's first plan point (the candidates, Counterspell reserved,
-// the margins of its menu, the plan step), the plan in force at A's frames until its next turn's
+// the margins of its menu, the plan step), the plan in force at A's decisions until its next turn's
 // precombat main phase (NEXT_MAIN, a plan point again), rewrite_checks, the refusals, and
 // --selfcheck-featurize --feature-plan.
 static void sculpted_hold(const Options &opt, Report &rep, const Featurization &on) {
@@ -531,10 +568,15 @@ static void sculpted_hold(const Options &opt, Report &rep, const Featurization &
         return;
     }
     PlanState plan, made;
-    size_t point = frames.size(), held = 0, ended_at = frames.size();
+    size_t point = frames.size(), next = frames.size(), held = 0, ended_at = frames.size();
     for (size_t i = 0; i < frames.size(); ++i) {
         const rmstate::DecodedFrame &f = frames[i];
+        if (menu_rows(spec, f) == 0) {
+            plan.skip(spec, f);
+            continue;
+        }
         plan.observe(spec, f);
+        if (point < frames.size() && next == frames.size()) next = i;
         if (point < frames.size() && ended_at == frames.size()) {
             if (plan.ended() == featurize::PlanEnd::NEXT_MAIN) {
                 ended_at = i;
@@ -544,17 +586,15 @@ static void sculpted_hold(const Options &opt, Report &rep, const Featurization &
                 ended_at = i;
             } else {
                 ++held;
-                if (menu_rows(spec, f) > 0) {
-                    Tensors t, off_like;
-                    PlanState none;
-                    none.observe(spec, f);
-                    if (!featurize::featurize_seat(spec, on.tables, f, nullptr, &plan, &t, &err) ||
-                        !featurize::featurize_seat(spec, on.tables, f, nullptr, &none, &off_like, &err)) {
-                        add(&fails, err);
-                    } else {
-                        const std::string c = check_planned(on, f, plan, t, off_like);
-                        if (!c.empty()) add(&fails, "frame " + std::to_string(i) + ": " + c);
-                    }
+                Tensors t, off_like;
+                PlanState none;
+                none.observe(spec, f);
+                if (!featurize::featurize_seat(spec, on.tables, f, nullptr, &plan, &t, &err) ||
+                    !featurize::featurize_seat(spec, on.tables, f, nullptr, &none, &off_like, &err)) {
+                    add(&fails, err);
+                } else {
+                    const std::string c = check_planned(on, f, plan, t, off_like);
+                    if (!c.empty()) add(&fails, "frame " + std::to_string(i) + ": " + c);
                 }
             }
         }
@@ -605,15 +645,15 @@ static void sculpted_hold(const Options &opt, Report &rep, const Featurization &
     }
     if (point >= frames.size()) add(&fails, "the sculpted game has no plan point");
     if (ended_at >= frames.size()) add(&fails, "the plan did not end at the seat's next precombat main phase");
-    if (point + 1 < frames.size()) {
-        rewrite_checks(on, frames[point], frames[point + 1], made, &fails);
+    if (next < frames.size()) {
+        rewrite_checks(on, frames[point], frames[next], made, &fails);
         // Refusals: the actor entry point without the plan state; a plan step off a plan point.
         Tensors t;
-        if (featurize::featurize_seat(spec, on.tables, frames[point + 1], nullptr, nullptr, &t, &err))
+        if (featurize::featurize_seat(spec, on.tables, frames[next], nullptr, nullptr, &t, &err))
             add(&fails, "featurize_seat featurized a plan spec without the plan state");
         PlanState s = made;
-        s.observe(spec, frames[point + 1]);
-        if (!s.plan_point() && featurize::featurize_plan_step(spec, on.tables, frames[point + 1], nullptr, s, &t, &err))
+        s.observe(spec, frames[next]);
+        if (!s.plan_point() && featurize::featurize_plan_step(spec, on.tables, frames[next], nullptr, s, &t, &err))
             add(&fails, "featurize_plan_step featurized a frame that is no plan point");
         if (!s.plan_point() && s.set_plan(1, &err)) add(&fails, "set_plan accepted a frame that is no plan point");
     }
@@ -634,14 +674,14 @@ static void sculpted_hold(const Options &opt, Report &rep, const Featurization &
             "OK   plan: sculpted: candidates Brainstorm, Counterspell, Orcish Bowmasters (Force of Will "
             "unaffordable); Counterspell reserved, margins -1 on the casts; held over " +
             std::to_string(held) +
-            " frames, ended at the next precombat main; handle followed, game boundary, clip, refusals; "
+            " decisions, ended at the next precombat main; handle followed, game boundary, clip, refusals; "
             "--selfcheck-featurize --feature-plan clean");
         remove_tree(dir);
     }
 }
 
 // The sculpted game with Brainstorm reserved at A's first plan point and cast there: the plan ends
-// (LEFT_HAND) at A's next frame.
+// (LEFT_HAND) at A's next decision.
 static void sculpted_cast(const Options &opt, Report &rep, const Featurization &on) {
     const featurize::FeatureSpec &spec = on.spec;
     const std::string dir = path_join(opt.out("featurize"), "plan_cast");
@@ -657,23 +697,160 @@ static void sculpted_cast(const Options &opt, Report &rep, const Featurization &
         return;
     }
     PlanState plan;
-    size_t point = frames.size();
+    size_t point = frames.size(), next = frames.size();
     for (size_t i = 0; i < frames.size(); ++i) {
+        if (menu_rows(spec, frames[i]) == 0) {
+            plan.skip(spec, frames[i]);
+            continue;
+        }
         plan.observe(spec, frames[i]);
         if (point == frames.size() && plan.plan_point()) {
             point = i;
             const size_t row = candidate_row(on, plan, "Brainstorm");
             if (row == 0 || !plan.set_plan(row, &err)) add(&fails, "reserving Brainstorm: " + err);
-        } else if (point + 1 == i) {
+        } else if (point < frames.size() && next == frames.size()) {
+            next = i;
             if (plan.ended() != featurize::PlanEnd::LEFT_HAND || plan.in_force())
                 add(&fails, std::string("casting the reserved card did not end the plan (left_hand): ") +
                                 featurize::plan_end_name(plan.ended()));
         }
     }
-    if (point + 1 >= frames.size()) add(&fails, "no plan point followed by a frame");
+    if (next >= frames.size()) add(&fails, "no plan point followed by a decision of the seat");
     for (const std::string &m : fails) rep.error("featurize", "plan (sculpted, cast): " + m);
     if (fails.empty()) {
         rep.info("OK   plan: sculpted: the reserved Brainstorm cast ends the plan (left_hand)");
+        remove_tree(dir);
+    }
+}
+
+// The decision log `rmlog` with `plan_line` before its `reply`-th reply (1-based) into `out`; false
+// when it has fewer.
+static bool annotate_log(const std::string &rmlog, size_t reply, const std::string &plan_line, std::string *out) {
+    std::string text;
+    if (!read_file(rmlog, &text)) return false;
+    bool in_decisions = false, added = false;
+    size_t replies = 0;
+    for (const std::string &line : split_lines(text)) {
+        const bool is_reply = in_decisions && !line.empty() && (line[0] == '-' || (line[0] >= '0' && line[0] <= '9'));
+        if (is_reply && ++replies == reply) {
+            *out += plan_line + "\n";
+            added = true;
+        }
+        if (line == "DECISIONS") in_decisions = true;
+        *out += line + "\n";
+    }
+    return added;
+}
+
+// A SkippedCase: the game played with a decision log and a dump; its plan point found from A's own
+// decisions and the plan reserving `reserve` written into the log as a plan annotation; the A frames
+// at B's decisions shown to end that plan when observed (a PlanState fed every frame of A) where the
+// engine's does not; the annotated log replayed with --feature-plan (the engine's episodes, A's plan
+// kept from its own frames) and rmfeat --plan --plan-policy log: over its dump (every frame of A,
+// those at B's decisions skipped): every decision of A the same tensors.
+static void sculpted_skipped(const Options &opt, Report &rep, const Featurization &on, const SkippedCase &c,
+    const std::string &cards, const std::string &text) {
+    const featurize::FeatureSpec &spec = on.spec;
+    const std::string dir = path_join(opt.out("featurize"), std::string("plan_skipped_") + c.name);
+    remove_tree(dir);
+    const std::string dump = path_join(dir, "game.rms"), rmlog = path_join(dir, "game.rmlog");
+    const std::string annotated = path_join(dir, "annotated.rmlog"), replay_dump = path_join(dir, "replay.rms");
+    const std::string eps_dir = path_join(dir, "episodes"), tensors = path_join(dir, "tensors_A.rmtb");
+    make_dirs(eps_dir);
+    const std::string where = std::string("plan (sculpted, ") + c.name + "): ";
+    ProcSpec spec_run;
+    spec_run.argv = {opt.binary, "--game-seed", "1", "--max-decisions", SKIPPED_MAX_DECISIONS, "--play", c.play,
+        "--decision-log", rmlog, "--rmstate-dump", dump};
+    spec_run.argv.insert(spec_run.argv.end(), c.setup.begin(), c.setup.end());
+    spec_run.cwd = opt.bin_dir;
+    spec_run.timeout_s = 300;
+    const ProcResult pr = run_process(spec_run);
+    std::vector<rmstate::DecodedFrame> frames;
+    std::string err;
+    if (!pr.ok() || contains(pr.out + pr.err, "SCRIPT INCOMPLETE") || !seat_a_frames(on, dump, &frames, &err)) {
+        rep.error("featurize", where + "the game: " + (err.empty() ? pr.status_text() : err));
+        return;
+    }
+    std::vector<std::string> fails;
+    // A's plan from its own decisions (the engine's) and from every frame of A (the frames of B's
+    // decisions observed too), the same plan made at the same plan point.
+    PlanState own, every;
+    size_t point = frames.size(), diverged = 0;
+    std::string plan_line, edited;
+    for (size_t i = 0; i < frames.size(); ++i) {
+        const rmstate::DecodedFrame &f = frames[i];
+        every.observe(spec, f);
+        if (menu_rows(spec, f) == 0) {
+            own.skip(spec, f);
+            continue;
+        }
+        own.observe(spec, f);
+        if (point < frames.size()) {
+            if (own.in_force() != every.in_force()) ++diverged;
+            continue;
+        }
+        if (!own.plan_point()) continue;
+        point = i;
+        const size_t row = candidate_row(on, own, c.reserve);
+        if (row == 0 || !every.plan_point() || !own.set_plan(row, &err) || !every.set_plan(row, &err)) {
+            add(&fails, std::string("reserving ") + c.reserve + " at A's first plan point: " + err);
+            break;
+        }
+        const featurize::DecisionKey k = own.observed();
+        plan_line = "PLAN A " + std::to_string(k.game) + " " + std::to_string(k.sideboarding ? 1 : 0) + " " +
+                    std::to_string(k.decision) + " " + std::to_string(row) + " " + std::to_string(own.card());
+        // Seat A's frames of the dump are one per decision, so this is the decision's reply.
+        if (!annotate_log(rmlog, i + 1, plan_line, &edited))
+            add(&fails, "the decision log has no reply " + std::to_string(i + 1));
+    }
+    if (point >= frames.size()) add(&fails, "A has no plan point");
+    if (fails.empty() && diverged == 0)
+        add(&fails,
+            "no decision of A where A's frames at B's decisions, observed, would end the plan: the case "
+            "no longer shows what it checks");
+    if (fails.empty() && !write_file(annotated, edited)) add(&fails, "cannot write " + annotated);
+    if (!fails.empty()) {
+        for (const std::string &m : fails) rep.error("featurize", where + m);
+        return;
+    }
+    ProcSpec replay;
+    replay.argv = {opt.binary, "--replay", annotated, "--feature-plan", "--rmstate-dump", replay_dump,
+        "--trajectory-out", eps_dir};
+    replay.cwd = opt.bin_dir;
+    replay.timeout_s = 300;
+    replay.merge_stderr = true;
+    const ProcResult rr = run_process(replay);
+    write_file(path_join(dir, "replay.txt"), rr.out);
+    ProcSpec feat;
+    feat.argv = {opt.rmfeat, "--featurize", replay_dump, "--viewer", "A", "--out", tensors, "--cards", cards,
+        "--text-table", text, "--plan", "--plan-policy", "log:" + annotated};
+    const ProcResult fr = rr.ok() ? run_process(feat) : ProcResult();
+    std::vector<EpisodeFile> eps;
+    size_t checked = 0, plan_steps = 0, in_force = 0;
+    if (!rr.ok()) {
+        add(&fails,
+            "the annotated log's --replay --feature-plan " + rr.status_text() + " (see " + dir + "/replay.txt)");
+    } else if (!fr.ok()) {
+        add(&fails, "rmfeat --featurize --plan --plan-policy log: " + fr.status_text() + ": " + fr.err);
+    } else if (!read_episodes(eps_dir, &eps, &err)) {
+        add(&fails, err);
+    } else {
+        for (const EpisodeFile &e : eps)
+            for (const featurize::EpisodeStep &st : e.ep.steps) {
+                if (st.seat != 0) continue;
+                plan_steps += st.plan_step ? 1 : 0;
+                in_force += !st.plan_step && st.plan_card >= 0 ? 1 : 0;
+            }
+        if (plan_steps != 1) add(&fails, "the episodes hold " + std::to_string(plan_steps) + " plan steps of A, not 1");
+        for (const std::string &m : check_against_dump(eps, 0, tensors, &checked))
+            add(&fails, "rmfeat's tensors are not the engine's: " + m);
+    }
+    for (const std::string &m : fails) rep.error("featurize", where + m);
+    if (fails.empty()) {
+        rep.info("OK   plan: sculpted: " + std::string(c.what) +
+                 ": A's frames at B's decisions, observed, would end the plan early at " + std::to_string(diverged) +
+                 " of A's decisions; rmfeat over the dump the engine's episodes at all " + std::to_string(checked) +
+                 " decisions of A (" + std::to_string(in_force) + " under the plan)");
         remove_tree(dir);
     }
 }
@@ -697,6 +874,7 @@ void featurize_plan_part(const Options &opt, Report &rep, const Featurization &o
     corpus_game(opt, rep, on, off, cards, text);
     sculpted_hold(opt, rep, on);
     sculpted_cast(opt, rep, on);
+    for (const SkippedCase &c : SKIPPED_CASES) sculpted_skipped(opt, rep, on, c, cards, text);
 }
 
 }  // namespace rmcheck

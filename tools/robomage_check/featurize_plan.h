@@ -26,7 +26,14 @@
 //     out), the reserve margins of its menu, the plan ending at the next precombat main phase and
 //     when the reserved card is cast, and on rewritten frames the handle followed through an
 //     old → new link, the end at a game boundary and the margin's clip; the refusals without the
-//     plan state and off a plan point; --selfcheck-featurize --feature-plan clean with plan steps.
+//     plan state and off a plan point; --selfcheck-featurize --feature-plan clean with plan steps;
+//   - two sculpted games whose decision logs get a plan annotation at A's first plan point (a
+//     reserved Brazen Borrower cast and bounced back to A's hand in B's turn; a reserved
+//     Counterspell while A's next precombat main phase shows only in A's frames at B's
+//     decisions): A's frames at B's decisions, observed, would end the plan early; the annotated
+//     log's --replay --feature-plan episodes and rmfeat --plan --plan-policy log: over its dump (A's
+//     frames at B's decisions skipped, PlanState::skip) the same tensors at every decision of A.
+//   Throughout, a seat's frames are observed at its own decisions (a menu) and skipped otherwise.
 
 namespace rmcheck {
 
