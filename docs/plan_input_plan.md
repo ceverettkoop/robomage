@@ -6,7 +6,8 @@ get to hold together (`docs/weight_map.md` §9: don't cast the card now, don't s
 else, cast it at the opponent's end step) then hang off one signal, which training can try and credit as one
 choice and which a weight edit can key on directly.
 
-Status: a design, written 2026-12-05. Nothing here is built. The premise was checked on the edited network's
+Status: written 2026-12-05 as a design; stages 1–4 and 6–8 are done, and a 12-hour run trained from the seed (§8).
+The premise was checked on the edited network's
 4,800 benched matches (`runs/weight-edits/hold2/t7mana/report_tables.md`): at 91% of the opponent's end steps
 it reached with a class card in hand, no held class card was affordable; of those cases 51% had the mana
 earlier in the turn cycle and spent it on its own turn (skipping the cheapest such play would have sufficed
@@ -330,7 +331,21 @@ Each stage ends with `make check` green and a commit. Estimates are rough.
    - End step or response: 36.9% of all plans, 48.3% of the plans that could have been cast (aim 50%, not
      met).
    - Keep −4 reaches 55.1% of the counted plans but costs −0.012, past the −0.010 limit.
-8. The two 12-hour runs, their benches and measurements. 2 days of machine time.
+8. ~~The two 12-hour runs, their benches and measurements. 2 days of machine time.~~ Done for the seeded run; the
+   control run was cancelled (§6). Full record: `docs/weight_map.md` §9, "reserve: training from the seed
+   (plan-reserve-12h)"; tables in `runs/plan-reserve-12h/analysis/report_tables.md`.
+   - `plan-reserve-12h`: 5,250 learner steps of R-NaD from `seeded.pt`.
+   - Against scripted:hard (4,800 matches, every arm on today's engine and the plan spec): base 0.677, seeded
+     0.671, final 0.690, so final − base = +0.013 ± 0.007. Head to head against the base: final 0.507
+     (+0.013 ± 0.008 over the mirror).
+   - The trained network plans less: 0.28 plans per game at argmax (seed 0.82); reserve share 10% of plan steps
+     (seed 27.5%).
+   - Of its plans, 23% are cast in the opponent's turn and 0% at the end step. Counting only the plans that could
+     have been cast: 35.0% (seed 46.7%).
+   - The seed's rule units went dead early in the run (by step 1,750) because the encoder drifted under them;
+     their own weights barely moved. The keep term still acts.
+   - Disabling plan steps in the final network changes its win rate by +0.001 ± 0.004 (1,800 matches, paired).
+     So the gain over the base comes from the training, not from the plans.
 
 Stages 1–5 and 7–8 answer the question; stage 6 can follow the first results.
 
@@ -354,3 +369,23 @@ Stages 1–5 and 7–8 answer the question; stage 6 can follow the first results
   the turn (a card drawn) gets no new plan until the next turn.
 - **It may still be dropped.** The seed gives self-play the whole pattern to evaluate; if reserving does not
   win games in this league, training will learn to choose "none", which is then the answer.
+- **The candidate rule ignores colour, tax and targets.** A candidate is counted by mana value against
+  `potential_total`, plus this turn's land drop. Not checked: colours, a cost tax, an additional cost, and
+  whether the card has a legal target.
+  - About 15% of the seed's plans were affected (stage 7's figure).
+  - The diagnosis counts colours, but not taxes or targets. It left out of the counted share as "short at the
+    plan step" (colours included) 8.4% of the seed's bench plans and 11.5% of the trained network's.
+  - An exact candidate rule needs the engine-filled column of the `reserve_margin` point above.
+- **A reserved card cast and bounced keeps its plan.** The plan follows the card's handle through old → new links.
+  If the reserved card is cast and comes back to the hand before the seat's next own decision (bounced, or a
+  spell returned), the plan stays in force on it. The plan then ends at the next main phase and is counted
+  `dropped`, not `cast_*`. How often this happens is not measured.
+- **Training reduced planning.** In `plan-reserve-12h` the argmax reserve share fell from 27.5% to 10% and
+  plans per game from 0.82 to 0.28 (`docs/weight_map.md` §9).
+  - The plan step's probability barely moved: its mean p(reserve) went 0.545 → 0.513 on the same states. It
+    stayed near 0.5 in every context measured. The argmax share is a knife-edge function of that probability.
+  - The seed's hold, release and respond units went dead in the first third of the run, as the encoder drifted
+    under them. The keep term (a model term, not a unit) is the only rule still acting as written.
+  - With the plan steps disabled, the trained network plays as well as it does with them. A plan input that
+    training keeps would need either rules that survive trunk drift (model terms like keep) or a league where
+    an instant-speed reserve wins games.
