@@ -112,13 +112,13 @@ SPEC = {
          "pending.source object (their final token states; rmlearn/model.py PointerHead). Fixed when the run is "
          "created; on over a run.start_from checkpoint without it, R-NaD starts from that network widened with "
          "zero link weights (the same policy)"),
-        ("plan_input", False, "the plan input (docs/featurizer.md §3.8, docs/plan_input_plan.md): the tables' spec "
+        ("plan_input", False, "the plan input (docs/featurizer.md §3.8): the tables' spec "
          "(rmfeat --plan), every engine the run starts (--feature-plan: the actors' nn: agents take a plan step at "
          "each plan point, evaluations, the ladder, the exploiter, rmtrain bench) and the network (a key bias per "
          "plan type, rmlearn/model.py Encoder). Fixed when the run is created; on over a run.start_from checkpoint "
          "without it, R-NaD starts from that network widened (model.widen_plan_input: the plan input's weights "
          "zero, its key bias closed: the same policy at every engine decision, uniform at a plan step; "
-         "docs/rmtrain.md §1.4)"),
+         "docs/rmtrain.md §1.3)"),
     ],
     "replay": [
         ("max_decisions", 4_000_000, "the window's decisions"),

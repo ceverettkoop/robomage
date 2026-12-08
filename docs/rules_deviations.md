@@ -79,7 +79,7 @@ Two-player games only (`CLAUDE.md`); multiplayer rules (CR 800+) are out of scop
     610.3), Dig, DigUntil or ChangeZoneAll.
 
   They are not loop-safe, so no snapshot is saved or restored there (the `--selfcheck-state`
-  snapshot check skips them; a search could not root there). Accepted as long as search doesn't break.
+  snapshot check skips them; a search could not root there; `docs/roadmap.md` §1.3).
 - **Code:** `src/systems/replacement_effects.cpp`: `choose_one`, `apply_discard_else_graveyard`;
   the `FrameCtx::blocking()` call sites in `src/effects/effect_change_zone.cpp`, `effect_dig*.cpp`,
   `effect_change_zone_all.cpp`; `src/snapshot.h`: `snapshot_set_loop_safe`.
@@ -112,8 +112,8 @@ Two-player games only (`CLAUDE.md`); multiplayer rules (CR 800+) are out of scop
   play. `rm_driver.py --on-the-play b|random` swaps the sides between engine seats instead.
   `src/game_driver.cpp`: `play_bo3_match`.
 - **CR 100.2a / 100.4a — deck limits are not checked** (60 cards, sideboard ≤ 15, four copies), since
-  harness decks are small. A malformed count hits `std::stoul` under `-fno-exceptions` and
-  terminates silently. `src/classes/deck.cpp`: `Deck::parse_text`.
+  harness decks are small. A line that is no decklist line (a malformed count included) is fatal,
+  naming the file and line. `src/classes/deck.cpp`: `Deck::parse_text`.
 
 ### 2.2 Combat
 - **CR 510.1c — damage split among blockers is limited to lethal-sized picks.** A split is asked only
@@ -129,7 +129,7 @@ Two-player games only (`CLAUDE.md`); multiplayer rules (CR 800+) are out of scop
 ### 2.3 Continuous effects and layers
 - **CR 613.8 — dependency only for land-type setters.** A land-type setter (Blood Moon) suppresses
   the statics of the nonbasics it affects (Yavimaya, Cradle of Growth); every other within-layer
-  order is timestamp order (613.7); `resolve_dependencies` is a no-op.
+  order is timestamp order (613.7); `resolve_dependencies` is a no-op (`docs/roadmap.md` §1.1).
   `src/systems/state_manager_statics.cpp`: `apply_type_changing_effects`;
   `src/systems/state_manager_layers.cpp`: `resolve_dependencies`.
 - **CR 613.7 — unearth's haste has no timestamp,** so ability removal (Humility) always removes it,
@@ -337,19 +337,19 @@ Reveal windows (`Game::reveal_windows`) feed the state format's `reveal` table a
 ### 2.7 Script shortcuts that bypass the card's own tags
 Two cards are recognised by a script fingerprint and handled by special-case code, against
 `CLAUDE.md`'s "Parse script tags as intended". Each fingerprint matches one script today; a
-different card with it would silently get the same behavior.
+different card with it would silently get the same behavior. Their general handlers:
+`docs/roadmap.md` §1.1.
 - **Sylvan Library** (CR 608.2c). Script: `AB$ ChooseCard` (`Cost$ Draw<2/You>`, `Amount$ 2` over
   `Card.YouOwn+DrawnThisTurn`), `DB$ RepeatEach` over `Card.ChosenCard`, body `DB$ ChangeZone` to the
   library with `UnlessCost$ PayLife<4>`. Engine: a trigger whose `Execute$` body has both
   `ChooseCard` and `DrawnThisTurn` becomes a synthetic `SylvanLibrary` category with a hard-coded
-  handler. Fix: those three forms generically, then delete it. `src/parse.cpp`: `parse_one_trigger`;
+  handler. `src/parse.cpp`: `parse_one_trigger`;
   `src/effects/effect_sylvan_library.cpp`.
 - **Green Sun's Zenith** (CR 608.2c, 608.2n). Script: `DB$ ChangeZone | Origin$ Stack | Destination$
   Library | Shuffle$ True | Defined$ Parent` moves the resolving spell. Engine: an SVar with those
   tags sets `CardData::shuffle_into_library` and is stripped; the resolved spell then goes to its
-  owner's library, shuffled. Fix: read `Defined$ Parent` and the shuffle as a resolution step
-  (`Spell::resolves_to` already carries a spell's own destination). `src/parse.cpp`:
-  `parse_card_face_body`; `src/queries/spells.cpp`: `spell_destination`.
+  owner's library, shuffled. `src/parse.cpp`: `parse_card_face_body`; `src/queries/spells.cpp`:
+  `spell_destination`.
 
 ### 2.8 Script params of vocab cards the parser does not read
 `robomage --parse-report @vocab` (`src/parse_report.h`) lists what the parser meets in a vocab
@@ -363,27 +363,25 @@ card's script and models nowhere; the findings are recorded in `tests/parse_repo
 
 ## 3. Out of scope because no vocab card needs it
 
-Unimplemented, or implemented but unexercised, because no card in `src/card_vocab.h` needs them. A
-candidate deck's needs are listed by the onboarding pipeline (`tools/onboard/README.md`,
-`bin/resources/decks/candidates/REPORT.md`).
+The mechanics no card in `src/card_vocab.h` needs and the engine lacks are listed in
+`docs/roadmap.md` §1.2. What the engine does at their edges:
 
-- **Toxic** (CR 702.164, 120.3g). Poison counters and the 704.5c SBA exist.
+- **Poison** (CR 704.5c): the counters and the SBA exist.
 - **Battles** (CR 310, 120.3h): a permanent card type only; can't be damaged, attacked or defeated.
 - **Infect / wither** (CR 702.90, 702.80): damage-result paths exist (`src/components/damage.cpp`),
   untested.
 - **Handlers limited to the vocab's forms:** `gain_life` evaluates only `Targeted$CardPower` (other
   `LifeAmount$` expressions read the literal); `multiply_counter` always doubles +1/+1 counters,
-  ignoring `CounterType$`; `parse_activation_cost` passes an unrecognised cost token to the mana
-  parser (a `cost` finding).
-- **Modal forms beyond "choose N" and "choose one or more"** (CR 700.2e–i): a mode chosen by another
-  player, per-mode additional costs and pawprint modes. Only `CharmNum$`, `MinCharmNum$` (a
+  ignoring `CounterType$`; `parse_cost` reads no cost part from an unrecognised cost token
+  (a `cost` finding).
+- **Modal spells** (CR 700.2): only `CharmNum$`, `MinCharmNum$` (a
   CONFIRM_MODES row ends the choice; `0` reads as 1) and `CanRepeatModes$` (CR 700.2d) are read.
   Modes are announced only at the root of a stack object; a chained `DB$ Charm` would be fatal.
   `src/announce.cpp`: `run_announce`; `src/effects/effect_charm.cpp`.
-- **Regeneration** (CR 701.19); `NoRegen$ True` (Snuff Out) is accepted and ignored
+- **Regeneration** (CR 701.19): `NoRegen$ True` (Snuff Out) is accepted and ignored
   (`src/parse.cpp`: `apply_param_to_ability`).
-- **Face-down objects (CR 708):** Morph and Cloak only (`src/queries/face_down.h`); manifest,
-  disguise and megamorph aren't built. CR 701.58g isn't: a cloaked instant or sorcery has no row (only
+- **Face-down objects (CR 708):** Morph and Cloak only (`src/queries/face_down.h`). A cloaked
+  instant or sorcery has no turn-up row (CR 701.58g; only
   `SetState`'s `TurnFaceUp`, for The Creation of Avacyn's exiled card). A cloaked creature with
   Phyrexian pips would pay them in color (`turns_up_as_cloaked`). No non-mana or X morph costs (CR
   702.37f), no "when turned face up" (CR 708.11). Showing the cost to all players (CR 702.37e,
@@ -391,4 +389,3 @@ candidate deck's needs are listed by the onboarding pipeline (`tools/onboard/REA
   face down (`turn_face_down`). A card exiled face down keeps its printed characteristics for readers
   (CR 406.3a: none); only its identity is hidden. Two objects entering face down together show their
   entity order in timestamps (`docs/state_format.md` §6).
-- **No machinery:** mutate, banding, splice, entwine, cumulative upkeep, dungeons/initiative.

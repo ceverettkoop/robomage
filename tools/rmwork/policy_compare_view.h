@@ -14,7 +14,7 @@
 #include "settings.h"
 #include "tool_data.h"
 
-// ── The Policy Compare tool (docs/workbench_plan.md §2.10) ───────────────────────────────────────
+// ── The Policy Compare tool (docs/workbench.md §8.2) ─────────────────────────────────────────────
 //
 // The header: a chip per policy the viewer can compare (policy_compare.h: a tick to compare it, a
 // radio for the reference; every one ticked at first, the reference the last), "Add checkpoints…" and

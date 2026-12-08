@@ -24,7 +24,7 @@ The actors run with the run's ``run.feature_history`` (the engine's ``--feature-
 spec: every policy of one benchmark, and an export opponent, is of one: an engine process featurizes
 with one spec). A network without the plan input plays a plan-input benchmark as its widened copy
 (``python -m rmlearn.migrate CKPT --plan-input --tables <the run's tables> --out W.pt --export W``:
-the same policy at every engine decision; it makes no plan at argmax, docs/rmtrain.md §1.4); an export
+the same policy at every engine decision; it makes no plan at argmax, docs/rmtrain.md §1.3); an export
 of another spec is refused before the actors start.
 
 **Plans** (a plan-input benchmark, ``plans.bench_tally``): per policy the plans per game and how they
@@ -518,7 +518,7 @@ def plan_section(s, labs, top=12):
     if not have:
         return []
     L = ["", "## Plans", "",
-         "The plan input (docs/plan_input_plan.md): per policy the plans made per game (seat-games), the plan steps "
+         "The plan input (docs/featurizer.md §3.8): per policy the plans made per game (seat-games), the plan steps "
          "(its decision logs' `PLAN` lines) and the share that reserved a card, and how the plans ended (shares of "
          "the plans: cast at the opponent's end step with an empty stack, at another time in the opponent's turn, in "
          "its own turn; dropped at the next main phase or the game's end; the card left the hand otherwise).", "",
@@ -657,7 +657,7 @@ def run_feature_history(run):
 
 
 PLAN_HINT = (" (a network without the plan input plays a plan-input benchmark widened: python -m rmlearn.migrate "
-             "CHECKPOINT --plan-input --tables <the run's tables> --out WIDE.pt --export WIDE, docs/rmtrain.md §1.4)")
+             "CHECKPOINT --plan-input --tables <the run's tables> --out WIDE.pt --export WIDE, docs/rmtrain.md §1.3)")
 
 
 def run_plan_input(run):

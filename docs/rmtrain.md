@@ -154,7 +154,7 @@ Its acceptance check is `learn/open_vocab_acceptance.py` (the gate's `actor` tie
 
 ### 1.3 The plan input from a checkpoint without it
 
-`model.plan_input` (§3; `docs/plan_input_plan.md`) is fixed when a run is created; its tables are
+`model.plan_input` (§3; `docs/featurizer.md` §3.8) is fixed when a run is created; its tables are
 exported with `rmfeat --plan` and every engine it starts runs with `--feature-plan`. The plan spec has
 the same sizes as the spec without it (every plan position is within the layout registry's
 capacities), so a network without the plan input loads on plan tables unchanged, and the change is a
@@ -170,7 +170,7 @@ capacities), so a network without the plan input loads on plan tables unchanged,
   `Linear(24, 16)` → ReLU → `Linear(16, 1)` over each menu row's raw inputs (read from the featurized
   tensors by fixed index code: the row's mana shortfall and surplus under the plan, the plan token's
   slots, whether the row acts with the reserved card or passes, the step, whose turn, the stack; every
-  plan input exactly 0 with no plan in force; `docs/plan_input_plan.md` §2), its output added to the
+  plan input exactly 0 with no plan in force; `model.DIRECT_FEATURES`), its output added to the
   row's logit. Fresh, `direct_fc2` is zero, so the block adds exactly 0. Its weights are ordinary
   parameters (the optimizer, the target and regularisation networks, the exports). A plan-input
   checkpoint or learner state without the block loads with it fresh, or, when it holds a keep strength
@@ -184,7 +184,16 @@ it makes no plan). A closed key gets no gradient (its attention weight is exactl
 not open it: a widened network learns plan steps (the options' rows through their embeddings and
 relation biases), the margin (its column) and the direct block, not the plan token's own influence on
 other tokens. A fresh network (`model.plan_input` on from the start) has the key bias at 0 and the
-direct block fresh and learns them.
+direct block fresh and learns them. The key bias is what makes the widening exact: zero embeddings
+alone are not invisible, because LayerNorm of a zero vector is its bias, so a zero token still has a
+key and a value.
+
+**The learner** treats a plan step as a step like any other (`rnad_learner.py`, `replay.py`): its μ,
+legal rows and chosen row are the plan step's, its reward 0, and the same seat's next step is the
+decision it precedes, so v-trace bootstraps through it, NeuRD and the value loss train it, and the
+regularisation policies, their smoothing and the fine-tuning projection apply to it as to a decision.
+BC never labels a plan step (`replay.step_labels`). The learner's and the replay window's `decisions`
+count plan steps; the actors' results lines' `decisions` do not.
 
 - **A run** with `model.plan_input = true` and `run.start_from` a checkpoint without it starts R-NaD
   from that network widened (the GPU process, `RNaDLearner.from_bc_checkpoint`); the target and
@@ -253,7 +262,7 @@ limits (`b0.decisions`, `b1.*` but `play_eval`, `b2.rounds_*`, `b2.decisions_per
 | `run.gpu_lock`, `run.gpu_lock_wait` | `/tmp/rm-gpu.lock`, false | the flock the GPU process holds; fail at once or wait |
 | `run.restart_on_failure`, `run.restart_delay_s` | true, 60 | systemd's restart of a failed run |
 | `run.crash_loop_fatals` | 3 | fatal stops in a row without progress before exit status 4 (not restarted; 0: never; §5) |
-| `run.start_from` | `""` | a BC checkpoint (e.g. another run's `ckpt/bc-final.pt`): start at B3 from it, B0–B2 skipped, its model config but for the run's `model.id_dropout`, `omniscient_critic`, `critic_layers`, `pointer_links` and `plan_input` |
+| `run.start_from` | `""` | a model checkpoint (`model.save_checkpoint`: another run's `ckpt/bc-final.pt`, a `runs/latest/model.pt`; not a learner state such as `ckpt/rnad-final.pt`): start at B3 from it, the network and its seen-card mask alone carried over (no optimizer moments, target network, regularisation policies, schedule position or replay window), B0–B2 skipped, its model config but for the run's `model.id_dropout`, `omniscient_critic`, `critic_layers`, `pointer_links` and `plan_input` |
 | `run.latest` | true | every fixed point and `final` the run exports is also written into the runs root's `latest/` (§4.1); false: never (the checks' runs and the smoke set it false) |
 | `run.feature_history` | 0 | recent-event history tokens (`docs/featurizer.md` §3.7), at most N events (0: off). Fixed at creation (not live; a resume changing it is refused). Passed to the tables export (`--history N`, at start and in `retable`) and every engine the run starts (`--feature-history N`: training, evaluation, ladder and exploiter actors; `rmtrain bench`'s default). Changes the spec hash, not the layout hash: a checkpoint of either setting can start a run (`run.start_from`); the window keeps only the tables' spec; exports are rebuilt per setting |
 | `league.decks` / `league.pairs` | the eleven decks of `config.py`'s `LEAGUE` less any the designation manifest holds out (not read from `decks/league/`; add others with `add-decks`) / every pair | matchups and weights (`[[a, b, w], …]`, naming exactly `league.decks`): stems of the pool `decks/league/`, never one `decks/designation.json` holds out; live |
@@ -267,7 +276,7 @@ limits (`b0.decisions`, `b1.*` but `play_eval`, `b2.rounds_*`, `b2.decisions_per
 | `actors.restart_delay_s`, `crash_loop_restarts`, `crash_loop_window_s`, `max_backoff_s` | 2, 5, 300, 600 | actor crash handling (§5) |
 | `model.d`, `heads`, `layers`, `id_dropout`, `omniscient_critic` | 192, 4, 4, 0.1, false | `ModelConfig`. `id_dropout`: probability a card slot reads the unknown-card vector in training (the path an unseen card plays; 0.2–0.25 for runs meant to generalise to unseen decks); a training lever, not part of the contract; applies to a resumed model and a `run.start_from` checkpoint |
 | `model.pointer_links` | false | `ModelConfig.pointer_links`: the pointer head also reads, per menu row, the final token state of its `menu.source` object and of the decision's `pending.source` object (and their product), each zero when absent; the link tokens come from `rel` inside the model, so the contract's inputs are unchanged. Fixed at creation (a resume changing it is refused). On over a `run.start_from` checkpoint without it, R-NaD starts from that network widened with zero link weights (`model.widen_pointer_links`: the same logits and value); a checkpoint with it cannot start a run without it |
-| `model.plan_input` | false | the plan input (`docs/featurizer.md` §3.8, `docs/plan_input_plan.md`): the tables exported with `rmfeat --plan` (at start and in `retable`), every engine the run starts with `--feature-plan` (training, evaluation, ladder and exploiter actors; `rmtrain bench`'s default), so the actors' `nn:` agents take a plan step at each plan point; the network with a key bias per plan type (`Encoder`). Fixed at creation (a resume changing it is refused; the start check refuses tables of the other spec). On over a `run.start_from` checkpoint without it, R-NaD starts from that network widened (§1.3: the same logits and value at every engine decision); a checkpoint with it cannot start a run without it |
+| `model.plan_input` | false | the plan input (`docs/featurizer.md` §3.8): the tables exported with `rmfeat --plan` (at start and in `retable`), every engine the run starts with `--feature-plan` (training, evaluation, ladder and exploiter actors; `rmtrain bench`'s default), so the actors' `nn:` agents take a plan step at each plan point; the network with a key bias per plan type (`Encoder`). Fixed at creation (a resume changing it is refused; the start check refuses tables of the other spec). On over a `run.start_from` checkpoint without it, R-NaD starts from that network widened (§1.3: the same logits and value at every engine decision); a checkpoint with it cannot start a run without it |
 | `replay.max_decisions`, `replay.max_gb` | 4M, 40 | the window (BC's and R-NaD's) |
 | `replay.heldout_fraction` | 0.05 | BC's held-out games |
 | `replay.max_decision_tokens` | 640 | the window leaves out a whole episode with a decision of more seat tokens (menu included; 0: no cap; live: applies to episodes ingested from then on, a lowered cap drops window episodes over it). Each is logged once in `gpu.log` and counted (`skipped_oversize`, `oversize_max_tokens` in `bc_eval`, `rnad_step`, `status`; `bc_train`'s `window_skipped_oversize`). Actors still play such games (§5 Memory) |
@@ -599,7 +608,7 @@ learn/rmtrain bench r1 --opponent scripted:hard+sb       # against the sideboard
   `name@<nn options>` (default `argmax`) and prefixed `<label>=` (`ctl-m3=runs/r1/exports/m3.ts.pt`).
   A name with a checkpoint but no export (a fixed point `m<k>`, `final` from `ckpt/rnad-final.pt`) is
   exported first (TorchScript, CPU). Default set: `bc-final` (the **baseline**), every `m<k>`, `final`
-  at argmax and `final@<eval.nn_options_finetune>`. A missing export is skipped with a note.
+  at argmax and `final@<eval.nn_options_finetune>`. The first policy listed is the baseline. A missing export is skipped with a note.
 - **Opponent.** `--opponent` (default `scripted:hard`): any `scripted:<tier>` (`scripted:hard+sb`
   sideboards per `python/sideboard_guides.json`, except in its held-out matchups) or an export path
   (a fixed policy at argmax). For another opponent than `scripted:hard` the directory is

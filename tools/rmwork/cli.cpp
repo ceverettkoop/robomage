@@ -141,7 +141,7 @@ static void usage() {
         "       rmwork --selftest\n"
         "       rmwork --selftest-data [--engine PATH]\n"
         "       rmwork --selftest-evals MODEL [--engine PATH]\n"
-        "The Robomage workbench (docs/workbench_plan.md). Settings: $XDG_CONFIG_HOME/robomage/settings.json\n"
+        "The Robomage workbench (docs/workbench.md). Settings: $XDG_CONFIG_HOME/robomage/settings.json\n"
         "(default ~/.config/robomage), the layout beside it in workbench/imgui.ini.\n"
         "  --mode MODE        start in Play or Replay\n"
         "  --preset NAME      apply a preset layout to the starting mode: replay (Replay (ImHex)), play,\n"

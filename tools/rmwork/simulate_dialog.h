@@ -7,7 +7,7 @@
 #include "new_game_dialog.h"
 #include "settings.h"
 
-// ── File → Simulate Match…: the choices of a simulation (simulation.h, plan §2.9) ───────────────
+// ── File → Simulate Match…: the choices of a simulation (simulation.h, docs/workbench.md §7) ────
 //
 // For each seat (the first entrant is seat A of the first match) an agent (a model export from the
 // policy catalog, zipped ones included, as New Game lists them; a served policy, `nn:remote:` at

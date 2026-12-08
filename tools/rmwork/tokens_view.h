@@ -10,7 +10,7 @@
 #include "attribution.h"
 #include "tool_data.h"
 
-// ── The Tokens tool: the decision's tokens by slots, labelled by the spec (docs/workbench_plan.md §3) ─
+// ── The Tokens tool: the decision's tokens by slots, labelled by the spec (docs/workbench.md §8.1) 
 //
 // One seat's frame featurized (featurize_traced with the inputs the Replay evaluator loaded: the seat
 // view's own frame, or in the omniscient view the decider's), shown one token type at a time: a row per

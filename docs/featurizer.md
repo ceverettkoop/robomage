@@ -27,7 +27,7 @@ every ML consumer shares. Code: `src/featurize/` (std + the state-format decoder
 |---|---|
 | `SCHEMA` | every table, column, tag and enum string table; the spec is built from it |
 | `CARDS` | not read per decision: card features and the back-face map (`back_face`, §4.1) come from the whole-vocab tables, so a decision needs only its `STATE` frame |
-| `STATE` | snapshot tables (ids 20-48) and knowledge tables (90-95); event tables (80-82) only under the history option (§3.7) — otherwise memory is the sidecar's job (`knowledge_store.md`) |
+| `STATE` | snapshot tables (ids 20-49) and knowledge tables (90-95); event tables (80-82) only under the history option (§3.7) — otherwise memory is the sidecar's job (`knowledge_store.md`) |
 
 The **actor entry point** (`featurize::featurize_seat`, what `nn:` calls) takes the deciding seat's
 frames only and refuses a frame whose viewer is not a seat, or that is not a `STATE` frame of the
@@ -243,7 +243,7 @@ tokens.
 ### 3.8 The plan input (an option, off by default)
 
 A plan holds one instant-speed card of the seat's hand in reserve, so a policy can keep mana for it
-(`docs/plan_input_plan.md`). The plan is the deciding agent's, not the engine's: the option
+(its training: `docs/rmtrain.md` §1.3). The plan is the deciding agent's, not the engine's: the option
 (`FeatureOptions::plan`; `rmfeat --plan`; the engine's `--feature-plan`, accepted wherever
 `--feature-history` is) adds the inputs, and whoever featurizes keeps the seat's plan.
 
@@ -351,7 +351,7 @@ row. Committed (§5).
   becomes it); the others only `keyed`. Keys built during play from text no frame enumerates
   (`granted_trigger:<script>`, `enchant:<filter>`, delayed-trigger keys such as
   `return_from_exile:<n>`) resolve to `-1`; the hashed `ab_key` categorical (§3.4) still tells them
-  apart.
+  apart (`docs/roadmap.md` §1.3).
 - **Part rows**: one per `card_ability_part` row (sub-abilities and modes) in `(card, ability,
   part)` order, the same parameter columns plus part kind, depth and parent, and `ability` (the
   owning ability row; an i64 array, not a feature). Their order may shift on a card append: they are
@@ -470,7 +470,7 @@ slots (name, source, `col`, id offset, size), card slots (`col`), ability slots 
 types; relation types `(table, column, target)` by registry id; `enums` (registry values of every
 enum a categorical or mask slot reads; value `i` is a slot's id `offset + 1 + i`); the §3.4
 overrides; the §3.6 folds (per type its `kind`: `table`, `filtered`, `delta` with its `printed`
-table, `ledger`, `history`; a synthetic type's `table` is null); the card, text, ability and part
+table, `ledger`, `history`, `plan`; a synthetic type's `table` is null); the card, text, ability and part
 tables' rows, widths and column names (every position, reserved included; the ability table with
 `abilities_per_card`, `key_base`); `ab_keys` and `ab_key_rows`; with history (§3.7), a final
 `history` key (caps, the two types, dropped columns); with the plan option (§3.8), a final `plan` key

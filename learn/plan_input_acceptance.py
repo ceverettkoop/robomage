@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The plan input's widening on recorded matches (docs/plan_input_plan.md §5 and §8 stage 3).
+"""The plan input's widening on recorded matches (docs/rmtrain.md §1.3).
 
     learn/.venv/bin/python learn/plan_input_acceptance.py --source runs/hold2-12h/final-model.pt \
         --widened runs/plan-input/base-widened.pt --base-tables runs/hold2-12h/tables \

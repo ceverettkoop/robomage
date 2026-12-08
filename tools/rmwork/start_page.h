@@ -10,7 +10,7 @@
 #include "start_data.h"
 #include "widgets.h"
 
-// ── The start page (plan §4.1, item 1): what the workbench shows when nothing is open ────────────
+// ── The start page (docs/workbench.md §2): what the workbench shows when nothing is open ────────────
 //
 // A page over the whole work area in place of the mode's dockspace (app.h decides when): a "Start"
 // tab whose ✕ goes to the mode's layout; on the left the actions (New Game, Simulate Match, Open

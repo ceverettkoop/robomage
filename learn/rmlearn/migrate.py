@@ -44,7 +44,7 @@ old layout and are not migrated (a resumed run refills the window by self-play).
 carries the current tables' model manifest (``hashes``), not the old one, and is loaded back through
 the ordinary loaders before it is written.
 
-**The plan input** (``--plan-input``, docs/rmtrain.md §1.4): one checkpoint, of the same layout,
+**The plan input** (``--plan-input``, docs/rmtrain.md §1.3): one checkpoint, of the same layout,
 widened to ``model.plan_input`` over plan tables (``model.widen_plan_input``; ``widen_plan_file``):
 not a layout migration (the plan input's positions are within the registry's capacities), the path
 from a network without the plan input to a run or a bench with it.

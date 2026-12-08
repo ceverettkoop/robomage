@@ -169,9 +169,7 @@ void SettingsDialog::draw_table_tab(Settings *s, const std::string &settings_pat
     ImGui::Unindent(22);
     ImGui::Spacing();
     ImGui::Separator();
-    note(("Saved to " + settings_path +
-          ". Nothing draws the table yet: the Table tool renders the background when it arrives (plan §2.5).")
-            .c_str());
+    note(("Saved to " + settings_path + ".").c_str());
 }
 
 void SettingsDialog::draw_printings_tab(Settings *s) {
@@ -548,7 +546,7 @@ std::vector<const ModelChoice *> SettingsDialog::matching_models(
 void SettingsDialog::draw_stops_tab(Settings *s) {
     note(
         "In Play, priority passes by itself in a step without a stop while the stack is empty; F2 and F6 pass "
-        "further (§2.3). A click on a step of the Table's step bar in Play toggles the same stop, for the side "
+        "further. A click on a step of the Table's step bar in Play toggles the same stop, for the side "
         "whose turn it is. A stop at combat damage covers first-strike damage too. The untap and cleanup steps "
         "have none: no player gets priority in them (CR 502.4, 514.3).");
     ImGui::Spacing();

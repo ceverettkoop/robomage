@@ -19,7 +19,7 @@
 #include "match.h"
 #include "replay_evaluator.h"
 
-// ── Attribution: which inputs move V and π at a decision (docs/workbench_plan.md §2.8) ───────────
+// ── Attribution: which inputs move V and π at a decision (docs/workbench.md §8.1) ─────────────
 //
 // Occlusion through the Replay evaluator (replay_evaluator.h): one seat's frame at one decision
 // (Replay: a seat view's own frame, the omniscient view the decider's; Play: the human's) is

@@ -32,9 +32,9 @@ The **R-NaD learner** (`learn/`, PyTorch) trains a policy from those episodes.
 - `designation.json`: the designation manifest, naming the pool's held-out decks (four, never
   trained on); the other 26 are the training league. A rotation edits this file alone.
 
-Every card in them is implemented. `candidates/` holds onboarding status files, and `tests/` holds
+Every card in them is implemented. `candidates/` holds the scraped candidate decks and their onboarding status files, and `tests/` holds
 the mechanic fixture decks. Cards outside `src/card_vocab.h` are considered unimplemented, and rules
-fidelity is not guaranteed for them. `todo.md` lists open engine correctness items, and
+fidelity is not guaranteed for them. `docs/roadmap.md` lists what is open or not built (engine correctness items first), and
 `docs/rules_deviations.md` lists the known deviations from the Comprehensive Rules (checked in at
 `docs/mtg_comprehensive_rules.txt`).
 
@@ -70,7 +70,7 @@ Card-Forge GitHub repository, pinned to the commit in `tools/forge_fetch/FORGE_P
 `candidates/` deck card, and the tokens they make). `make` runs it for you: on a fresh clone, and
 again whenever the vocab (`src/card_vocab.h`), the pin, the script or one of those decks changes.
 It records each run in the stamp `bin/resources/.provisioned`, so an up-to-date tree builds without
-the network. The fetch is kept out of the compile itself because it needs the network (about 480
+the network. The fetch is kept out of the compile itself because it needs the network (about 680
 scripts on a fresh clone, and several seconds of GitHub lookups even when nothing is missing), while the C++
 build needs no scripts at all; only the engine's runs, and the build's oracle-text table check, read them.
 `make NO_PROVISION=1` skips it (offline); running the script by hand is the same as `make`'s run. A
@@ -165,7 +165,7 @@ from any directory. Game → New Game vs Model (Ctrl+N) starts a game. Its model
 Models' policies, every `runs/<run>/exports/*.ts.pt` / `*.pt2`, and every export inside a zip archive
 in `models/`: drop a packaged model (e.g. `league26-24h-model.zip`) there as it is, unzipped is not
 needed (`models/README.md`; git ignores the folder's contents). `bin/<config>/rmwork --help` lists
-its flags, and `docs/workbench_plan.md` describes it.
+its flags, and `docs/workbench.md` describes it.
 
 **Model's Read and server opponents** need an inference server (`rmserve`, built by `make actor`).
 Settings → Models → *Start the server with the workbench* runs it for you while the workbench is open,

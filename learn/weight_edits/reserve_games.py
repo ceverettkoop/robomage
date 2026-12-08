@@ -1,4 +1,4 @@
-"""reserve (the plan input's seed edit, docs/plan_input_plan.md §6): fresh matches on today's engine with the plan
+"""reserve (the plan input's seed edit, docs/weight_map.md §9): fresh matches on today's engine with the plan
 input, both seats an `nn:` export of the plan spec, both seats' trajectories recorded.
 
     learn/.venv/bin/python learn/weight_edits/reserve_games.py --name near --options temp=0.1 [--model M.ts.pt]

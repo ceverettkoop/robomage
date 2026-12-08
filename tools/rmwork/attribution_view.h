@@ -11,7 +11,7 @@
 #include "reevaluation.h"
 #include "tool_data.h"
 
-// ── The Attribution tool (docs/workbench_plan.md §2.8) ──────────────────────────────────────────
+// ── The Attribution tool (docs/workbench.md §8.1) ────────────────────────────────────────────
 //
 // The header: the decision and the seat whose frame is attributed, the policy (a served one), the
 // target (V; π: TV; log π(focus); focus vs rival), the baseline, the method (occlusion, Shapley), the

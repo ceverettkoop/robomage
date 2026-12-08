@@ -21,7 +21,7 @@
 // ── The Replay evaluator: a recorded match's seat frames evaluated through the inference server ──
 //
 // One thread, shared by every client in Replay: re-evaluation (reevaluation.h) and Attribution
-// (docs/workbench_plan.md §2.8). A client submits a job: a match's frames (EvalSource, copied from
+// (docs/workbench.md §8.1). A client submits a job: a match's frames (EvalSource, copied from
 // the Match so the thread never touches the Match the UI holds), the served policies to evaluate
 // with (rmserve's numeric --policy ids, in order), a priority, and its items: (decision, seat)
 // pairs, each with an optional change to the decision's tensors (Attribution's perturbations).

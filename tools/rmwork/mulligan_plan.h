@@ -11,7 +11,7 @@
 // CR 103.5: a player who keeps a hand after N mulligans puts N cards from it on the bottom of their
 // library. The engine asks one BOTTOM_DECK_CARD decision per card (no pending flow: a row per hand
 // card, hand cards never collapsed), the player's `to_bottom` the cards still owed, and no row takes
-// a card back. So on the Table (docs/workbench_plan.md §4.2, item 5) the human plans them as a
+// a card back. So on the Table (docs/workbench.md §6.2) the human plans them as a
 // CardPlan (card_plan.h) and "Put N on the bottom" sends it one reply per decision (next_bottom_row).
 
 namespace rmwork {

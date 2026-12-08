@@ -11,10 +11,10 @@
 
 // ── Policy Compare's data: several policies' π and V against a reference (ImGui-free) ───────────
 //
-// docs/workbench_plan.md §2.10. The policies are a match's evaluation series (evaluations.h: the
+// docs/workbench.md §8.2. The policies are a match's evaluation series (evaluations.h: the
 // episodes' recorded ones and the re-evaluated ones, reevaluation.h). Every evaluation of a decision
 // is its deciding seat's, over that decision's menu rows, so the policies' π at a decision are over the
-// same rows. What a viewer sees follows §2.7: a seat view the decisions its own seat decided, the
+// same rows. What a viewer sees follows docs/workbench.md §1: a seat view the decisions its own seat decided, the
 // omniscient view every decision.
 //
 // At a decision each compared policy has its value (the deciding seat's scale), its π, its argmax

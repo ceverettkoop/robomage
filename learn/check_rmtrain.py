@@ -2420,7 +2420,7 @@ def check_feature_history(tmp):
 
 
 def check_plan_input(tmp):
-    """model.plan_input (docs/plan_input_plan.md): off by default, not live, fixed at creation (a resume
+    """model.plan_input (docs/rmtrain.md §1.3): off by default, not live, fixed at creation (a resume
     refusing a change); carried to the tables export (rmfeat --plan), every engine's flags
     (--feature-plan, with the history's) and rmtrain bench's default; the start check stopping a run whose
     tables are of the other spec; the training actors' plan window (status.json's plans) and the

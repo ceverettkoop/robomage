@@ -1,4 +1,4 @@
-"""reserve, part 1: the **opened** network (the control, docs/plan_input_plan.md §6). The widened network's plan
+"""reserve, part 1: the **opened** network (the control, docs/weight_map.md §9). The widened network's plan
 inputs are zero and the plan types' keys closed; opening sets them so the pointer head can read a plan, while the
 network's play stays (nearly) the base's and gradient reaches every plan input.
 

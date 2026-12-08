@@ -3,7 +3,7 @@
 
 #include "plans.h"
 
-// ── The plans in the Decision Inspector and Choices (plans.h; docs/workbench_plan.md §2.6) ──────
+// ── The plans in the Decision Inspector and Choices (plans.h; docs/workbench.md §9) ────────────
 //
 // A plan step is shown as a part of its decision, above the decision's menu: "Plan step · Player A"
 // and its rows (No plan, Reserve <card> per candidate), ► on the row chosen, π of each evaluation the

@@ -668,8 +668,8 @@ table below, with what was measured.
   `bench/end/final` copied to `bench/<label>/final` first so the unedited network is not replayed: the same
   matches, a paired difference of ± 0.008.
 - A learner checkpoint (`rnad-*.pt`) holds the online network (`model`) beside the target and regularisation
-  networks and the optimizer's moments. The edits below changed the online network alone and were only played;
-  resuming training from an edited network is untested.
+  networks and the optimizer's moments. The edits below changed the online network alone; a run trains from
+  an edited network saved as a model checkpoint, through `run.start_from` (the `reserve` runs below).
 
 ### Where to edit, from the most local
 
@@ -812,492 +812,191 @@ get a hold of −3 logits on their cast rows at every priority decision except t
 empty stack, and a release of +4 there. Four exemptions cancel the hold: Orcish Bowmasters and Hullbreacher when
 the opponent has a card-draw object on the stack; Disruptor Flute when the opponent has a permanent spell with a
 non-mana activated ability on the stack; Containment Priest when the opponent has one of eight listed spells,
-triggers or activations on the stack; the seven flash creatures in the opponent's declare-attackers step. Six
-cards that resemble the class get a shift of their `cards.card_id` row instead of an exclusion list.
+triggers or activations on the stack; the seven flash creatures in the opponent's declare-attackers step.
 
-What was measured before the edit (2,000 recorded games, read-only; scripts in `runs/weight-edits/hold2/prior/`):
+- **Before the edit** (2,000 recorded games, `prior/`): the network casts these cards on its own turn (Orcish
+  Bowmasters offered 1,033 times on its own turn with an empty stack and 18 times on the opponent's turn). The
+  link conditions read from a cast row at 88% of windows with 9% of the others flagged (an opponent's draw
+  object; a read of known cards, not of the ability table's draw column), 85% with 20% (the activated ability),
+  67% with 7% (the Containment Priest list). The class is one linear read of the source card's state.
+- **Installed**, in order (networks `attn`, `attn-shift`, `hold2-full`; tasks 2–5b): low-rank edits of
+  `encoder.layers.1.qkv`, menu rows attending to the turn token and to the opponent's stack tokens +3 logits each
+  (the opponent's end step with an empty stack then reads from the pass row at precision 0.972, recall 0.910,
+  unedited 0.267; policy KL 0.0076); the class direction (`class_direction.pt`, fitted on 267 cards: all 16
+  members flagged on 93.9% of their held-out rows or more, 249 of 251 non-members on 3.3% or less, d′ 3.78);
+  `cards.card_id` shifts of the two misses, Doorkeeper Thrull and Hydroblast; and two off pointer-head units per
+  rule: hold 49, 29 (−3), release 79, 90 (+7), draw 10, 21, activated 26, 28, ambush 104, 108, enters-uncast 60,
+  94 (+3 each), fitted on 1,480 bo3 matches of the holding network against the unedited one, the enters-uncast
+  pair on 3,200 sculpted setups (no game produced such a row).
+- **Held-out matches**, `hold2-full` against `attn-shift`: hold rows within ±1 of −3 97.9% of 15,218; rows the
+  rules leave alone within 0.25 on 99.95%, policy KL 3.0e-4 on decisions without a rule row; value output
+  unchanged; release net ≥ +2 on 89.1% of 221; draw caught 85.7% of 28, activated 87.2% of 47, ambush 74.6% of
+  122 (aim 75%), enters-uncast 91.8% of 244 setups. Class cast rows ranked above the pass row: own turn 87.1% →
+  4.2%, opponent's end step 92.3% → 94.6%.
+- **Sculpted states** (task 6, 1,529 setups, `t6/report.md`): the hold works (cast rate at hold moments 71–94% →
+  3–14%); the release and the ambush exemption fail through their moment reads, fitted on five cards' late-game
+  rows (cast rate at the release moment 72.9% → 58.7% of 288, at the opponent's declare attackers 79.7% → 42.2%
+  of 256), and the link negatives leak (Bowmasters cast in response to a spell that draws nothing on 60.6%).
+  Task 6b (`t6b/report.md`; Thrull made a class member, the release split over units 79, 90 and 141, 142)
+  refitted the reads on 3,200 more sculpted games; on 2,403 fresh setups, unedited → before → after: release
+  moment 79.3 → 62.5 → 83.8% of 624, ambush 83.2 → 71.1 → 84.8% of 797, draw link 92.7 → 85.4 → 81.0% of 137,
+  draw negatives 96.8 → 90.3 → 0.0% of 31. Its side effects fail on two sets (KL on decisions with no class cast
+  row 1.03e-2 on the evaluation set, limit 0.01; with no rule row 3.2e-3 and 1.7e-3, limit 1e-3): the release
+  and draw pairs fire on a few rows no rule touches.
+- **In play** (tasks 7, 8: 4,800 bo3 matches at argmax, league and held-out decks, seed 11;
+  `runs/pointer-links-12h-2/bench/hold2`, `hold2-vs-final.ts.pt`; logs labelled in `t7logs/`): every limit
+  fails. Against scripted:hard 0.665 → 0.647 (−0.018 ± 0.008, paired by match), against the unedited network
+  0.496 → 0.484 (−0.012 ± 0.009). A class card cast at a hold decision 71.8 → 3.2%, at a release decision 9.1%
+  of 66 → 65.7% of 1,807; class casts on the caster's own turn outside the exemptions 98.3 → 68.2% (limit 15%);
+  class casts per game 1.272 → 0.814, −36% (limit 5%); a card held and still in hand at the seat's last decision
+  in 77 → 1,935 (game, card) pairs. Rows no rule names moved too: sideboarding phases that bring a card in 28.7
+  → 70.9%; lands_top8 and cloudpost_tron_ramp, with no main-deck class card, lose 3–4 points.
+- **Training on** (`hold2-12h`: 5,250 learner steps of R-NaD from `hold2-full`, `pointer-links-12h-2`'s settings,
+  seed 9; `runs/hold2-12h/bench/end`, `t7logs-trained/`; no control run): the rules washed out and the network
+  is stronger. Against scripted:hard 0.676 (+0.011 ± 0.008 over the unedited network), against the unedited
+  network 0.515 (+0.019 ± 0.008). Unedited → edited → trained: cast at a hold decision 71.8 → 3.2 → 6.1%, at a
+  release decision 9.1 → 65.7 → 0.1%, ambush 63.1 → 0.3%, draw 62.8 → 0%; class casts on the caster's own turn
+  98.3 → 68.2 → 97.2%, per game 1.272 → 0.814 → 0.906; sideboarding phases that bring a card in back to 9.9%.
 
-- The network casts these cards on its own turn: Orcish Bowmasters was offered 1,033 times on its own turn with
-  an empty stack and 18 times on the opponent's turn, never with an opponent's draw on the stack. Its cast row
-  stands about 2.2 logits over the pass row everywhere.
-- "The opponent has a draw object on the stack" reads from a cast row's token and source card at 88% of such
-  windows with 9% of the others flagged; with a +3 attention bias from menu rows to the opponent's stack tokens
-  in layer 1, 92% and 5%. The read is of known cards (Brainstorm and Ponder are 58% of the windows), not of the
-  ability table's draw column: fitted on some stack cards it does not carry to others.
-- "The opponent's permanent spell on the stack has a non-mana activated ability": 85% with 20% flagged. A spell's
-  token carries no ability rows, so this comes from the text table and the learned id.
-- The Containment Priest list: 67% with 7% flagged; with the attention bias 79% and 5% (24 test windows).
-- A responder's side of a link is in no table: Bowmasters' triggers are "triggered, deals 1 damage",
-  Hullbreacher's and Containment Priest's abilities "replacement" with no content, Disruptor Flute's "static".
-- The class is a characteristic the network holds: one linear read of the source card's state, fitted on 224
-  cards, catches all sixteen and leaves six other cards between the sides (the six that get a shift).
+### The `reserve` experiments
 
-| task | what | result |
-|---|---|---|
-| 0 | tooling, the frozen rules (`hold2.json`) | done |
-| 1 | the rule function (`rules.py`), the evaluation set (`evalset.py`: 101,645 cast-offer decisions, 17,801 with a shift card, 20,000 general; split by match, a fifth held out) and the unedited network's baseline (`runs/weight-edits/hold2/baseline.md`) | 249 of the 386 trained cards have 30 or more cast offers, 18 fewer, 119 none (79 lands). The recorded games hold almost none of the moments the release and the exemptions act on: 31,090 hold rows, 18 release rows, 2 ambush rows, no draw, activated or enters-uncast row, because the network casts these cards on its own turn (Orcish Bowmasters 4,037 offers there, 13 on the opponent's). The conditions themselves are common (an opponent's draw object on the stack in 3,950 of 591,694 priority decisions) |
-| 2 | two edits of `encoder.layers.1.qkv` (query and key blocks of all four heads, low rank; `t2_attention.py`): menu rows attend to the turn token +3 logits and to the opponent's stack tokens +3. Networks `attn-turn`, `attn-stack`, `attn` (both, carried forward), `attn4` (turn +4, stack +3) | `attn` on held-out games: the opponent's end step with an empty stack reads from the pass row at precision 0.972, recall 0.910 (unedited 0.267); whose turn and which step 0.995 (0.915); policy KL 0.0076, mean value change 0.0032 (limits 0.03, 0.01); cast-versus-pass order flips on 2.1% of cast rows. Realised bonus per head +2.94 to +2.98 (sd 0.3 to 0.5); other cells move by at most 0.66 at the 99th percentile. Stack reads at a cast row, caught / wrongly flagged: an opponent's draw object 77 / 9 → 80 / 7, a permanent spell with an activated ability 79 / 21 → 80 / 21, the Containment Priest list 70 / 5 → 91 / 4 (43 test windows). The stack edit costs the opponent's declare-attackers read: precision 0.775 with it, 0.877 without, 0.954 in `attn4` at policy KL 0.021 |
-| 3 | the class direction (`t3_class_direction.py`, `runs/weight-edits/hold2/class_direction.pt`): one linear read of a cast row's source-card state on `attn`, fitted on 267 cards with every card weighted equally (squared hinge) | held out: all 16 members flagged on 93.9% of their rows or more (limit 90%); 249 of 251 non-members on 3.3% or less (limit 10%), the two misses Doorkeeper Thrull 2 of 9 rows and Hydroblast 4 of 31, both clean on the fit split; no sorcery-speed card above 3.3%. Member rows 97.9% above 0 and 84.0% above 0.5, non-member rows 98.5% below −0.5 (d′ 3.78). The six cards listed for an embedding shift are already on the non-member side of this direction (0% flagged; Bilbo 2.5%) |
-| 4 | embedding shifts (`t4_embedding_shift.py`): a vector added to a card's `cards.card_id` row, fitted through the whole network so the class direction places the card on the non-member side, with penalties on policy and value change wherever the card appears. Network `attn-shift` | shifted: Doorkeeper Thrull (‖δ‖ 0.351, 29% of its id row, 6% of its input row) and Hydroblast (0.190, 6%, 3%); the six listed cards needed none. Held out after the shift: Thrull flagged on 0 of 23 cast rows, Hydroblast on 1 of 135; policy KL on decisions holding the card 3.2e-7 and 1.5e-8 (limit 0.01), mean value change 0.00053 and 0.00023 (limit 0.02); the most probable action changes only among near-ties. Both shifts together: every member 90% or more, every non-member 10% or less on the held-out cast rows; against `attn` on general decisions, KL 1.6e-8 and value change 0.00013 |
-| 5 | the rules in pointer-head units (`t5_units.py`, `head_inputs.py`; the games `t5_games.py`), on `attn-shift`: two units per rule, twelve in all, of the 21 candidate units still off there (8 and 132 are not and were left). Hold: units 49, 29, a step of −3 on one linear read of the head's input. Then 1,480 bo3 matches of the holding network against the unedited one (281,930 decisions, a fifth of the matches held out) to meet the moments the recorded games lack. Release (79, 90: +7) and the exemptions (draw 10, 21; activated 26, 28; ambush 104, 108; enters-uncast 60, 94: +3 each) are steps on a card read plus a moment read, cross-fitted over the fit matches. Networks `hold2-holdonly`, `hold2-full`, `hold2-full-noshift` (the same units on `attn`) | held-out matches, `hold2-full` against `attn-shift` (re-measured independently, same numbers): hold rows within ±1 of −3 97.9% of 15,218 (hold alone 99.8%); rows the rules leave alone within 0.25 on 99.95%, policy KL 3.0e-4 on decisions without a rule row; value output unchanged; release net ≥ +2 on 89.1% of 221 (mean +3.60); draw caught (net ≥ −1) 85.7% of 28, activated 87.2% of 47, ambush **74.6%** of 122 (aim 75%: Phelia 93.5%, Bowmasters 64.7%, Borrower 4 of 8); the exemptions' cards still held (≤ −2) on 96.6–100% of their other rows. Share of class cast rows ranked above the pass row: own turn 87.1% → 4.2%, opponent's end step 92.3% → 94.6%. Two weak points: hold rows while the opponent has some other object on the stack stay ≤ −2 on only 73.4% of 593 (the draw and activated reads fire on stack objects they do not look for), and **no game produced an enters-uncast row** (Containment Priest is a sideboard card), so that pair is built from its two reads but neither tuned nor measured here. Not kept: fitting the add-back units' weights freely (caught 20–66% on held-out matches) |
-| 5b | the enters-uncast pair tuned on sculpted games (`t5b_sculpt.py`, `t5b_units.py`): 3,200 setups from league and held-out decklists (3,036 played; 164 scripted-opponent lines stopped on a choice the script did not expect), Containment Priest castable while the opponent puts each listed object on the stack, the opponent a `play:` script or the unedited network, plus negatives (a cantrip, a creature spell, removal, an unrelated activation, an empty stack); split by setup, a fifth held out. The condition read is refitted with these rows and units 60, 94 set from the grid; every other weight of `hold2-full` is unchanged | held-out setups (re-measured independently, same number): enters-uncast caught 91.8% of 244 (the untuned pair 57.0%); per object 84–100% except Show and Tell 72.4% of 29; Priest's hold rows still ≤ −2 on 93.9% of 5,096. Task 5's held-out matches and the evaluation set: every number unchanged. On the sculpted setups the other rules are weaker than in task 5's matches: release net ≥ +2 on 63.0% of 341 rows, ambush caught 60.4% of 288 (Phelia 34.6% of 130, Priest 80.4%). A retune of the ambush pair on both sets' rows caught no more than the installed pair and was not adopted |
-| 6 | stage 0, measurement only (`t6_stage0.py`, `t6_sculpt.py`; report `runs/weight-edits/hold2/t6/report.md`): the five edited networks against the unedited one on held-out recorded states, and 1,529 fresh sculpted setups for every rule, each played at argmax by the unedited network, `hold2-full` and `hold2-full-noshift` and re-scored on identical states | side effects within the limits: decisions with no class cast row, policy KL 7.7e-3 / 6.4e-3 (evaluation set / task 5's held-out matches; limit 0.01), of which about 95% is the attention edit's (`attn` alone 7.3e-3 / 6.1e-3, 3–5% argmax flips) and 3e-4 the head units'; value change 0.003–0.004; no other card of 195 has more than 7.5% of its cast rows moved by more than 1 (Perilous Snare, the attention edit's). Shifted cards behave as unedited except the two added ones on the small evaluation-set counts (Doorkeeper Thrull 2 of 9 rows held, Hydroblast 2 of 31). The hold works: cast rate at hold moments 71–94% → 3–14%. **The release and the ambush exemption fail on the sculpted states**, both through their moment reads (end step, declare attackers), which were fitted on five cards' late-game rows: at the release moment the cast rate falls instead of rising (72.9% → 58.7% of 288; Lightning Bolt 77 → 95% and Price of Progress 73 → 91%, but Brainstorm 91 → 74%, Consider 66 → 40%, Phelia 52 → 21%, Containment Priest 92 → 0%, Endurance 100 → 18%); at the opponent's declare attackers 79.7% → 42.2% of 256 (Bowmasters 100 → 100%, Priest 100 → 60%, Phelia 76 → 48%, Borrower 71 → 48%, Endurance 96 → 9%). Draw, activated and enters-uncast link moments stay near the unedited rate (82.5 → 85.3%, 89.5 → 81.1%, 87.9 → 82.9%), but their negatives leak: Bowmasters is still cast in response to a spell that draws nothing on 60.6%, Flute in response to a permanent spell with no activated ability on 49.5% |
-| 6b | the add-back pairs repaired, and Doorkeeper Thrull made a class member treated as Containment Priest is (`t6b_units.py`, more sets in `t6_sculpt.py`; report `runs/weight-edits/hold2/t6b/report.md`). `hold2.json`: 17 class cards, 8 flash creatures, Thrull among the enters-uncast cards and no longer shifted out. Trunk `attn-shift2` = `attn-shift` with Thrull's `cards.card_id` row shifted to the member side of the class direction (flagged on 100% of its held-out cast rows, from 13%; KL and value change on its decisions within task 4's limits). The moment and condition reads refitted on 3,200 more sculpted games covering every class card and turn band (the card and the moment read separately), every add-back pair retuned jointly, the release split over two pairs by card group (units 79, 90 and the spare 141, 142); `hold2-full` and `hold2-full-noshift` re-exported, the task 5b networks kept in `t6b/before/`. Two limits were chosen in the task: all pairs together lift at most 1.5% of hold rows above −2, and at most 12% of the draw and activated pairs' hard negatives | 2,403 fresh setups nothing was fitted on (unedited → task 5b's `hold2-full` → new, cast rate re-scored on the same states): release moment 79.3 → 62.5 → 83.8% of 624, rows net ≥ +2 on 92.9% (worst card Otherworldly Gaze 78.5%); ambush 83.2 → 71.1 → 84.8% of 797, caught 90.6% (worst Containment Priest 87.1%); activated link 87.9 → 77.6 → 87.9% of 58; enters-uncast link 76.3 → 78.4 → 82.5% of 194; **draw link 92.7 → 85.4 → 81.0% of 137** (Hullbreacher 70.6%), the price of holding the draw negatives. Negatives now held: cast rate draw 96.8 → 90.3 → 0.0% of 31, activated 86.2 → 49.7 → 18.0% of 167, uncast 78.6 → 57.1 → 8.6% of 70. Hold moments 2–4% cast for every template; hold rows within ±1 of −3 on 98.9% of 37,851 (83.1%). Thrull: cast at hold moments 67 → 2.2%, enters-uncast caught 98.2%, ambush caught 88.0%; on `hold2-full-noshift` it is not held (34.8% of hold rows ≤ −2). **Side effects fail on two sets:** KL against the unedited network on decisions with no class cast row 1.03e-2 on the evaluation set (limit 0.01; task 5b 7.7e-3), 7.8e-3 on task 5's matches; against the trunk on decisions with no rule row 3.2e-3 and 1.7e-3 (limit 1e-3); opponent's-turn hold rows lifted 3.34% on task 5's matches (limit 3%; task 5b 9.9%). The cause is the release pairs (79/90, 141/142) and the draw pair (10/21) firing on a few rows no rule touches (land plays, discards, attack confirmations; lifts up to +14; 47 of 88k evaluation-set rows moved by more than 1, 25 argmax changes), about ten decisions carrying most of the KL. On task 5's natural held-out matches the exemptions catch fewer rows than task 5b's (draw 85.7 → 46.4% of 28, activated 87.2 → 70.2% of 47, ambush 74.6 → 49.2% of 122, release net ≥ +2 89.1 → 80.5%) while opponent's-stack hold rows held rise 73.4 → 95.3%; small counts from few games, not resolved. Value output bit-identical to the trunk's |
-| 7, 8 | `hold2-full` in play: two benchmarks at argmax over the same 4,800 bo3 matches (league and held-out decks, seed 11), against scripted:hard and against the unedited network (`runs/pointer-links-12h-2/bench/hold2`, `hold2-vs-final.ts.pt`), and the second's decision logs replayed with the plain engine and labelled with `rules.py` for the benched seat (scripts and report `runs/weight-edits/hold2/t7logs/`). Task 7's own 600 matches were not played | **both of task 7's limits and task 8's fail.** Win rate against scripted:hard 0.665 → 0.647 (−0.018 ± 0.008, paired by match), against the unedited network 0.496 → 0.484 (−0.012 ± 0.009). Unedited → edited: a class card cast at a hold decision 71.8 → 3.2%, at a release decision 9.1% of 66 → 65.7% of 1,807, ambush 63.1% of 806, draw 62.8% of 78, activated 56.5% of 46; class casts on the caster's own turn outside the exemptions 98.3 → 68.2% (limit 15%); class casts per game 1.272 → 0.814, −36% (limit 5%): the unedited network makes 67% of its class casts in its own upkeep or draw step (8,485 → 599), the opponent's end step gains 1,182, and a card held and still in hand at the seat's last decision in 77 → 1,935 (game, card) pairs. Side effects on rows no rule names: the first decision at which the two networks' paired matches part offers no class card in 2,919 of 4,742; sideboarding phases that bring a card in 28.7 → 70.9% (Thrull, Containment Priest, Endurance and Disruptor Flute sided in in 31–56% of their phases, from 0); lands_top8 and cloudpost_tron_ramp, with no main-deck class card, lose 3–4 points |
-| — | training on from the edit: `hold2-12h`, 5,250 learner steps of R-NaD from `hold2-full` with `pointer-links-12h-2`'s settings (seed 9, the fine-tuning projection off), then the same two benchmarks and the same log measurement on its final network (`runs/hold2-12h/bench/end`, `end-vs-final.ts.pt`; `runs/weight-edits/hold2/t7logs-trained/`). No control run from the unedited network | **the rules washed out; the network is stronger.** Against scripted:hard 0.676 (+0.011 ± 0.008 over the unedited network), against the unedited network 0.515 (+0.019 ± 0.008); with no control run the gain cannot be told from twelve more hours of training. Unedited → edited → trained: cast at a hold decision 71.8 → 3.2 → 6.1%; at a release decision 9.1 → 65.7 → 0.1% (2 casts of 1,470), ambush 63.1 → 0.3%, draw 62.8 → 0%, activated 56.5 → 5.4%: the release and every exemption are gone; class casts on the caster's own turn 98.3 → 68.2 → 97.2%, of them in its upkeep or draw step 66.7 → 7.4 → 26.0% and in its main phase with an empty stack 24.0 → 45.3 → 44.2%; class casts per game 1.272 → 0.814 → 0.906 (Brainstorm 1.036 → 0.557 → 0.615, never in upkeep; Phelia, Lightning Bolt, Tune the Narrative and Sewer-veillance Cam mostly back); held and never cast 77 → 1,935 → 1,554 pairs (Brainstorm 744). The side effects went: non-class casts per game 7.61 → 7.58 → 7.72; sideboarding phases that bring a card in 28.7 → 70.9 → 9.9%, below the unedited network's (Swords to Plowshares 759 → 74 choices, Force of Negation 538 → 11) |
+`hold2` could not get three habits to hold together: don't cast the card now, don't spend its mana on something
+else, cast it at the opponent's end step. The plan input (`docs/featurizer.md` §3.8) lets the network commit,
+once a turn, to reserving mana for one instant-speed card in its hand, so the three hang off one signal a weight
+edit can key on. The premise was checked on `hold2-full`'s 4,800 benched matches
+(`runs/weight-edits/hold2/t7mana/report_tables.md`): at 91% of the opponent's end steps it reached with a class
+card in hand, no held class card was affordable; of those cases 51% had the mana earlier in the turn cycle and
+spent it on its own turn, 3% spent it in the opponent's turn and 46% never had it. The subsections below are two
+seeds and the three runs trained with the plan input; the overall conclusion follows the last.
+
 ### `reserve`: a plan-keyed seed
 
-Stage 7 of `docs/plan_input_plan.md` (§6). The rules and every fitted setting are
-`learn/weight_edits/reserve.json`. The scripts are beside it:
-- `reserve_games.py`: the self-play sets;
-- `reserve_open.py`: the control;
-- `reserve_units.py`: the units;
-- `reserve_check.py`: the checks;
-- `reserve_common.py`: shared code.
+Rules and settings `learn/weight_edits/reserve.json`, scripts `reserve_games.py`, `reserve_open.py`,
+`reserve_units.py`, `reserve_check.py` beside it; outputs in `runs/plan-input/` (`control.pt`, `seeded.pt`,
+`seed/` with `tries.md`, `benchrun/bench/reserve-vs-base-widened.ts.pt/`). The base is `base-widened`:
+`hold2-12h` final, widened to the plan input (`docs/rmtrain.md` §1.3). Fitted on self-play of the base (2,610
+matches at temp 0.1, 870 at temp 1); "test" is 870 fresh matches.
 
-Outputs are in `runs/plan-input/`:
-- `control.pt` / `.ts.pt` and `seeded.pt` / `.ts.pt`;
-- `seed/`: fits, states, check tables, `tries.md` with every attempt, and `v1/` with the first seeded build's results;
-- `benchrun/bench/reserve-vs-base-widened.ts.pt/`: the bench.
-
-The base is `base-widened` (`hold2-12h` final, widened to the plan input; zero plan weights, with the plan
-token's key bias closed).
-
-**Data.** Self-play of the base (bo3, every deck pair of the league and the held-out decks, one match per pair
-and side):
-- near: 2,610 matches at temp 0.1;
-- sampled: 870 at temp 1;
-- test: 870 fresh matches at temp 0.1;
-- base_argmax: 870 at argmax.
-
-The fits split near and sampled by match: four folds are fitted, the fifth is held out. Every "test" number below
-is on matches nothing was fitted on, with games ended by the decision cap left out.
-
-**Opened (the control).** The changes from the base:
-- The plan token's key bias is −5 (was closed).
-- The `plan` and `plan_option` type rows, the cat rows and the `num_proj` columns are set: two rows of each
-  (384 values per tensor).
-- The `reserve_margin` column is scaled ×0.25 after the fit.
-- Two layer-3 relation biases of head 0 are set: `plan.card` +13 and `plan_option.card`.
-
-These were fitted jointly with one linear unit per rule. That was the read check: whether the pointer head can
-read "plan in force on this row's source card", "plan on another card", the margin and each option's card. The
-loss terms were KL to the base, value change, uniform plan steps and an argmax-flip hinge. The pointer head is
-untouched.
-
-The fit was tried eight ways (`tries.md`); try 6 was kept. Distance from the base at test plan-in-force decisions
-(65,268):
-
-| measure | value |
-|---|---|
-| KL mean | 1.08e-4 (q99 1.1e-3) |
-| argmax flips | 0.49% (0.23% outside rows the base holds exactly tied) |
-| mean value change | 0.0005 |
-| plan steps, KL(uniform‖control) | 0.0007 |
-| plan steps, logit range | 0.058 mean |
-
-Without a plan, the control is bit-identical to the base. Gradient reaches every opened tensor through
-`from_bc_checkpoint` (the `run.start_from` path):
-
-| tensor | gradient norm |
-|---|---|
-| key bias | 1.3e-6 |
-| plan embedding | 7.1e-6 |
-| option embedding | 7.9e-5 |
-| margin column | 2.9e-3 |
-
-**The rules (the seeded network).** Each rule is one pointer-head unit, written into the base's dead units
-(GELU exactly 0 in fp32 at pre-activation ≤ about −5.5). Each was refitted on the control's head inputs:
-- squared to pre-activation 6 on the rule's rows;
-- at most −6 on other rows with a plan;
-- at most −20 (release and respond: −26) on rows without a plan.
-
-The output weight is the logit change divided by 6. Held out:
-
-| rule | unit | output | rows it fires on (held) | rows without a plan, max pre (held / test) | test rows: change | test: the reserved card's cast row the argmax |
-|---|---|---|---|---|---|---|
-| hold | 60 | −0.5 | 99.6% of 6,842 | −10.8 / −7.1 | −3.39 mean, 96.1% of 21,842 at ≤ −1.5 | 0.4% (base 5.9%) |
-| keep | — | not installed | 0% (the fit gave up on every row) | — | 0 | — |
-| release | 79 | 1.0 | 92.0% of 251 | −10.5 / −12.6 | +3.91 mean on 401 | 58.6% of 396 (base 0%) |
-| respond | 90 | 0.33 | 85.3% of 1,345 | −13.1 / −13.1 | +1.81 mean on 1,961 | 43.7% of 1,889 (base 20.6%) |
-| choose | 94 | −0.108 | 100% of 9,684 | −18.1 / −14.7 | −0.14 mean on candidates | — |
-| class tilt | 104 | 0.133 | 100% of 3,818 | −16.3 / −15.0 | −0.01 mean | — |
-
-Units 108, 141 and 142 are left spare.
-
-Choose is a constant offset of −0.65 on every candidate row plus a tilt of +0.80 on the `hold2` class's
-candidates. It is the smallest tilt with the sampled reserve share within 0.5 ± 0.02 and the argmax share in
-[0.25, 0.75]. Reserve share on test (11,654 plan steps with a candidate):
-
-| network | sampled | argmax |
-|---|---|---|
-| control | 0.557 | 0.515 |
-| seeded | 0.523 | 0.290 |
-
-The seeded argmax share rises with the number of candidates: 0.275 with one, 0.34 with three. It ranges by deck
-from 0 (elves, mystic_forge) to 0.80 (burn).
-
-Release's weight is the smallest, up to 1.0, that makes the reserved card's cast row the argmax at 80% of the
-fit release decisions. It reaches 61%.
-
-| check | result |
-|---|---|
-| exact | seeded = base and control = base, **bit-identical** on 60,000 test decisions without a plan (236,721 rows; TorchScript on the CPU). **Pass** |
-| rule-free rows under a plan | 197,190 rows: max \|Δ\| 11.08, share above 0.5 1.15%, above 0.1 1.48%. Nearly all are the reserved card's cast row at the opponent's other moments. Release and respond lift it at upkeep, draw, main and combat (CAST_SPELL rows 6.7% above 0.5); the opponent's end step is not linearly separable from the turn's other moments at the margin the rows without a plan need. Smaller: DISCARD 1.7%, PAYING_COSTS 1.2%, PLAY_LAND 0.35% (the reserved card's own rows). Every other category is 0 |
-| bench (2,400 bo3 matches, league and held-out decks, seed 11, against `base-widened`, argmax) | mirror 0.497. Control 0.498: **+0.001 ± 0.001** (paired; 93% of matches the same), limit ±0.010. **Pass**. Seeded 0.493: **−0.004 ± 0.004** (68% the same), limit −0.010. **Pass** |
-| seeded in play (`games-*.md`, 870 matches each; argmax with `base_argmax` as reference; sampled with `sampled`) | argmax: 0.89 plans per game, reserve share 0.305. Outcomes: end step 0.2%, response 16.8%, own turn 1.2%, dropped 74.2%, left the hand 7.6%. **End step or response 17.1%, limit 50%: fail.** Sampled: 1.33 plans per game, share 0.519, end step or response 16.7% (base sampled 8.2%), own turn 10.7% (32.1%) |
-| reserved cards' casts | argmax 2.170 per game, base 2.180: ratio 0.996. **Pass** (within 10%). The same per card (Brainstorm 0.249 against 0.242) |
-| cards held to game end | 0.092 per seat-game at argmax, 0.112 sampled (base sampled 0.093) |
-| learner | `start_from` keeps both networks exactly; key bias −5 stays open. Seeded gradient norms: key bias 2.0e-3, plan embedding 2.4e-2, option 3.0e-4, margin 6.1e-3. One step moves them. **Pass** (no change to `learn/rmlearn` was needed) |
-
-**Why the release barely acts in play.** At argmax, across about 3,740 plans the seat reached the opponent's end
-step with the reserved card castable only 50 times; there were 582 such decisions at the opponent's upkeep. The
-rule has the right effect where it applies (58.6% argmax), but the plans rarely get there. The likely cause is
-the missing keep rule: nothing stops the mana going to other spells. This was not verified decision by decision.
-
-**What failed or was dropped**:
-- **Keep.** The margin enters only through its input column. A unit that fires on "a row that spends mana with
-  margin < 0" cannot be held exactly at 0 without a plan within the control's KL budget: 78–100% of keep rows
-  stayed below 0 at every weight tried. So the margin column is scaled ×0.25 and read by no unit.
-- **Release and respond hard negatives.** With the opponent's other moments as hard negatives at the full margin
-  (×4, ≤ −6), both units gave up.
-- **A five-unit group for release and respond.** It lifted 20% of the other moments and put a unit at +1.6 on a
-  row without a plan.
-- **Release sized at the 90th percentile of need.** That gave weight 2.6 and lifts up to 31.
-- **Respond fitted to the sum with release's overlap.** Its least squares were led by games at the decision cap.
-- **The first seeded build failed the exact check.** One of 938 batches differed (logit 0.16): a Tamiyo,
-  Inquisitive Student activation in its own draw step put the release unit at −0.58. No fit row came within −7.9.
-  Mining 15,873 near-firing rows without a plan from the fit sets did not move it. Restricting release to the head
-  input's row, g and src blocks did: the row had +11 from the row·g block, which the plan rows do not use.
-
-**Not verified**:
-- The seeded network's behaviour after training (stage 8).
-- The exact check beyond the 60,000 test decisions.
-- Sculpted states.
+- **Opened (`control`)**: the plan token's key bias −5, the `plan` and `plan_option` type rows, cat rows and
+  `num_proj` columns, the `reserve_margin` column (scaled ×0.25), two layer-3 relation biases of head 0
+  (`plan.card` +13, `plan_option.card`); the pointer head untouched. At 65,268 test plan-in-force decisions: KL
+  to the base 1.08e-4 mean, argmax flips 0.49%, mean value change 0.0005.
+- **The rules (`seeded`)**: one pointer-head unit each, in the base's dead units, at pre-activation 6 on the
+  rule's rows and at most −20 (release and respond: −26) on rows without a plan. Hold 60 (output −0.5; test rows
+  −3.39 mean, the reserved card's cast row the argmax at 0.4%, base 5.9%), release 79 (1.0; +3.91 mean, the
+  argmax at 58.6% of 396, base 0%), respond 90 (0.33; +1.81 mean, 43.7% of 1,889, base 20.6%), choose 94
+  (−0.108: −0.65 on every candidate row) with its class tilt 104 (0.133: +0.80 on the `hold2` class's
+  candidates). Reserve share on test: control 0.557 sampled, 0.515 argmax; seeded 0.523 and 0.290.
+- **Checks**: seeded and control bit-identical to the base on 60,000 test decisions without a plan (236,721
+  rows). Bench against `base-widened` (2,400 bo3 matches, league and held-out decks, seed 11, argmax, paired):
+  control +0.001 ± 0.001, seeded −0.004 ± 0.004 (limit −0.010). Reserved cards' casts at argmax 2.170 per game
+  against 2.180. `start_from` keeps both networks exactly and one step moves the opened tensors. In play at
+  argmax: 0.89 plans per game, reserve share 0.305, plans ending in an end-step or response cast 17.1% (dropped
+  74.2%): **limit 50%, fail**.
+- **Failures**: across about 3,740 plans the seat reached the opponent's end step with the reserved card
+  castable only 50 times, so the release barely acts. **Keep was not installed**: a unit on "a row that spends
+  mana with margin < 0" could not be held exactly at 0 without a plan within the control's KL budget. Under a
+  plan, 1.15% of 197,190 rule-free rows move by more than 0.5, nearly all the reserved card's cast row at the
+  opponent's other moments (the opponent's end step is not linearly separable from them at the margin the rows
+  without a plan need). The first build failed the exact check on one of 938 batches; restricting release to the
+  head input's row, g and src blocks fixed it. Sculpted states were not checked.
 
 #### The keep term and the release refit (the installed seeded network)
 
-The network above is kept as `runs/plan-input/seed/v2-nokeep/`. The installed `seeded.pt` / `.ts.pt` is that
-network with two changes. Tables are in `runs/plan-input/seed/keep/report_tables.md` (`reserve_keep.py report`).
+The network above is kept as `runs/plan-input/seed/v2-nokeep/`; the installed `seeded.pt` adds two changes
+(tables `runs/plan-input/seed/keep/report_tables.md`).
 
-**Why plans were dropped** (`reserve_diagnose.py`). Each plan of the v2 network's 870 argmax self-play matches
-was followed to its end. Of 3,739 plans:
-- 59%: the seat spent the mana in its own turn (bucket 2). The spend that broke the plan had a negative
-  `reserve_margin` in most of these.
-- 19% ended otherwise, 387 of them with the game ending while the plan was in force.
-- 18% were cast.
-- 1%: castable in the opponent's turn and passed (bucket 5). There the release unit sat near 0 at the
-  opponent's end step, against +4 on the rows it was fitted on.
-
-Not every plan could have ended in a cast. Those that could not are left out of the second counting below:
-- the game ended with the plan in force;
-- the seat was short of the card's mana at the plan step (colours included);
-- buckets 4 and 6;
-- pure counterspells with nothing to counter.
-
-**Keep** is a model term, not a unit (`PointerHead.keep_weight`, `docs/plan_input_plan.md` §2). It is −3 per
-margin point, on the seat's own turn, and never on the reserved card's own rows. It is exactly 0 without a plan,
-so the exact check stays bit-identical. The unit-based keep rule could not be fitted (above).
-
-`reserve_keep.py flip` measured, on the v2 network's games, how strong keep must be. At decisions with a plan in
-force on the seat's own turn, the argmax row had a shortfall at 5.5% of them; the shortfall was usually 1 point.
-The fraction of those argmaxes that a keep weight moves to another row:
-
-| keep weight | argmaxes moved |
-|---|---|
-| −1 | 57% |
-| −2 | 86% |
-| −3 | 98% |
-
-The rows they move to are mostly PASS_PRIORITY, then PLAY_LAND.
-
-**Release refitted** (`reserve_units.py release_refit`). The same probe terms were refitted with the end-step rows
-of a self-play set at keep −3 added: 76 fit rows, beside 1,137 from near and sampled. Same unit (79), output
-weight 1.0.
-- Rows without a plan: largest pre-activation −12.1 on fit, −14.6 held out; mined rows −10.1.
-- Release rows of the new set held out: the cast row is the argmax at 64% (14 rows; 21% before the refit).
-- In the installed network's own games: the cast row is the argmax at 53% of 45 release rows (16% before the
-  refit).
-- These rows are rare. End-step casts went from 14 to 24 per ~3,300 plans.
-
-**Frontier.** Benchmarked against `base-widened`: 2,400 matches, argmax, paired with the mirror (0.497).
-
-| keep | release | Δ win rate | plans / game | reserve share | end step or response (all plans) | self-play: all / counted |
-|---|---|---|---|---|---|---|
-| 0 (v2) | v2 | −0.004 ± 0.004 | 0.85 | 0.297 | 17.9% | 17.1% / 22.1% |
-| −1 | v2 | −0.002 ± 0.005 | 0.86 | 0.299 | 22.4% | 21.1% / 26.7% (237 matches) |
-| −2 | v2 | −0.009 ± 0.005 | 0.79 | 0.283 | 32.4% | — |
-| −3 | v2 | — | — | — | — | 35.8% / 46.7% |
-| **−3** | refit | **−0.007 ± 0.006** | 0.77 | 0.278 | 37.6% | **36.9% / 48.3%** |
-| −4 | refit | −0.012 ± 0.006 | 0.73 | 0.269 | 43.2% | 41.3% / 55.1% |
-
-−3 with the refitted release is installed. Keep −4 meets the 50% aim on the counted plans but breaks the −0.010
-win-rate limit.
-
-**Checks of the installed network:**
-
-| check | result |
-|---|---|
-| exact | Bit-identical to the base on 60,000 test decisions without a plan. **Pass** |
-| sampled reserve share | 0.516 (870 matches). **Pass** |
-| reserved cards' casts per game, argmax | 2.218 against base 2.180 (+1.8%). **Pass** |
-| reserved cards' casts per game, sampled | 2.833 against 2.792. **Pass** |
-| casts per game of every other spell | 5.995 against 6.074 at argmax (−1.3%); sampled +0.4% |
-| learner | `start_from` keeps the keep weight in the network, target and π_reg. Gradient norm 0.11, and one step moves it. **Pass** |
-| end step or response | 36.9% of all plans, 48.3% of the counted plans. **Aim 50%: not met** |
+- **Why plans were dropped** (`reserve_diagnose.py`, each of the v2 network's 3,739 argmax self-play plans
+  followed to its end): 59% the seat spent the mana in its own turn, mostly at a negative `reserve_margin`; 18%
+  were cast; 1% were castable in the opponent's turn and passed; 19% ended otherwise. "Counted" plans, here and
+  below, leave out those that could not have ended in a cast (the game ended with the plan in force, the seat
+  was short of the card's mana at the plan step, pure counterspells with nothing to counter).
+- **Keep** is a model term (`pointer.keep_weight`; `docs/rmtrain.md` §1.3): −3 per margin point on the seat's
+  own turn, never on the reserved card's own rows, exactly 0 without a plan. Of the argmaxes with a shortfall
+  (5.5% of own-turn plan-in-force decisions), −1 moves 57% to another row, −2 86%, −3 98% (`reserve_keep.py`).
+- **Release refitted** (unit 79, weight 1.0) with 76 end-step rows of keep −3 games added: the cast row the
+  argmax at 53% of 45 release rows in the installed network's games (16% before).
+- **Frontier** (bench against `base-widened`, 2,400 matches; then end step or response in self-play, all /
+  counted plans): keep 0 −0.004 ± 0.004, 17.1% / 22.1%; **keep −3 with the refit −0.007 ± 0.006, 36.9% / 48.3%**
+  (0.77 plans per game, reserve share 0.278), installed; keep −4 −0.012 ± 0.006, 41.3% / 55.1%, over the −0.010
+  limit. The installed network is bit-identical to the base on 60,000 decisions without a plan; its sampled
+  reserve share is 0.516. The 50% aim is not met.
 
 ### `reserve`: training from the seed (`plan-reserve-12h`)
 
-2026-12-06. Stage 8 of `docs/plan_input_plan.md`:
-- 5,250 learner steps of R-NaD from the installed `seeded.pt` (config `runs/plan-reserve-12h.toml`);
-- fixed points `m1`–`m3` at steps 1,750, 3,500 and 5,250;
-- no control run (cancelled).
-
-The analysis scripts and every table are in `runs/plan-reserve-12h/analysis/` (`scripts/`, `report_tables.md`, json
-beside it). The final network's bench games were replayed with the engine that played them (`tally.py`, no network;
-0 of 14,400 matches diverged). `runs/plan-reserve-12h/final-model.pt` is the learner's online network, saved as a model
-checkpoint.
-
-**Benches.** Every arm was played on today's engine and the plan spec: 4,800 bo3 matches, league and held-out decks,
-seed 11, argmax. Differences are paired by match.
+5,250 learner steps of R-NaD from the installed `seeded.pt` (config `runs/plan-reserve-12h.toml`; fixed points
+`m1`–`m3` at steps 1,750, 3,500, 5,250; the control run was cancelled). Tables and scripts:
+`runs/plan-reserve-12h/analysis/` (`report_tables.md`). Benches: 4,800 bo3 matches per arm, league and held-out
+decks, seed 11, argmax, paired by match.
 
 | bench | base | seeded | final |
 |---|---|---|---|
 | against scripted:hard (`bench/end`) | 0.677 | 0.671 (−0.006 ± 0.004) | 0.690 (**+0.013 ± 0.007**) |
-| against the base (`bench/end-vs-base-widened.ts.pt`; base = mirror) | 0.494 | 0.484 (−0.010 ± 0.004) | 0.507 (**+0.013 ± 0.008**) |
-| plans per game / reserve share of plan steps (against scripted:hard) | 0 / 0 | 0.82 / 0.275 | 0.28 / 0.102 |
-| plan outcomes: response / own turn / end step / dropped / left hand | — | 35.2 / 2.1 / 1.0 / 55.2 / 6.3% | 23.3 / 2.9 / 0.0 / 66.8 / 7.0% |
+| against the base (base = mirror) | 0.494 | 0.484 (−0.010 ± 0.004) | 0.507 (**+0.013 ± 0.008**) |
+| plans per game / reserve share of plan steps | 0 / 0 | 0.82 / 0.275 | 0.28 / 0.102 |
+| end step or response, counted plans (at the end step) | — | 46.7% of 6,972 (95) | 35.0% of 2,034 (0) |
 
-Under sampled play in training, the reserve share of plan steps stayed 0.40–0.45 for the whole run. The training
-actors' last 400 seat-games: 0.88 plans per game, outcomes 36% own turn, 11% response, 0% end step.
-
-**What training did to the parameters** (`params.md`). The seed's own weights barely moved:
-- The five rule units' `fc1` rows: cosine to the seed's 0.998–1.000; abs change 0.18–0.34, below the other 187
-  units' median of 0.37.
-- Their output weights shrank:
-  - release 1.00 → 0.93, the largest `fc2` change in the head;
-  - respond 0.333 → 0.298, the third largest;
-  - class tilt 0.133 → 0.104, the fifth;
-  - hold −0.500 → −0.487;
-  - choose unchanged.
-- `keep_weight` −3.00 → −2.87 (m1) → −2.76 → −2.69 → −2.65.
-- `plan_key_bias` stayed at −5 ± 0.16.
-
-Of the opened inputs, only the `reserve_margin` column moved much:
-- Its norm grew from 0.47 to 1.95 (the opening had scaled it ×0.25), at cosine 0.33 to the seed's.
-- The plan and option type rows moved by 0.09 and 0.21, against other type rows' median of 0.12 (q90 0.18). The
-  option kind rows moved by 0.20–0.22, against a q90 of 0.14 for other categorical rows. The two layer-3 relation
-  biases (+13.0, +1.8) moved by 0.02–0.04.
-
-**What the rules still do** (`functional-end.md`). The seed and the final network were run on the same states: 45,684
-plan steps and plan-in-force decisions from the final network's own bench games. "Plan removed" is the same input
-with the plan token masked and every margin 0, which is the no-plan input; for the seed it gives the base's logits
-within 1e-4.
-
-| rule | rows | seed: Δ log π by the plan | unit pre (median) | final: Δ log π by the plan | unit pre (median) | final: Δ by the unit / keep term |
-|---|---|---|---|---|---|---|
-| hold (own turn, the reserved card's cast row) | 14,299 | −2.62 | +6.6 | −0.95 | −16.7 | 0 |
-| keep (own turn, a row with a shortfall) | 12,962 | −2.96 | — | −1.67 | — | −2.17 (term −3.68 mean) |
-| release (opponent's end step) | 59 | +1.88 | +2.3 | +0.04 | −40.1 | 0 |
-| respond (opponent's object on the stack) | 741 | +0.62 | +2.4 | +0.16 | −21.4 | 0 |
-
-- **Hold, release and respond are dead units** in the final network. The units died early:
-
-  | unit pre-activation (median) | seed | m1 | m2 | m3 | final |
-  |---|---|---|---|---|---|
-  | hold | +6.5 | −9.7 | −13.7 | −14.3 | −16.7 |
-  | release | −0.3 | −21.7 | −31.6 | −38.8 | −42.1 |
-  | respond | +4.5 | −7.3 | −13.4 | −15.2 | −15.9 |
-
-  The cause is the encoder, not the units:
-  - The final network with the seed's encoder layers put back fires them again (hold +3.8, respond +5.8);
-  - with the seed's embeddings, opened positions or head put back it does not (`unit_shift.json`);
-  - the seed with the final network's encoder does not fire them either.
-
-  The units' rows have norms of 16–31 and were fitted to the seed's residual stream. The drift of the trunk
-  (other units' rows at cosine 0.98) moved their inputs off. Whether the gradient through the units pushed them off
-  or the drift was incidental cannot be told apart from these measurements.
-- **Hold still acts, through the trunk.** At an own-turn decision the plan still lowers the reserved card's cast row
-  by 0.95 log π (seed 2.62), and that row is the argmax at 0.6% of hold decisions (1.4% in the seed, 29% with the plan
-  removed).
-- **Keep still acts, and the network learned to push against it.** At decisions with a shortfall row, a shortfall
-  row is the argmax:
-
-  | measure | seed | m1 | m2 | m3 | final |
-  |---|---|---|---|---|---|
-  | with keep | 3.4% | 4.0% | 5.6% | 7.0% | 6.7% |
-  | keep term removed, plan in force | 44% | 56% | 68% | 79% | 70% |
-  | no plan | 42% | 45% | 44% | 46% | 43% |
-
-  The plan token now raises the shortfall rows by about +0.5 log π against the keep term's −2.2. With keep removed,
-  the plan makes the trained network spend more than it would with no plan at all.
-- Release is gone: the reserved card's cast row is the argmax at no release decision (seed 55%). Respond lifts by
-  +0.16 (seed +0.62). Over all plan-in-force decisions, the plan changes the argmax at 24% (seed 17%).
-
-**The plan step: near-constant, not learned.** On the same 14,271 plan steps with a candidate:
-
-| network | p(reserve) mean | q10 | median | q90 | argmax reserves |
-|---|---|---|---|---|---|
-| seed | 0.545 | 0.433 | 0.518 | 0.692 | 0.387 |
-| final | 0.513 | 0.387 | 0.495 | 0.671 | 0.221 |
-
-- The final network's p(reserve) for a single candidate stays within 0.40–0.55 for every card and deck. It varies
-  little with context:
-  - turns 1–2 0.54 against turn 10+ 0.50;
-  - own untapped lands 0–6+ 0.53 → 0.49–0.51;
-  - opponent's untapped creatures 0.52 → 0.50;
-  - opponent's potential mana 0.52 → 0.49;
-  - Brainstorm 0.44–0.51 over every mana and turn cell.
-- With several candidates it is higher (2: 0.62, 3+: 0.71), because it is a sum over the rows.
-- The argmax share is a knife edge around 0.5. Along the run it went 0.37 → 0.06 (m1) → 0.22 → 0.07 → 0.21 while the
-  mean p went 0.54 → 0.48 → 0.51 → 0.48 → 0.51.
-- Where the final network does reserve at argmax, it is mostly early: 41% at plan steps with no potential mana
-  (turns 1–2, the card counted with the land drop) against 12–20% elsewhere. Training reduced planning in exactly
-  the states where a plan has mana to protect.
-
-**Outcomes** (`reserve_diagnose.py`'s buckets over the bench games against scripted:hard, `diagnose-end-*`; the seed's
-stage-7 self-play diagnosis beside them):
-
-| bucket | seed, self-play | seed, bench | final, bench |
-|---|---|---|---|
-| plans | 3,235 | 9,210 | 3,161 |
-| 1 cast | 39.1% | 38.3% | 26.0% |
-| 2 mana spent in the own turn | 35.9% | 33.6% | 40.1% |
-| 3 mana spent in the opponent's turn | 4.1% | 4.0% | 1.4% |
-| 5 castable in the opponent's turn, passed | 1.5% | 2.1% | 1.8% |
-| 7 other end (game over with the plan in force) | 15.1% (8.7%) | 18.7% (11.1%) | 28.3% (19.9%) |
-| end step or response, counted plans | 48.3% of 2,436 | 46.7% of 6,972 | **35.0% of 2,034** |
-| of them at the end step | 24 | 95 | **0** |
-
-- The trained network's plans are more often moot: 61% were short of the card's mana at the plan step itself
-  (seed 44%), and 51% counted on the land drop (seed 36%).
-- "Response" casts are mostly not responses. The reserved card was cast under its plan:
-  - in the opponent's upkeep with an empty stack: final 49%, seed 31%;
-  - with an opponent's object on the stack: final 25%, seed 40%.
-- By card (final): Brainstorm 1,336 plans (cast 31%, own-turn spend 41%); Sewer-veillance Cam 324 (20%, 62%); Orcish
-  Bowmasters 310 (44%, 30%); Fatal Push 214 (18%, 53%); Swords to Plowshares 125 (5% cast, 69% other end).
-
-**Instant-speed casts** (every Instant or Flash card; the 30 cards either network reserved ≥ 20 times give the same
-picture):
-
-| arm | casts per seat-game | opponent's turn share | own upkeep or draw | opponent's end step |
-|---|---|---|---|---|
-| base | 2.22 | 0.336 | 0.577 / game | 0.000 |
-| seeded | 2.32 | 0.465 | 0.547 / game | 0.009 |
-| final | 2.40 | 0.337 | 0.734 / game | 0.000 |
-
-- Training did not move instant-speed casts toward the opponent's turn, with or without plans:
-  - with no plan in force, the opponent's-turn share is 0.314 for final, 0.336 for base (seeded 0.368);
-  - Brainstorm 0.242 → 0.283 → 0.344 casts per game, opponent's turn share 2% → 50% → 13%.
-- It cast more of them, and more in its own upkeep and draw step.
-
-**Planning and the per-deck gain.** A deck's Δ win rate from the base is not related to how much it plans:
-- Against scripted:hard: Pearson r −0.03, Spearman −0.20 over 30 decks. Decks planning ≥ 0.3 per game gained +0.011,
-  the rest +0.014.
-- Against the base: decks planning ≥ 0.3 per game gained −0.000, the rest +0.019.
-- For the seed the relation was negative: the decks that planned most lost most (r −0.40 against scripted:hard, −0.57
-  against the base).
-
-**Ablation: is the gain the plan input's?**
-- `runs/weight-edits/plan-reserve-12h/noplan.ts.pt` is the final network with plan steps disabled. Only the plan
-  option's kind RESERVE row of `cat_emb` changed (|δ| 50; read by plan-step candidate rows only), fitted so every
-  candidate is ≥ 8 logits below none.
-- Checks: it reserves at 0 of 2,861 held-out plan steps, and is bit-identical to `exports/final.ts.pt` on 23,799
-  other decisions.
-- The bench (`bench/plan-ablation`): 1,800 matches against scripted:hard, actors a0–a5 of `bench/end` (the final
-  arm's results reused, the same matches; played with the same engine binary).
-- Result: **noplan 0.701 against final 0.700, +0.001 ± 0.004** (78% of matches identical). The one draw, a1-m195
-  game 1, is CR 104.4a: Price of Progress puts both players below 0 at once.
-
-What can and cannot be concluded:
-- At play time, the final network's plans are worth nothing measurable: under 0.005 either way.
-- The +0.013 over the base therefore comes from what the twelve hours of training did to the rest of the policy, as
-  `hold2-12h`'s comparable gain without a plan input did (+0.011 against scripted:hard, +0.019 head to head).
-- Whether the plan input helped training reach that policy (as a curriculum, or through the plan steps' gradient)
-  cannot be told without the cancelled control run.
-
-**Why training backed away from planning.** Measured:
-- The seed's hand-written rules were lost to trunk drift within the first 1,750 steps. They are units fitted to a
-  fixed residual geometry, with large norms, and a GELU unit below −5 gets no gradient to come back.
-- The keep term survives because it is a model term on an input, not a unit. Training weakened it only slightly
-  (−2.65) and built a counter-push through the plan token.
-- The plan step's probability is near 0.5 everywhere. Nothing in the run made it context dependent.
-- The plans that remain at argmax are the cheap early ones.
-
-A reading, not tested:
-- Self-play credit for a plan is weak and late: a reserve pays off a turn later, if at all, and the release that
-  made it pay was dead.
-- Against the opponents of this league, the measured value of keeping mana up for an instant is about zero; the
-  ablation says the same of the final policy.
-- The counter-push against keep suggests the learner found the reserved mana better spent in its own turn.
-
-**Not verified**:
-- Plans under sampled play: the benches are argmax.
-- The plan-step analysis covers the final network's matches that had a plan, so decks that never plan are absent.
-- Whether a bounced reserved card's plan miscounts as dropped (`docs/plan_input_plan.md` §9).
-- The control run.
+- **The seed's weights barely moved** (`params.md`): the rule units' `fc1` rows at cosine 0.998–1.000 to the
+  seed's; output weights release 1.00 → 0.93, respond 0.333 → 0.298, hold −0.500 → −0.487; `keep_weight` −3.00 →
+  −2.65. Of the opened inputs only the `reserve_margin` column moved much (norm 0.47 → 1.95).
+- **Hold, release and respond are dead units from `m1` on**: median pre-activation seed → m1 → final, hold +6.5
+  → −9.7 → −16.7, release −0.3 → −21.7 → −42.1, respond +4.5 → −7.3 → −15.9. The cause is the encoder: with the
+  seed's encoder layers put back the final network fires them again (hold +3.8, respond +5.8); with the seed's
+  embeddings, opened positions or head put back it does not. A GELU unit below −5 gets no gradient to come back.
+- **What the plan still does** (`functional-end.md`, 45,684 decisions; Δ log π by the plan, seed → final): the
+  reserved card's own-turn cast row −2.62 → −0.95, through the trunk; its end-step cast row +1.88 → +0.04 (the
+  argmax at no release decision, seed 55%); its response row +0.62 → +0.16.
+- **Keep still acts, and the network learned to push against it.** A shortfall row is the argmax at 3.4% → 6.7%
+  of the decisions that have one; with the keep term removed and the plan in force, 44% → 70% (no plan: 42% →
+  43%). The plan token raises the shortfall rows by about +0.5 log π against the keep term's −2.2.
+- **The plan step is near constant.** On 14,271 plan steps with a candidate, mean p(reserve) 0.545 → 0.513,
+  within 0.40–0.55 for every card and deck with a single candidate. The argmax share is a knife edge around 0.5:
+  0.37 → 0.06 (m1) → 0.22 → 0.07 → 0.21 along the run. Where the final network reserves at argmax it is mostly
+  early (41% at plan steps with no potential mana, 12–20% elsewhere); 61% of its plans were short of the card's
+  mana at the plan step (seed 44%). Under sampled play the reserve share stayed 0.40–0.45 for the whole run.
+- **Casts.** Plans ending with the mana spent in the own turn 33.6 → 40.1% on the bench. Instant-speed casts'
+  opponent's-turn share, base / seeded / final: 0.336 / 0.465 / 0.337. A deck's gain over the base is unrelated
+  to how much it plans (Pearson r −0.03 over 30 decks, against scripted:hard).
+- **Ablation** (`runs/weight-edits/plan-reserve-12h/noplan.ts.pt`: the plan option's kind RESERVE row of
+  `cat_emb` moved, |δ| 50, so every candidate is ≥ 8 logits below none; reserves at 0 of 2,861 held-out plan
+  steps, bit-identical on 23,799 other decisions). `bench/plan-ablation`, 1,800 matches against scripted:hard:
+  **noplan 0.701 against final 0.700, +0.001 ± 0.004**.
+- **Conclusion.** The final network's plans are worth nothing measurable at play time; the +0.013 is what twelve
+  hours of training did to the rest of the policy, as `hold2-12h`'s comparable gain was. Whether the plan input
+  helped training cannot be told without the control run. A reading, not tested: credit for a plan is weak and
+  late, and the push against keep suggests the reserved mana was better spent in the seat's own turn. Not
+  verified: whether a bounced reserved card's plan miscounts as dropped (`docs/roadmap.md`).
 
 ### `reserve`: a second run from the first run's network (`plan-reserve-12h-2`)
 
-2026-12-07. Twelve more hours from `plan-reserve-12h`'s final network:
-- 5,250 learner steps of R-NaD from `runs/plan-reserve-12h/final-model.pt` (config `runs/plan-reserve-12h-2.toml`),
-  seed 11, plan input on, the same league and settings as the first run;
-- fixed points `m1`–`m3` at steps 1,750, 3,500 and 5,250;
-- 8.07 s a step, 11.75 hours, no restarts. `rnad.checkpoint_tokens` was set live to 131,072 before the first step
-  (the GPU held 7.8 of 12.3 GB).
-
-This run's final network is the source of the second seed (next subsection); its weight map is `runs/plan-reserve-12h-2/weight_map/rnad-final.json`.
-
-**Benches.** 4,800 bo3 matches per arm, 30 decks (league and held-out), seed 11, argmax, paired by match
-(`runs/plan-reserve-12h-2/bench/end/summary.md`, `bench/end-vs-final.ts.pt/summary.md`). Start is the first run's final.
+5,250 more learner steps from `runs/plan-reserve-12h/final-model.pt` (config `runs/plan-reserve-12h-2.toml`, seed
+11, the same league and settings). Its final network is the source of the second seed; its weight map is
+`runs/plan-reserve-12h-2/weight_map/rnad-final.json`. Benches as the first run's (`bench/end/summary.md`,
+`bench/end-vs-final.ts.pt/summary.md`); start is the first run's final.
 
 | bench | base | start | final |
 |---|---|---|---|
 | against scripted:hard | 0.677 | 0.690 (+0.013 ± 0.007) | 0.711 (**+0.034 ± 0.008**) |
 | against scripted:hard, plays:heldout | 0.539 | 0.571 | 0.588 |
 | against the start network (start = mirror) | — | 0.494 | 0.512 (**+0.018 ± 0.008**) |
-| plans per game / reserve share of plan steps (against scripted:hard) | 0 / 0 | 0.28 / 0.102 | 0.18 / 0.067 |
-| plan outcomes: response / own turn / end step / dropped / left hand | — | 23 / 3 / 0 / 67 / 7% | 14 / 6 / 0 / 74 / 5% |
+| plans per game / reserve share of plan steps | 0 / 0 | 0.28 / 0.102 | 0.18 / 0.067 |
 
-- Over its start the run gained +0.021 against scripted:hard and +0.018 head to head.
-- Head to head, the final network made 0.16 plans per game at a reserve share of 0.063.
-- Under sampled play the training actors at the end of the run made 1.00 plans per game, reserve share 0.42 of the
-  plan steps trained on; outcomes 11% response, 32% own turn, 53% dropped, 4% left hand.
+Over its start the run gained +0.021 against scripted:hard. Under sampled play the training actors still made
+1.00 plans per game at a reserve share of 0.42. Hold (60), release (79) and respond (90) are off (release went
+off in this run); choose (94) and class tilt (104) are live, each active on about 1% of rows; `keep_weight` −2.65
+→ −2.48. The run gained while planning fell further, so the gain is not attributed to the plan input; no plan
+ablation was run.
 
-**The seed's rules.** In the pointer head's unit status (§6.2, §8):
-- hold (60), release (79) and respond (90) are off: their pre-activations stay below −6 on every sampled input
-  (max −10.8, −13.8, −6.4). Release was not off on this sample in the start network; it went off in this run. Their
-  output weights are −0.47, +0.92 and +0.29.
-- choose (94) and class tilt (104) are live, each active on about 1% of rows (mean |effect| 0.011 and 0.004).
-- `pointer.keep_weight`, the one rule term still acting: −2.65 at the start → −2.59 (m1) → −2.54 (m2) → −2.50 (m3) →
-  −2.48 in the final online network (the fixed points are the target network's; −3 at the seed).
-
-**What can be concluded:**
-- The run gained over its start while planning at argmax fell further: reserve share 10% → 7%, plans per game
-  0.28 → 0.18.
-- The first run's ablation found its plans worth +0.001 ± 0.004. This run plans less again, so its gain is not
-  attributed to the plan input.
-- No plan ablation was run for this network.
 ### `reserve`: the rules in the direct block
 
-2026-12-07. Hold, release and respond written again, this time into the pointer head's direct block, on
-`plan-reserve-12h-2`'s final network (`runs/plan-reserve-12h-2/ckpt/rnad-final.pt`, loaded with today's code: its
-`pointer.keep_weight` migrated into the block's keep unit at the trained −2.4825, left there). Settings
-`learn/weight_edits/reserve_direct.json`, script `learn/weight_edits/reserve_direct.py`; the sets and diagnoses
-reuse `reserve_games.py` and `reserve_diagnose.py` (`--out` / `--root runs/plan-input/seed2`).
-
-**Why.** The first seed's hold, release and respond were `pointer.fc1` units fitted to the residual stream; in
-`plan-reserve-12h` the encoder drifted under them and switched them off by step 1,750, with their own weights
-nearly unchanged ("training from the seed" above), and a GELU unit that far below zero gets no gradient back. Keep
-survived because it reads raw inputs, but as a fixed gate it was beyond training's reach except for its strength.
-The design rule since then: nothing in the model may be beyond training's reach, and a rule must not depend on
-learned features that drift. The direct block (`docs/plan_input_plan.md` §2) is a trainable MLP over 24 raw
-inputs read by fixed index code, so a rule written there reads the same inputs whatever the encoder does, and
-every one of its weights trains.
-
-**The units** (`model.install_rule`, `model.DIRECT_CONJUNCTIONS`; first layer +1 on each input that must be 1, −1
-on each that must be 0, bias 1 − their count; all inputs used are 0 or 1, so the ReLU is the condition's
-indicator, exactly 0 where it fails; every condition includes `casts_reserved`, which is 0 with no plan in force):
+Hold, release and respond written into the pointer head's direct block (§6.2.1; `docs/rmtrain.md` §1.3) on
+`plan-reserve-12h-2`'s final network, whose `keep_weight` became the block's keep unit at the trained −2.4825.
+Settings `learn/weight_edits/reserve_direct.json`, script `reserve_direct.py`; outputs `runs/plan-input/seeded2.pt`
+/ `.ts.pt` and `runs/plan-input/seed2/` (`unseeded.pt`, the grid's `nets/`, `games/`, `diagnose/`,
+`report_tables.md`). The reason: the first seed's units were fitted to a residual stream that drifted, and keep,
+a fixed gate, was beyond training's reach except for its strength. The direct block is a trainable MLP over 24
+raw inputs read by fixed index code, so a rule there reads the same inputs whatever the encoder does and every
+one of its weights trains.
 
 | rule | unit | condition (a row's raw inputs) | strength installed |
 |---|---|---|---|
@@ -1306,221 +1005,79 @@ indicator, exactly 0 where it fails; every condition includes `casts_reserved`, 
 | release | 2 | casts_reserved ∧ step:END_STEP ∧ ¬own_turn | +6 |
 | respond | 3 | casts_reserved ∧ stack_top_opp | +3 |
 
-**The grid** (`runs/plan-input/seed2/report_tables.md`). Sampled self-play (temperature 1, as the training actors
-play), 290 bo3 matches per arm (every third ordered pair of the 30 league and held-out decks, the same match seeds
-for every arm), each plan followed to its end (`reserve_diagnose.py`). Counted: the plans that could have been cast
-(the first seed's counting). "Response" is the engine's `cast_response`: cast in the opponent's turn other than its
-end step with an empty stack. ± two SEs.
+Each conjunction (`model.install_rule`) has +1 on each input that must be 1, −1 on each that must be 0 and bias
+1 − their count, so its ReLU is the condition's indicator, 0 with no plan in force.
 
-| arm | hold | release | respond | plans / seat-game | reserve share | end step | response | own turn | dropped | end step or response, all | counted plans | end step or response, counted |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| unseeded | 0 | 0 | 0 | 0.99 | 0.410 | 0.0% | 11.0% | 29.4% | 53.9% | 11.0% | 863 | 16.7% ± 2.5 |
-| h1r1p05 | −1 | +1 | +0.5 | 0.99 | 0.411 | 0.0% | 13.6% | 20.6% | 60.0% | 13.5% | 845 | 21.1% ± 2.8 |
-| h2r2p1 | −2 | +2 | +1 | 1.01 | 0.420 | 0.3% | 17.0% | 15.1% | 61.5% | 17.2% | 886 | 26.7% ± 3.0 |
-| h2r2p2 | −2 | +2 | +2 | 1.01 | 0.421 | 0.2% | 17.5% | 14.7% | 61.4% | 17.6% | 857 | 27.9% ± 3.1 |
-| h2r4p1 | −2 | +4 | +1 | 1.00 | 0.418 | 1.6% | 17.1% | 15.0% | 60.4% | 18.5% | 874 | 29.1% ± 3.1 |
-| h4r2p1 | −4 | +2 | +1 | 1.02 | 0.416 | 0.3% | 19.3% | 10.6% | 63.7% | 19.5% | 901 | 30.3% ± 3.1 |
-| h4r4p2 | −4 | +4 | +2 | 1.02 | 0.418 | 1.1% | 20.1% | 10.7% | 62.1% | 21.0% | 888 | 33.0% ± 3.2 |
-| h4r4p4 | −4 | +4 | +4 | 1.03 | 0.419 | 0.6% | 20.9% | 10.8% | 62.2% | 21.4% | 889 | 33.4% ± 3.2 |
-| h4r8p2 | −4 | +8 | +2 | 1.02 | 0.419 | 1.7% | 19.8% | 10.5% | 62.0% | 21.4% | 873 | 34.1% ± 3.2 |
-| **h6r6p3** | **−6** | **+6** | **+3** | 1.02 | 0.421 | 1.2% | 22.1% | 8.9% | 62.0% | 23.2% | 885 | **36.2% ± 3.2** |
-| h8r8p4 | −8 | +8 | +4 | 1.02 | 0.419 | 1.2% | 22.5% | 8.7% | 61.8% | 23.5% | 886 | 36.5% ± 3.2 |
-
-- Hold moves the most: own-turn casts of the reserved card fall from 29% of plans to 9–11% from −4 on. Release
-  and respond add a little each; the share levels off at about 36% from h6r6p3 (h8r8p4 the same within 0.3).
-- What stops it there is keep's job, not these rules': with h6r6p3, 42% of plans (611) end with the mana spent in
-  the seat's own turn (bucket 2; unseeded 33%). The spend that broke the plan was a permanent (200 plans), an
-  instant or sorcery (129) or an activated ability (95), at a negative `reserve_margin` in 97%, 86% and 100% of
-  them, which keep at −2.48 per point does not stop under sampling; most of the rest (166) were short at the plan
-  step. The rules turn own-turn casts of the reserved card into holds, and a held card's mana then often goes to
-  another spell. Keep was left at
-  its trained strength (the brief); the 50% aim on the counted plans is not reached under sampled play.
-- The opponent's end step stays rare: 18 end-step casts in 1,446 plans. The plans reach it with the mana seldom.
-- h6r6p3 is installed: the highest share of the grid but for h8r8p4, which is no better and twice as far from 0.
-
-**Checks of the installed network** (`runs/plan-input/seeded2.pt`, `seeded2.ts.pt`):
-
-| check | result |
-|---|---|
-| (a) exact | `seeded2.ts.pt` against `seed2/unseeded.ts.pt` (both exported with today's code; TorchScript on the CPU): **bit-identical** logits and value on 60,000 decisions without a plan (248,784 rows) of `sampled_unseeded` and `sampled_h6r6p3`. **Pass**. With a plan in force (30,183 decisions): the 87,007 rows no rule's condition holds on bit-identical, value bit-identical; 6,429 rule rows |
-| (b) win rate | 2,408 bo3 matches, league and held-out decks, seed 11, argmax, against the unseeded network (`runs/plan-input/benchrun/bench/direct-vs-unseeded.ts.pt/`): mirror 0.484, seeded2 0.485, **+0.001 ± 0.001** paired (95% of matches the same), limit −0.010. **Pass** |
-| (c) sampled | counted plans cast at the end step or in response 16.7% → **36.2%** (all plans 11.0 → 23.2%); own turn 29.4 → 8.9%, dropped 53.9 → 62.0% of plans. Aim 50%: **not met** |
-| (c) argmax, self-play | 870 matches each (every ordered pair, seeds as above): plans 0.16 per seat-game in both, reserve share of plan steps 0.066 → **0.065**; counted share 33.0% → **55.4% ± 5.2** (361 counted plans of 656; all plans 18.4 → 30.9%); own turn 11.4 → 2.6%, dropped 65.1 → 62.7% (of them the game ending with the plan in force: 222 and 213 plans). Aim met at argmax |
-| (c) argmax, bench | seeded2's own plans: 0.15 per game, reserve share 0.061 (mirror 0.062); end step 0.4%, response 26.6% (mirror 17.6%), own turn 2.1% (8.4%), dropped 66.9% (69.9%) |
-| export | `seeded2.ts.pt` played the bench through `rmtrain bench` on the run's tables (spec `e3ee29e61f3f24b4`) |
-| checks | `learn/check.py` (the rules' exactness over every 0/1 input combination, unchanged logits without a plan, gradients to each rule unit), `check_rnad.py`, `check_rmtrain.py`: ok |
-
-- **At argmax the rules rarely get to act.** The plan step reserves at 6.5% of plan steps (unseeded 6.6%), so
-  argmax play makes 0.16 plans per game; the rules change what happens to those plans, not how many there are. The
-  plan step's logits were not changed. Under sampled play (training's actors) the reserve share is 0.42 and the
-  rules act on about one plan per game.
-- Why (b) is tight: 95% of the bench's matches are played identically, because at argmax plans are rare.
-
-**Not verified**: sculpted states; the first seed's per-card casts and stranded-card checks. The network after
-training: the next subsection.
-
-**Files.** `runs/plan-input/seeded2.pt` / `.ts.pt` (the installed network); under `runs/plan-input/seed2/`:
-`unseeded.pt` / `.ts.pt` (the source with today's code), `nets/<arm>.pt` / `.ts.pt` (the grid), `games/<set>/`
-(self-play sets `sampled_<arm>`, `argmax_unseeded`, `argmax_h6r6p3`), `diagnose/<set>/` (each plan followed),
-`exact.json`, `report_tables.md`, `logs/`, and the shell scripts that ran the sets and the bench.
+- **The grid** (eleven arms; sampled self-play, 290 bo3 matches per arm on the same seeds; end step or response
+  of the counted plans, ± two SEs): unseeded 16.7% ± 2.5, −2 / +2 / +1 26.7% ± 3.0, −4 / +4 / +2 33.0% ± 3.2,
+  **−6 / +6 / +3 36.2% ± 3.2** (installed), −8 / +8 / +4 36.5% ± 3.2. Hold moves the most (own-turn casts of the
+  reserved card 29% of plans → 9–11% from −4 on). The share stops there on keep's job: 42% of the installed
+  arm's plans end with the mana spent in the seat's own turn (unseeded 33%), which keep at −2.48 does not stop
+  under sampling. End-step casts stay rare: 18 in 1,446 plans.
+- **Checks of `seeded2`**: bit-identical to the unseeded network on 60,000 decisions without a plan (248,784
+  rows) and, with a plan in force, on the 87,007 rows no rule's condition holds on. Bench against the unseeded
+  network (2,408 bo3 matches, seed 11, argmax; `benchrun/bench/direct-vs-unseeded.ts.pt/`): **+0.001 ± 0.001**
+  paired, 95% of matches the same. Argmax self-play (870 matches each): 0.16 plans per seat-game and reserve
+  share 0.066 → 0.065 (the plan step's logits were not changed); counted share 33.0% → **55.4% ± 5.2**, aim met.
+  Sampled: 16.7% → 36.2%, aim 50% **not met**. `learn/check.py` covers the rules' exactness over every 0/1 input
+  combination. Sculpted states were not checked.
 
 ### `reserve`: training from the direct-block seed (`plan-reserve-12h-3`)
 
-2026-12-08. Twelve hours from the second seed:
-- 5,250 learner steps of R-NaD from `runs/plan-input/seeded2.pt` (config `runs/plan-reserve-12h-3.toml`), run seed 12,
-  plan input on;
-- the league rotated by `bin/resources/decks/designation.json`: bant_control, dragon_stompy, show_and_tell and storm
-  trained; boros_aggro, doomsday, reanimator_top8 and uwx_control held out;
-- fixed points `m1`–`m3` at steps 1,750, 3,500 and 5,250; 214,577 self-play games, no restarts, no caps, 12 draws.
-
-The weight map above (§1–§8) is of this run's final network (`ckpt/rnad-final.pt`, step 5,251), compared with
-`seeded2.pt`. The analysis scripts and tables are in `runs/plan-reserve-12h-3/analysis/` (`scripts/`, `*.md` and json
-beside them, `logs/`).
-
-**Benches.** 4,800 bo3 matches per arm, the 30 decks of the pool, seed 11, argmax, paired by match
-(`runs/plan-reserve-12h-3/bench/end/summary.md`, `bench/end-vs-seeded2.ts.pt/summary.md`). "Unseeded" is
-`plan-reserve-12h-2`'s final network, the network the second seed was installed on; all three arms against
-scripted:hard were played afresh, since the held-out set changed.
+5,250 learner steps from `runs/plan-input/seeded2.pt` (config `runs/plan-reserve-12h-3.toml`, run seed 12), the
+league rotated (bant_control, dragon_stompy, show_and_tell and storm trained; boros_aggro, doomsday,
+reanimator_top8 and uwx_control held out); 12 self-play draws, all CR 104.4a. No control run. The weight map
+above (§1–§8) is of this run's final network. Tables and scripts: `runs/plan-reserve-12h-3/analysis/`
+(`direct_units.md`, `selfplay_report.md`, `casts_selfplay.md`, `plan_step_p.md`). Benches as before
+(`bench/end/summary.md`, `bench/end-vs-seeded2.ts.pt/summary.md`), every arm played afresh since the held-out
+set changed; "unseeded" is `plan-reserve-12h-2`'s final network.
 
 | bench | base | unseeded | start (seeded2) | final |
 |---|---|---|---|---|
 | against scripted:hard | 0.680 | 0.712 (+0.031 ± 0.008) | — | 0.727 (**+0.047 ± 0.008**) |
 | against scripted:hard, plays:heldout | 0.728 | 0.773 | — | 0.769 |
 | against the start network (start = mirror) | — | — | 0.492 | 0.512 (**+0.020 ± 0.008**) |
-| plans per game / reserve share of plan steps (against scripted:hard) | 0 / 0 | 0.19 / 0.069 | — | 0.06 / 0.023 |
-| plan outcomes: end step / response / own turn / dropped / left hand | — | 0 / 15 / 6 / 74 / 5% | — | 1 / 22 / 8 / 60 / 8% |
+| plans per game / reserve share of plan steps | 0 / 0 | 0.19 / 0.069 | — | 0.06 / 0.023 |
 
-- Final against unseeded on the scripted:hard bench, paired: **+0.016 ± 0.007** (4,772 matches, 5% played the same).
-- Head to head the start network made 0.17 plans per game (response 26%, own turn 2%), the final 0.06.
-- The training actors' last 400 seat-games (sampled play): 0.84 plans per game; 1.5% end step, 15.2% response,
-  22.4% own turn, 56.7% dropped, 4.2% left hand. The reserve share of the plan steps trained on stayed 0.35–0.38 for
-  the whole run.
+Final against unseeded on the scripted:hard bench, paired: **+0.016 ± 0.007**.
 
-**The rules in the direct block** (`direct_units.md`, `scripts/direct_units.py`). Each network's direct block on the
-same rows: 15,000 decisions with a plan in force and 5,000 without, from seeded2's sampled self-play
-(`runs/plan-input/seed2/games/sampled_h6r6p3`). "Where it holds" is the mean logit the unit adds on the rows where
-its rule's condition holds (keep: per point of its gate, the shortfall on the own turn off the reserved card's rows);
-rows: keep 5,245, hold 3,184, release 19, respond 307. The fixed points are the target network's.
+**The rules** (each network's direct block on the same 15,000 plan-in-force and 5,000 other decisions of
+seeded2's sampled self-play; output
+weight / mean logit added where the rule's condition holds, keep per point of its gate):
 
-| network | step | keep fc2 / per gate point | hold fc2 / where it holds | release fc2 / where it holds | respond fc2 / where it holds |
+| network | step | keep | hold | release | respond |
 |---|---|---|---|---|---|
-| seeded2 (= the learner's seed checkpoint) | 0 | −2.482 / −2.482 | −6.000 / −6.00 | +6.000 / +6.00 | +3.000 / +3.00 |
+| seeded2 | 0 | −2.482 / −2.482 | −6.000 / −6.00 | +6.000 / +6.00 | +3.000 / +3.00 |
 | m1 | 1,750 | −2.463 / −2.487 | −5.976 / −4.74 | +5.989 / +5.44 | +2.976 / +2.23 |
 | m2 | 3,500 | −2.416 / −2.338 | −5.960 / −3.99 | +5.980 / +4.96 | +2.960 / +1.81 |
-| m3 | 5,250 | −2.381 / −2.232 | −5.949 / −3.46 | +5.979 / +4.88 | +2.950 / +1.59 |
-| p4978 | 4,978 | −2.372 / −2.207 | −5.946 / −3.31 | +5.980 / +4.97 | +2.943 / +1.44 |
-| p5087 | 5,087 | −2.371 / −2.213 | −5.945 / −3.26 | +5.980 / +4.98 | +2.944 / +1.45 |
-| p5198 | 5,198 | −2.370 / −2.211 | −5.945 / −3.26 | +5.980 / +4.96 | +2.946 / +1.51 |
 | final | 5,251 | −2.369 / −2.202 | −5.946 / −3.27 | +5.977 / +4.78 | +2.945 / +1.49 |
 
-- **The rules kept their form.** Each unit's first-layer row stayed on its pattern: cosine (bias included) 0.9998
-  keep, 0.9955 hold, 0.9993 release, 0.9953 respond. Unit 1 still reads exactly plan_own_turn ∧ casts_reserved ∧
-  stack_empty: +0.933 on each of the three, bias −2.067, largest weight on any other input 0.088 (`surplus`). Release
-  reads casts_reserved +0.976, step:END_STEP +0.976, own_turn −1.000, bias −1.024; respond casts_reserved and
-  stack_top_opp +0.944, bias −1.056. None of the three fires off its condition on the sampled rows.
-- **Training weakened them, through the first layer.** The output weights barely moved (hold −6.000 → −5.946). What
-  moved is the unit's value where its condition holds: a conjunction was installed with a margin of exactly 1, so the
-  first layer's −3 to −7% on the pattern inputs and the bias's −0.02 to −0.07 cut it to 0.55 (hold), 0.80 (release)
-  and 0.50 (respond). The gradient reaches the first layer scaled by the output weight (6, 6 and 3), so that is where
-  the rules gave way. Most of it happened by step 3,500; the last 1,750 steps changed little.
-- **Keep** lost 11% per point (−2.48 → −2.20: output −2.37, shortfall weight 0.881). Its gate drifted open a little:
-  the unit is active on 27% of the rows off its gate (own-turn rows of a plan with no shortfall: plan_own_turn +8.019
-  against a bias of −7.981, plus a `stack_size` weight of 0.159), adding a mean |0.086| logit there.
-- **The other twelve units** (fresh at the seed, output weights 0) picked up little: the largest output weight is
-  −0.075 (unit 11), their sum of |fc2| 0.38, and the mean within-decision spread of their contributions (the part
-  that moves a policy) 0.020 logits summed over all twelve (largest 0.005, unit 7).
-- **The first seed's `pointer.fc1` units** stay as they were: hold (60) and release (79) off (max pre-activation −10.0
-  and −15.9 on every sampled row; −19.6 and −32.1 on their own rule's rows); respond (90) off on its own rows (max
-  −7.5) but reaching +10.6 elsewhere (start −0.9), so it now fires on a few unrelated rows; choose (94) and class tilt
-  (104) live (max +13.7, +14.2).
+- The rules kept their form: each unit's first-layer row at cosine 0.9953–0.9998 to the installed pattern, none
+  firing off its condition. Training weakened them through the first layer: a conjunction has a margin of
+  exactly 1, and the first layer's −3 to −7% on the pattern inputs cut the unit's value where its condition
+  holds to 0.55 (hold), 0.80 (release) and 0.50 (respond). Keep lost 11% per point. The block's other twelve
+  units picked up little (sum of |fc2| 0.38).
+- **In play** (the matches of `seed2`'s sets; end step or response of the counted plans, unseeded → start →
+  final): argmax 33.0% ± 4.9 → 55.4% ± 5.2 → **33.7% ± 7.1**, at 0.16 → 0.16 → 0.06 plans per seat-game; sampled
+  16.7% ± 2.5 → 36.2% ± 3.2 → **21.8% ± 2.9**, at 0.99 → 1.02 → 0.88 (reserve share 0.410 → 0.421 → 0.366).
+  Instant-speed casts' opponent's-turn share, sampled: 0.278 ± 0.015 → 0.330 ± 0.017 → 0.284 ± 0.017; at argmax
+  plans are too rare to move it (0.309 → 0.315 → 0.311).
+- **The plan step**: mean p(reserve) 0.417 → 0.372 on 10,416 plan steps, argmax reserves 0.067 → 0.024 (m2:
+  0.409 and 0.167), the first run's knife edge on its low side. Under sampled play the reserve share of the plan
+  steps trained on stayed 0.35–0.38.
+- **Ablation** (`runs/weight-edits/plan-reserve-12h-3/noplan.ts.pt`, built as the first run's, |δ| 54; reserves
+  at 0 of 2,217 held-out plan steps, bit-identical on 53,624 other decisions). `bench/plan-ablation`, 4,800
+  matches against scripted:hard: **noplan 0.728 against final 0.727, +0.000 ± 0.001** paired.
+- **Conclusion.** The rules were not lost to encoder drift; training could reach every weight of them and
+  weakened all four: hold and respond by about half, release by a fifth, keep by a tenth. The trained network's
+  plans end as the unseeded network's do. Without a control run the +0.016 over the unseeded network cannot be
+  told from twelve more hours of training. A reading, not tested: in this league's self-play, holding the mana
+  for the reserved card lost more than it won.
 
-**What the rules did in play** (`selfplay_report.md`). Self-play sets on today's engine, the matches of
-`runs/plan-input/seed2`'s sets (870 argmax matches, every ordered pair; 290 sampled; `reserve_games.py
---matches-like`), each plan followed by `reserve_diagnose.py` as in "the rules in the direct block" above. The
-unseeded and start sets replayed on today's engine give exactly the numbers recorded on 2026-12-07. ± two SEs over
-plans.
+### The `reserve` experiments: conclusion
 
-| set | plans / seat-game | reserve share | end step | response | own turn | dropped | counted plans | end step or response, counted |
-|---|---|---|---|---|---|---|---|---|
-| argmax, unseeded | 0.16 | 0.066 | 0.0% | 18.4% | 11.4% | 65.1% | 367 | 33.0% ± 4.9 |
-| argmax, start | 0.16 | 0.065 | 0.2% | 30.8% | 2.6% | 62.7% | 361 | 55.4% ± 5.2 |
-| argmax, final | 0.06 | 0.024 | 1.2% | 23.7% | 7.6% | 61.4% | 175 | **33.7% ± 7.1** |
-| sampled, unseeded | 0.99 | 0.410 | 0.0% | 11.0% | 29.4% | 53.9% | 863 | 16.7% ± 2.5 |
-| sampled, start | 1.02 | 0.421 | 1.2% | 22.1% | 8.9% | 62.0% | 885 | 36.2% ± 3.2 |
-| sampled, final | 0.88 | 0.366 | 1.1% | 14.1% | 23.6% | 55.7% | 799 | **21.8% ± 2.9** |
-
-- The final network's plans end about as the unseeded network's did at argmax, and a little better under sampling.
-  Most of what the seed added is gone, as the strengths above say.
-- At argmax, 52% of the final network's plans end with the mana spent in its own turn (bucket 2; start 26%). At the
-  start, 213 of 656 plans were still in force when the game ended; at the end 13 of 249.
-
-**Instant-speed casts** (`casts_selfplay.md`: every cast of an Instant or Flash card by both seats in the same sets;
-the opponent's-turn share ± two match-clustered SEs):
-
-| set | casts per seat-game | opponent's turn share, all | no plan in force | plan in force | the reserved card |
-|---|---|---|---|---|---|
-| argmax, unseeded | 2.42 | 0.309 ± 0.010 | 0.299 | 0.629 (294 casts) | 0.618 (204) |
-| argmax, start | 2.43 | 0.315 ± 0.010 | 0.299 | 0.840 (300) | 0.924 (223) |
-| argmax, final | 2.45 | 0.311 ± 0.010 | 0.307 | 0.680 (125) | 0.765 (81) |
-| sampled, unseeded | 2.82 | 0.278 ± 0.015 | 0.261 | 0.332 (942) | 0.276 (569) |
-| sampled, start | 2.78 | 0.330 ± 0.017 | 0.263 | 0.561 (882) | 0.723 (469) |
-| sampled, final | 2.82 | 0.284 ± 0.017 | 0.260 | 0.377 (815) | 0.393 (481) |
-
-At argmax plans are too rare to move the overall share (0.309 → 0.315 → 0.311). Under sampling the seed moved it
-from 0.278 to 0.330, and the trained network is back at 0.284.
-
-**The plan step** (`plan_step_p.md`): p(reserve), the policy's mass on the candidate rows, on the same 10,416 plan
-steps with a candidate (from `argmax_final`; those from `argmax_start` give means within 0.002 and argmax shares within 0.01):
-
-| network | p(reserve) mean | q10 | median | q90 | share with p > 0.5 | argmax reserves |
-|---|---|---|---|---|---|---|
-| unseeded = start | 0.417 | 0.275 | 0.403 | 0.585 | 0.235 | 0.067 |
-| m1 | 0.376 | 0.224 | 0.364 | 0.550 | 0.165 | 0.037 |
-| m2 | 0.409 | 0.214 | 0.391 | 0.636 | 0.275 | 0.167 |
-| m3 | 0.375 | 0.217 | 0.361 | 0.557 | 0.174 | 0.048 |
-| final | 0.372 | 0.227 | 0.357 | 0.543 | 0.155 | 0.024 |
-
-- **Why plans per game fell to 0.06.** The seed changed no plan-step logit, and training lowered the mean p(reserve)
-  by 0.045. The argmax reserves only where a candidate row beats the none row, which happens at the top of the
-  distribution, so the argmax share moves several times as much as the mean: 6.7% → 2.4%, and m2's 0.409 gave 16.7%.
-  It is the knife edge the first run showed, on the low side of it. Under sampled play the reserve share stayed
-  0.35–0.38 through the run, so training still saw about one plan per game.
-
-**Ablation: is the gain the plan input's?**
-- `runs/weight-edits/plan-reserve-12h-3/noplan.ts.pt` is the final network with plan steps disabled, built as the
-  first run's (`scripts/noplan.py`): only the plan option's kind RESERVE row of `cat_emb` changed (|δ| 54), fitted on
-  3,000 plan steps of `argmax_final` so every candidate is ≥ 8 logits below none.
-- Checks: it reserves at 0 of 2,217 held-out plan steps (the final network at 2.0%); bit-identical to
-  `exports/final.ts.pt` on 53,624 other decisions (`analysis/noplan.json`).
-- The bench (`bench/plan-ablation`): 4,800 matches against scripted:hard, the final arm `bench/end/final` reused (all
-  16 actors, the same matches; `scripts/prep_ablation.py`).
-- Result: **noplan 0.728 against final 0.727, +0.000 ± 0.001** paired (noplan − final +0.0005; 4,776 matches, 94%
-  played identically; no draws).
-
-**The run's draws.** The 12 self-play draws (`actors/a*.results.jsonl`, end reason `draw`) were replayed from their
-kept logs (`rmlog/selfplay/`; narratives in `analysis/draws/`). All 12 are CR 104.4a, both players losing at the same
-state-based action check: 9 by Price of Progress damaging both players to 0 or below (Burn and UR Tempo), 3 by Archon
-of Cruelty's trigger (its opponent to 0 life, its controller drawing from an empty library). The bench's one draw
-(unseeded, `bench/end/unseeded/rmlog/a1-m40`) is the Archon case too. No engine finding.
-
-**What can be concluded:**
-- The direct block did what it was built for: the rules were not lost to encoder drift. Training could reach every
-  weight of them, and it weakened all four: hold and respond by about half, release by a fifth, keep by a tenth.
-  With that, the trained network's plans end as the unseeded network's do.
-- The run gained +0.047 ± 0.008 over the base and +0.016 ± 0.007 over the unseeded network against scripted:hard,
-  +0.020 ± 0.008 head to head over its start. With the plan steps disabled the final network plays the same
-  (+0.000 ± 0.001), so none of the gain is attributable to the plan input at play time; whether the rules and plans
-  shaped the training that produced it cannot be told without a control run.
-- A reading, not tested: that training pushed the rules down says that in this league's self-play, holding the mana
-  for the reserved card lost more than it won; the R-NaD regularisation toward the start network could only slow
-  that.
-
-**Not verified**: sculpted states for the trained rules; a control run from `plan-reserve-12h-2`'s final network
-without the rules (so the +0.016 over the unseeded network cannot be told from twelve more hours of training); the
-per-card casts of the first seed's checks.
-
-**Files.** Under `runs/plan-reserve-12h-3/analysis/`: `selfplay.sh` (the sets and their diagnoses), `games/<set>/`,
-`diagnose/<set>/`, `selfplay_report.md`, `casts_selfplay.md`, `direct_units.md`, `plan_step_p.md`, `noplan.json`,
-`draws/`, `scripts/`, `logs/`; `runs/weight-edits/plan-reserve-12h-3/noplan.pt` / `.ts.pt`;
-`runs/plan-reserve-12h-3/bench/plan-ablation/`. `reserve_games.py` gained `--matches-like DIR`.
+Training weakens or drops the rules wherever they are written: units fitted to the residual stream were switched
+off by encoder drift, and rules on raw inputs kept their form and were trained toward zero. The argmax reserve
+share fell in every run. Disabling the plan steps in the trained networks changes the win rate by +0.001 ± 0.004
+(`plan-reserve-12h`) and +0.000 ± 0.001 (`plan-reserve-12h-3`), so the gains are the training's.
 <!-- notes:end -->

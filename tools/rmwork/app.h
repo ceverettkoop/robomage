@@ -62,7 +62,7 @@
 // the next game the Table), and the tool sends its confirmed plan after each poll
 // (sideboard_view.h). The engine's failures reach the error dialog; quitting kills the engine.
 //
-// Simulate (simulation.h, plan §2.9): File → Simulate Match… (and its key, and the start page's action)
+// Simulate (simulation.h, docs/workbench.md §7): File → Simulate Match… (and its key, and the start page's action)
 // opens the Simulate dialog (simulate_dialog.h); Run starts a Simulation, polled once a frame, with its
 // progress and a Cancel in the status bar. A single match opens in Replay when it ends (its failure in
 // the error dialog); a batch of several opens the Simulations window (simulation_view.h), whose rows

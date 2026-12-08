@@ -12,7 +12,7 @@
 //
 // A CardRenderer draws what a card looks like and nothing of its state on the table (the Table
 // draws P/T, counters, damage and the rest over it), so the text renderer here and the image
-// renderer (image_renderer.h, docs/workbench_plan.md §2.4) are interchangeable. A card is
+// renderer (image_renderer.h, docs/workbench.md §4) are interchangeable. A card is
 // drawn into `slot`: upright it fills the slot (width × CARD_ASPECT tall); `rotated` (tapped) it
 // lies on its side, turned a quarter clockwise, in a slot as wide as the card is tall.
 //

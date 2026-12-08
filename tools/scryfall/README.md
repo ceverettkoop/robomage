@@ -2,7 +2,7 @@
 
 `fetch_images.py` fills the workbench's card-image cache from the [Scryfall API](https://scryfall.com/docs/api).
 Python standard library only (`python3`, no venv); it imports nothing from the engine. The workbench
-(`tools/rmwork`, `docs/workbench_plan.md` §2.4) reads only the cache and never touches the network, so
+(`tools/rmwork`, `docs/workbench.md` §4) reads only the cache and never touches the network, so
 without a cache every card is drawn as text.
 
 ```bash

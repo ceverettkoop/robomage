@@ -8,7 +8,7 @@
 
 // ── rmwork --selftest-data's checks of modes, numbers, names, costs and pickers on the Table ─────
 //
-// docs/workbench_plan.md §4.2, items 9, 10, 12 and 13. Through the App as the UI drives it (headless
+// docs/workbench.md §6.2. Through the App as the UI drives it (headless
 // frames, simulated clicks found from the Table's layout, the choice panel's and the card picker's
 // items), on sculpted live games as seat A against explore (selftest_live.h). Each answer's reply is
 // checked to be the row naming what was clicked, and a frame after it to show the effect:

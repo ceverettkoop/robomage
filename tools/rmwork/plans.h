@@ -9,7 +9,7 @@
 #include "match.h"
 #include "table_model.h"
 
-// ── The plan input's plans in a recorded match (docs/featurizer.md §3.8, docs/plan_input_plan.md §7) ──
+// ── The plan input's plans in a recorded match (docs/featurizer.md §3.8, docs/workbench.md §9) ───────
 //
 // An nn: seat whose model has the plan input takes a plan step before the decision at each of its
 // plan points; the decision log records it as a PLAN annotation (rmlog.h) and its episode as a step

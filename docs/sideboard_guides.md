@@ -4,8 +4,7 @@ Sideboarding for the `scripted:hard+sb` teacher tier: for each guided league dec
 in and cuts against each other guided deck, and what it changes on the draw. A prior for the warm
 start, not the target: the trained policy is meant to learn sideboarding beyond this table.
 
-Not yet reviewed: the death_and_taxes, lands_top8, ur_tempo and maverick sections and uw_control's
-row against maverick.
+The sections still to review are listed in `docs/roadmap.md` §2.
 
 The tier reads the machine-readable copy `python/sideboard_guides.json` (draw lands, every table
 row and the held-out matchups, card names as the pool's deck files `decks/league/` spell them). The

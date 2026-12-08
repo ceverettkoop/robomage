@@ -479,7 +479,7 @@ def check_pointer_links(args, tables, decs, model):
 
 
 def check_plan_input(args, model):
-    """The plan input (``ModelConfig.plan_input``, docs/plan_input_plan.md): over the game's dump
+    """The plan input (``ModelConfig.plan_input``, docs/featurizer.md §3.8): over the game's dump
     featurized on the plan spec (``rmfeat --export-tables --plan``; ``--featurize --plan --plan-policy
     none`` and ``first``), the spec's sizes those of the tables without it (a checkpoint loads on either),
     the pointer links' relation types still found once, the network widened (``model.widen_plan_input``)

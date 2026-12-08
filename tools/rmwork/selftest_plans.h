@@ -7,7 +7,7 @@
 #include "app.h"
 #include "selftest_table.h"
 
-// ── The plan input's checks in Replay (plans.h, plan_view.h; docs/plan_input_plan.md §7) ────────
+// ── The plan input's checks in Replay (plans.h, plan_view.h; docs/workbench.md §9) ──────────────
 //
 // --selftest-data, on a match made for the test: the engine plays an explore game of two decks with
 // instants (no plans: explore makes none), the test finds each seat's plan points in its frames with

@@ -7,7 +7,7 @@
 #include <thread>
 #include <vector>
 
-// ── A run directory's decision logs (a minimal list; the Episode Browser is plan §3) ─────────────
+// ── A run directory's decision logs (a minimal list) ─────────────────────────────────────────────
 //
 // `runs/<name>/rmlog/<purpose>/*.rmlog` (selfplay, eval, …), or the logs directly in the directory
 // given, each with the games its episodes cover (`episodes/<purpose>/<stem>.g<n>.rmtraj`, or beside

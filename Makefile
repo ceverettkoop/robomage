@@ -315,7 +315,7 @@ RMKNOW_OBJ := $(patsubst tools/%.cpp,$(ODIR)/tools/%.o,$(RMKNOW_SRCS))
 RMKNOW_LIB_OBJ := $(ODIR)/state_format/decode.o $(ODIR)/state_format/schema.o \
                   $(patsubst $(SRCDIR)/%.cpp,$(ODIR)/%.o,$(wildcard $(SRCDIR)/knowledge/*.cpp))
 
-# ── make workbench — bin/<config>/rmwork, the workbench GUI (docs/workbench_plan.md), NOT in the default build ──
+# ── make workbench — bin/<config>/rmwork, the workbench GUI (docs/workbench.md), NOT in the default build ──
 # tools/rmwork/ on the vendored Dear ImGui (docking), ImPlot and stb (third_party/, unmodified), GLFW and
 # OpenGL 3 (and zlib: zipped model exports, tools/rmwork/model_zip.cpp); linked with the std-only RMSTATE decoder and schema, the agents' std-only frame reader, the
 # CLI's std-only renderer (src/cli/board: the seat logs' event lines), src/featurize/ (std only: the

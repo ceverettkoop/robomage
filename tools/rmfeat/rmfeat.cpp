@@ -65,7 +65,7 @@
 // per token type (mean and most per decision) and the timing (RMFEAT_STATS lines). Errors go to stderr as `rmfeat: …`;
 // exit 0, 1 on an error in the data, 2 on bad arguments or files.
 //
-// --perturb (Attribution's occlusion units, perturb.h; docs/workbench_plan.md §2.8) lists the units of
+// --perturb (Attribution's occlusion units, perturb.h; docs/workbench.md §8.1) lists the units of
 // the viewer's decision N (1-based, every frame of the seat counted, menu or not; default 1) as UNIT
 // lines (index, kind, key, state label, tensors label) and with --out writes an RMTB tensors file of
 // the decision unchanged followed by each unit's change; --baseline and --reference (a --slot-stats

@@ -76,7 +76,7 @@ the target and regularisation networks, ``state_dict`` / ``from_state_dict`` and
 points carry the flag with the network. The **plan input** (``ModelConfig.plan_input``) is carried the
 same way (``model.widen_plan_input``).
 
-**Plan steps** (the plan input, docs/plan_input_plan.md §6) are steps like any other: their μ, legal
+**Plan steps** (the plan input, docs/rmtrain.md §1.3) are steps like any other: their μ, legal
 rows and chosen row are the plan step's, their reward 0, and the next step of the same seat is the
 decision they precede, so v-trace bootstraps through them, NeuRD and the value loss train them, the
 regularisation policies, their smoothing (``reg_eps``; a plan step is never a sideboarding step) and

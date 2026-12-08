@@ -13,7 +13,7 @@
 
 // ── What a click on the Table answers: a decision's menu rows by the object or player they name ──
 //
-// Direct manipulation on the Table (docs/workbench_plan.md §4.2). Read from the viewer's STATE frame
+// Direct manipulation on the Table (docs/workbench.md §6.2). Read from the viewer's STATE frame
 // only (its menu, pending, pending_cost, combat and object tables), so a seat view of the other seat's
 // decision has none. These kinds of decision are answered on the Table:
 //   - TARGET: every row is SELECT_TARGET or DIVIDE_DAMAGE (a spell's or ability's targets, a trigger's

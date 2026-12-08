@@ -1,5 +1,5 @@
 """reserve, part 4: the keep rule (the pointer head's direct block's keep unit, ``model.install_keep``,
-docs/plan_input_plan.md §2 and §6) on the seeded network, sized and checked.
+docs/rmtrain.md §1.3 and docs/weight_map.md §9) on the seeded network, sized and checked.
 
     learn/.venv/bin/python learn/weight_edits/reserve_keep.py flip --set seeded_argmax       # weights vs flips
     learn/.venv/bin/python learn/weight_edits/reserve_keep.py release --set keep1_argmax --net N.pt

@@ -108,9 +108,9 @@ also lists child tables.
 | Table | Rows | Notes |
 |---|---|---|
 | `header` | 1 | format version, schema hash, viewer, game number, decision number |
-| `turn` | 1 | turn, step, active player, priority holder, pass flags, extra turns queued, land drops remaining |
+| `turn` | 1 | turn, step, active player, priority holder, day/night, the next extra turn |
 | `pool_mana` | one per color, restriction and rider of a player's floating mana that has one | what the `player` row's counts can't say; none for plain mana |
-| `player` | 2 | life, poison, energy, mana pool, designations (monarch, city's blessing, speed), day/night, per-turn counters, hand count, library count, mulligans taken |
+| `player` | 2 | life, poison, energy, mana pool, designations (monarch, city's blessing, speed), pass flag, extra turns queued, land drops remaining, per-turn counters, hand count, library count, mulligans taken |
 | `object` | one per identifiable object | handle, zone, owner and controller (absolute and relative to the viewer), card id (or face-down), face/transformed state, tapped/sick/phased, damage, base and post-layer characteristics, attached-to, chosen name/colour/type, linked exiled cards |
 | `object_keyword`, `object_counter`, `object_ability`, `object_provenance` | children of `object` | keywords with parameters; counters by kind; abilities by reference (register 2); which sources affect the object, the kind of effect and its expiry (register 1) |
 | `combat` | one per attacker/blocker pairing | attack target, blockers, damage assigned |
@@ -186,7 +186,7 @@ instruction puts there carries the `batch` and no destination, identifiable or n
 | `reveal_start` / `reveal_end` | cards (handles, zone, owner, library positions, card ids), audience, source effect; per card a draw link (`seq` of the `draw` and the card's index in it) when the reveal shows the card just drawn (Miracle). `reveal_end` also closes a look. A window that ends because its card moved or was turned face up has no `reveal_end` |
 | `look` | looker, zone/owner, count; per card its library position; identities and handles for the looker only. A search of another player's hidden zone is a `look` at all of it. A non-looker gets each card's position when the look is at known positions (the top N, the whole library), unknown when the looker picked the card by identity (a search's find, kept in view after the shuffle). A standing look is a `look` to the looker at each new top card, and to the other seat once, as the look at that library starts (a reordering it can't see must not tell it the top card changed) |
 | `shuffle` | library owner |
-| `reorder` | library owner, range, whether this viewer saw the result and, if so, the card at each position. No engine site: rearrangements (Ponder, scry, surveil) are library → library `zone_move`s |
+| `reorder` | library owner, range, whether this viewer saw the result and, if so, the card at each position. No engine site (`docs/roadmap.md` §1.3): rearrangements (Ponder, scry, surveil) are library → library `zone_move`s |
 | `search` | searcher, zone searched (library, sideboard, graveyard, hand), its owner, cards found; once the pick is made, per searched hidden zone (a pick from the searcher's own hand, such as a put-back, is no search), after the `look` at it. The cards that leave follow as `zone_move`s, a shuffle as `shuffle` |
 | `cast_from_hidden` / `play_from_hidden` | a `zone_move` (same fields) from a hidden zone (hand, library, sideboard, face-down exile) to the stack / battlefield; the card becomes identifiable here. A reversed proposal (CR 733.1) returns it with a `zone_move` keeping its identity; a card cast off a library's top returns to its exact position, the other seat keeping what it saw. A card cast face down (CR 708.4) moves with the face-down flag and no identity for anyone who couldn't see it, and its reversal shows none. A cloak from a library (CR 701.58a) is a `play_from_hidden` with the flag: its position for every viewer, its card for the controller and a seat that saw it as it moved |
 | `face_down` / `face_up` | handle; identity at face-up. `face_down` is a public object turned face down where it is (`SetState`'s `TurnFaceDown`, which no vocab card uses); entries face down are `zone_move`s with the flag (exile face down, the `--face-down-a/-b` presets, a morph cast as `cast_from_hidden` then `play_from_hidden` from the stack, a cloak). `face_up` is `SetState`'s `TurnFaceUp` or the special action turning a morph or cloak up (CR 702.37e, 701.58b): same handle, the card to both seats |
@@ -264,10 +264,9 @@ prints each event as queued (`EVENT:`).
   build and unrelated to their history. Arrival order is not used for an opponent's hand (it would
   say which copy was drawn when). A face-down object never reaches the tie.
 - **Caveat**: permanents entering together get their battlefield timestamps in entity order
-  (`apply_permanent_components` walks entity ids). Harmless for public identities; it would leak
-  for face-down permanents entering together. None do today (Morph resolves alone; cards are
-  cloaked one at a time, CR 701.58e): a card that puts two face down at once must order their
-  timestamps without the entity id.
+  (`apply_permanent_components` walks entity ids). Harmless for public identities, and no
+  face-down permanents enter together (Morph resolves alone; cards are cloaked one at a time, CR
+  701.58e; `docs/roadmap.md` §1.3).
 
 ## 7. Actor side: the knowledge sidecar
 
@@ -469,7 +468,7 @@ Format rules cited by number from code and other docs.
 | 19 | `RMSTATE <nbytes>\n` framing; narrative off stdout; version + hash in every frame |
 | 20 | Frames at the viewer's decisions only; no push stream |
 | 21 | The menu collapse reads only currently explicit information (section 8) |
-| 22 | Deferred: search agents install a hidden world sampled from the actor's beliefs (a later engine command); the engine never determinizes from its own knowledge |
+| 22 | The engine never determinizes from its own knowledge (a search agent's hidden world: `docs/roadmap.md` §1.3) |
 | 23 | `DECKLISTS` carries each registered list's deck name (the opponent's withheld under `--closed-decklist`) |
 | 24 | `object.token`, and token entries in `CARDS` with their real types |
 | 25 | Ability references carry a keyword key for keyword-built abilities (`Ninjutsu`, `Equip`, `Reconfigure:attach`, …) |
@@ -500,7 +499,7 @@ column count per row, row width per table).
 
 | Item | Rule |
 |---|---|
-| Storage | little-endian `u8 u16 u32 u64 i8 i16 i32 f32`; rows packed, no padding; `text` = u32 offset into the frame's string pool |
+| Storage | little-endian `u8 u16 u32 u64 i8 i16 i32 i64 f32`; rows packed, no padding; `text` = u32 offset into the frame's string pool |
 | String pool | table `strings` (id 1; one column `byte`, u8, tag `text`; one row per byte): UTF-8, each string NUL-terminated; offset 0 is the empty string (the pool starts with a NUL). Each distinct string is stored once, at its first use in table, row, column order, so re-encoding is byte-identical. The pool is always present |
 | None values | handle 0; text 0 (empty); card, `index`, `row:` and nullable enum columns: all ones of their width (0xFF, 0xFFFF, …) |
 | Enums | the C++ value (`Step`, `ActionCategory`, `Zone::ZoneValue`, …), string tables in `SCHEMA`; the format's own enums are listed in A.7 |
@@ -527,7 +526,7 @@ mode), not a quantity; `row:<table>` a row index into another table of the same 
 | Stream | `--rmstate-dump FILE` writes `RMSTATE <nbytes>\n<payload>` records: per viewer (A, B, omniscient, in that order), at its first decision of the match `SCHEMA`, `CARDS`, `DECKLISTS`, then a `STATE` frame at every decision, and at match end a terminal `STATE` frame (`header.terminal`); a seat's `STATE` frames end with its `k_*` tables (section 7). `%p` in FILE is replaced by the process id. `--machine` writes the deciding seat's records on stdout (section 9) |
 | Unknown data | a decoder skips a block whose id it does not know; a known id with another row width is a schema mismatch and is refused |
 | Schema hash | 64-bit FNV-1a over the `SCHEMA` frame's table blocks (header excluded) |
-| Frame kinds | `SCHEMA` (ids 2–4), `CARDS` (9–14), `DECKLISTS` (15–16), `STATE` (snapshot 20–48, events 80–82, knowledge 90–95) |
+| Frame kinds | `SCHEMA` (ids 2–4), `CARDS` (9–14), `DECKLISTS` (15–16), `STATE` (snapshot 20–49, events 80–82, knowledge 90–95) |
 
 **Events channel.** One `event` table, one row per event in queue order, with a kind enum and
 the scalar fields of every kind (unused ones are none/0). Per-card parts go in `event_card`,
@@ -561,7 +560,7 @@ per-player parts in `event_player`; both point at their `event` row.
 | | `face_card` | u16 | `card` | the face's own vocab id (a back face has its own: Delver of Secrets // Insectile Aberration), none when it has none |
 | | `name`, `uid` | text | `text` | |
 | | `token` | u8 | `bool` | register 24; a token's `uid` is its script stem |
-| | `layout` | u8 | `enum:layout` | normal, transform, modal DFC, split |
+| | `layout` | u8 | `enum:layout` | normal, transform, modal DFC, split, adventure, prepare |
 | | `mana_cost` | text | `text` | printed: `{X}` pips, plain pips generic first (`{2}{U}`, `{0}`), then hybrid (`{W/U}`, `{2/W}`) and Phyrexian (`{B/P}`) pips; empty for a land |
 | | `mana_value` | u8 | `count` | |
 | | `cost_w`, `cost_u`, `cost_b`, `cost_r`, `cost_g`, `cost_c`, `cost_generic`, `cost_x` | 8 × u8 | `count` | plain pips; X pips |
@@ -620,7 +619,7 @@ opponent's (the engine's `--cards-frame FILE` writes this whole-vocab frame, aft
 the featurizer's card tables, `docs/featurizer.md` §4). A card no deck holds is read from the parse cache (`card_data_by_name`,
 `src/card_db.h`), which creates no entity. A card's tokens are found from its parsed definitions: each `TokenScript$` of its abilities (sub-abilities, modes,
 floating and granted abilities included), the engine-synthesized ones (Investigate → Clue,
-Amass → the subtype's Army, Mobilize → Warrior, `src/effects/effects.h`), then the tokens those
+Amass → the subtype's Army, Mobilize → Warrior, Empower → the subtype's token, `src/effects/effects.h`), then the tokens those
 tokens make. A token script with no token-band vocab entry or no script file is left out.
 
 ### A.5 Snapshot (`STATE` frame)
@@ -724,7 +723,7 @@ tokens make. A token script with no token-band vocab entry or no script file is 
 | | `x` | i16 | `signed` | −1 = no X; the spell being cast or the ability being activated: the X announced so far, its X not yet announced while the `pending_cost` row for it has `rem_x` > 0 (a spell's `x` is then 0, an ability's −1) |
 | | `amount` | u16 | `count` | `Ability::amount` |
 | | `kicked`, `replicate` | u8 | `count` | |
-| | `variant` | u32 | `mask:cast_variant` | the `Spell` flags: flashback, evoke, escape, offspring, impending, warp, back face, fused, and its overlay (overload, adventure, bestow, prepared, face down) |
+| | `variant` | u32 | `mask:cast_variant` | the `Spell` flags: flashback, evoke, escape, offspring, impending, warp, back face, fused, graveyard replaced, bargained, and its overlay (overload, adventure, bestow, prepared, face down) |
 | | `copy`, `cant_be_countered`, `gift_promised` | u8 | `bool` | |
 | | `mana_spent` | u8 | `count` | the mana that left the pool: a pip a delve exile or a tap paid is none |
 | | `colors_spent` | u8 | `mask:color` | |
@@ -736,7 +735,7 @@ tokens make. A token script with no token-band vocab entry or no script file is 
 | | `target` | u32 | `handle` | |
 | | `target_player` | seat | | |
 | | `lki` | u16 | `row:lki` | the target left its zone (target 0): its last-known row (register 40); none when it has no last-known information |
-| | `share` | u16 | | what it receives of what the object divides (CR 601.2d); 0 when nothing is divided |
+| | `share` | u16 | `count` | what it receives of what the object divides (CR 601.2d); 0 when nothing is divided |
 | `delayed_trigger` (35): waiting and fired ones, in `seq` order | `seq` | u32 | `index` | registration order |
 | | `controller` | seat | | |
 | | `state` | u8 | `enum:delayed_state` | waiting, on the stack |
@@ -777,7 +776,7 @@ tokens make. A token script with no token-band vocab entry or no script file is 
 | | `owner` | seat | | |
 | | `pos` | u16 | `index` | library position from the top; none outside a library |
 | | `card` | u16 | `card` | |
-| | `window` | u8 | `enum:window_kind` | reveal, look, face-down look (CR 406.3), continuous reveal |
+| | `window` | u8 | `enum:window_kind` | reveal, look, face-down look (CR 406.3), continuous reveal, standing look |
 | | `until` | u8 | `enum:window_end` | end of the resolution, its stack object leaving the stack, or only the card leaving its zone |
 | | `to` | seat | | none = all players |
 | `pending` (43): when a query is parked or a decision source is set | `tag` | u8 | `enum:pending_tag` | `PendingQuery::Tag`; NONE for a blocking prompt and for a step of a mana payment (a row of the interactive payment, a hybrid pip) |

@@ -13,7 +13,7 @@
 #include "folds.h"
 #include "rmtb.h"
 
-// ── Perturbations of one decision's tensors: Attribution's occlusion units (docs/workbench_plan.md §2.8)
+// ── Perturbations of one decision's tensors: Attribution's occlusion units (docs/workbench.md §8.1)
 //
 // Standard library and the decoder only. A unit is one input of a decision changed; it changes the
 // featurized tensors (featurizer.h), never the frame:
