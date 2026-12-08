@@ -1,0 +1,323 @@
+{
+ "deck": "initiative_stompy",
+ "location": "candidates",
+ "source": {
+  "archetype_id": 1430,
+  "deck_id": 920825,
+  "deck_url": "https://mtgtop8.com/event?d=920825&f=LE",
+  "format": "LE",
+  "meta_share": 1.0,
+  "name": "Initiative Stompy",
+  "rank": 21,
+  "scraped": "2026-12-07",
+  "section": "aggro",
+  "site": "mtgtop8",
+  "url": "https://mtgtop8.com/format?f=LE&meta=39",
+  "window": "Last 2 Months"
+ },
+ "stages": {
+  "capability": {
+   "detail": {
+    "clean": [
+     "Elvish Spirit Guide"
+    ],
+    "mechanics": {
+     "ability_param:Counter.UnlessPayer": {
+      "cards": [
+       "Chancellor of the Annex"
+      ],
+      "findings": [
+       "ability_param:Counter.UnlessPayer"
+      ],
+      "size": "S"
+     },
+     "ability_param:Effect.EffectOwner": {
+      "cards": [
+       "Chancellor of the Annex"
+      ],
+      "findings": [
+       "ability_param:Effect.EffectOwner"
+      ],
+      "size": "S"
+     },
+     "category:Explore": {
+      "cards": [
+       "Seasoned Dungeoneer"
+      ],
+      "findings": [
+       "category:Explore"
+      ],
+      "size": "M"
+     },
+     "category:TakeInitiative": {
+      "cards": [
+       "Caves of Chaos Adventurer",
+       "Seasoned Dungeoneer",
+       "Undermountain Adventurer"
+      ],
+      "findings": [
+       "category:TakeInitiative"
+      ],
+      "size": "M"
+     },
+     "svar_expr:DungeonsCompleted$Amount": {
+      "cards": [
+       "Caves of Chaos Adventurer",
+       "Undermountain Adventurer"
+      ],
+      "findings": [
+       "svar_expr:DungeonsCompleted$Amount"
+      ],
+      "size": "S"
+     },
+     "trigger_param:OneOff": {
+      "cards": [
+       "Chancellor of the Annex"
+      ],
+      "findings": [
+       "trigger_param:OneOff"
+      ],
+      "size": "S"
+     }
+    },
+    "needs": {
+     "Caves of Chaos Adventurer": [
+      "category:TakeInitiative",
+      "svar_expr:DungeonsCompleted$Amount"
+     ],
+     "Chancellor of the Annex": [
+      "ability_param:Counter.UnlessPayer",
+      "ability_param:Effect.EffectOwner",
+      "trigger_param:OneOff"
+     ],
+     "Seasoned Dungeoneer": [
+      "category:Explore",
+      "category:TakeInitiative"
+     ],
+     "Undermountain Adventurer": [
+      "category:TakeInitiative",
+      "svar_expr:DungeonsCompleted$Amount"
+     ]
+    },
+    "new_cards": [
+     "Caves of Chaos Adventurer",
+     "Chancellor of the Annex",
+     "Elvish Spirit Guide",
+     "Seasoned Dungeoneer",
+     "Undermountain Adventurer"
+    ],
+    "size_points": 10
+   },
+   "inputs": {
+    "deck": "1942de05ba3df626629e4b52b8c35f66f2a9e5d212551cacce2f108b70cb025e",
+    "engine": "bf5c11e9e63dfc2c0b19ab49153f56049e248738d250dcbcd5b96ace0b1fae5c",
+    "scripts": "1a3fb4deacd4bd78c0da10643bb5c2cb6275fb22417e6814d344b8d8de85e107",
+    "sizes": "afea8b660ea0f4ca457114c4122ab6bd6554643d2b02ce243c4211c95d6d80d7",
+    "tokens": "119135989ee4df0e56ae6d0bb9d3b166b4a23740745a2376cf7d77eb995b55e2",
+    "vocab": "55bfeea727fb789a2a98deac845bfff5ca1e5e69bef426e81181b703e040f438"
+   },
+   "result": "ok",
+   "summary": "5 new card(s): 1 clean, 4 need 6 mechanic(s) (10 points)",
+   "time": "2026-12-07T14:50:56"
+  },
+  "diff": {
+   "detail": {
+    "distinct": 25,
+    "in_vocab": 20,
+    "no_script": [],
+    "not_in_vocab": [
+     "Caves of Chaos Adventurer",
+     "Chancellor of the Annex",
+     "Elvish Spirit Guide",
+     "Seasoned Dungeoneer",
+     "Undermountain Adventurer"
+    ]
+   },
+   "inputs": {
+    "deck": "1942de05ba3df626629e4b52b8c35f66f2a9e5d212551cacce2f108b70cb025e",
+    "scripts": "1a3fb4deacd4bd78c0da10643bb5c2cb6275fb22417e6814d344b8d8de85e107",
+    "vocab": "55bfeea727fb789a2a98deac845bfff5ca1e5e69bef426e81181b703e040f438"
+   },
+   "result": "ok",
+   "summary": "25 cards: 20 in vocab, 5 new (0 without a script)",
+   "time": "2026-12-07T14:50:55"
+  },
+  "parse": {
+   "detail": {
+    "cards": {
+     "Caves of Chaos Adventurer": {
+      "card": "Caves of Chaos Adventurer",
+      "faces": [
+       "Caves of Chaos Adventurer"
+      ],
+      "findings": [
+       {
+        "detail": "resolves as a no-op",
+        "kind": "category",
+        "line": "T:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ TrigInitiative | TriggerDescription$ When CARDNAME enters, you take the initiative.",
+        "name": "TakeInitiative"
+       },
+       {
+        "detail": "X = DungeonsCompleted$Amount",
+        "kind": "svar_expr",
+        "line": "SVar:X:DungeonsCompleted$Amount",
+        "name": "DungeonsCompleted$Amount"
+       }
+      ],
+      "layout": "normal",
+      "script": "cardsfolder/c/caves_of_chaos_adventurer.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     },
+     "Chancellor of the Annex": {
+      "card": "Chancellor of the Annex",
+      "faces": [
+       "Chancellor of the Annex"
+      ],
+      "findings": [
+       {
+        "detail": "Counter UnlessPayer$ TriggeredActivator",
+        "kind": "ability_param",
+        "line": "T:Mode$ SpellCast | ValidCard$ Card | ValidActivatingPlayer$ Opponent | Execute$ CounterSpellOpp | TriggerZones$ Battlefield | TriggerDescription$ Whenever an opponent casts a spell, counter it unless that player pays {1}.",
+        "name": "Counter.UnlessPayer"
+       },
+       {
+        "detail": "Counter UnlessPayer$ You",
+        "kind": "ability_param",
+        "line": "K:MayEffectFromOpeningHand:RevealCard",
+        "name": "Counter.UnlessPayer"
+       },
+       {
+        "detail": "SpellCast OneOff$ True",
+        "kind": "trigger_param",
+        "line": "K:MayEffectFromOpeningHand:RevealCard",
+        "name": "OneOff"
+       },
+       {
+        "detail": "Effect EffectOwner$ Opponent",
+        "kind": "ability_param",
+        "line": "K:MayEffectFromOpeningHand:RevealCard",
+        "name": "Effect.EffectOwner"
+       }
+      ],
+      "layout": "normal",
+      "script": "cardsfolder/c/chancellor_of_the_annex.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     },
+     "Elvish Spirit Guide": {
+      "card": "Elvish Spirit Guide",
+      "faces": [
+       "Elvish Spirit Guide"
+      ],
+      "findings": [],
+      "layout": "normal",
+      "script": "cardsfolder/e/elvish_spirit_guide.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     },
+     "Seasoned Dungeoneer": {
+      "card": "Seasoned Dungeoneer",
+      "faces": [
+       "Seasoned Dungeoneer"
+      ],
+      "findings": [
+       {
+        "detail": "resolves as a no-op",
+        "kind": "category",
+        "line": "T:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ TrigInitiative | TriggerDescription$ When CARDNAME enters, you take the initiative.",
+        "name": "TakeInitiative"
+       },
+       {
+        "detail": "resolves as a no-op",
+        "kind": "category",
+        "line": "T:Mode$ AttackersDeclared | AttackingPlayer$ You | Execute$ TrigPump | TriggerZones$ Battlefield | TriggerDescription$ Whenever you attack, target attacking Cleric, Rogue, Warrior, or Wizard gains protection from creatures until end of turn. It explores. (Reveal the top card of your library. Put that card into your hand if it's a land. Otherwise, put a +1/+1 counter on the creature, then put the card back or put it into your graveyard.)",
+        "name": "Explore"
+       }
+      ],
+      "layout": "normal",
+      "script": "cardsfolder/s/seasoned_dungeoneer.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     },
+     "Undermountain Adventurer": {
+      "card": "Undermountain Adventurer",
+      "faces": [
+       "Undermountain Adventurer"
+      ],
+      "findings": [
+       {
+        "detail": "resolves as a no-op",
+        "kind": "category",
+        "line": "T:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ TrigInitiative | TriggerDescription$ When CARDNAME enters, you take the initiative.",
+        "name": "TakeInitiative"
+       },
+       {
+        "detail": "X = DungeonsCompleted$Amount",
+        "kind": "svar_expr",
+        "line": "SVar:X:DungeonsCompleted$Amount",
+        "name": "DungeonsCompleted$Amount"
+       }
+      ],
+      "layout": "normal",
+      "script": "cardsfolder/u/undermountain_adventurer.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     }
+    },
+    "no_script": []
+   },
+   "inputs": {
+    "deck": "1942de05ba3df626629e4b52b8c35f66f2a9e5d212551cacce2f108b70cb025e",
+    "engine": "bf5c11e9e63dfc2c0b19ab49153f56049e248738d250dcbcd5b96ace0b1fae5c",
+    "scripts": "1a3fb4deacd4bd78c0da10643bb5c2cb6275fb22417e6814d344b8d8de85e107",
+    "tokens": "119135989ee4df0e56ae6d0bb9d3b166b4a23740745a2376cf7d77eb995b55e2",
+    "vocab": "55bfeea727fb789a2a98deac845bfff5ca1e5e69bef426e81181b703e040f438"
+   },
+   "result": "ok",
+   "summary": "5 new card(s), 4 with findings (10 findings), 0 without a script",
+   "time": "2026-12-07T14:50:55"
+  },
+  "provision": {
+   "detail": {
+    "fetched": [
+     "Caves of Chaos Adventurer",
+     "Chancellor of the Annex",
+     "Seasoned Dungeoneer"
+    ],
+    "on_forge_master": [],
+    "tokens": [],
+    "tokens_fetched": [],
+    "tokens_missing": [],
+    "unobtainable": []
+   },
+   "inputs": {
+    "deck": "1942de05ba3df626629e4b52b8c35f66f2a9e5d212551cacce2f108b70cb025e",
+    "scripts": "1a3fb4deacd4bd78c0da10643bb5c2cb6275fb22417e6814d344b8d8de85e107",
+    "vocab": "55bfeea727fb789a2a98deac845bfff5ca1e5e69bef426e81181b703e040f438"
+   },
+   "result": "ok",
+   "summary": "3 fetched, 0 not at the Forge pin (0 on master), 0 token(s) (0 fetched, 0 missing)",
+   "time": "2026-12-07T14:50:34"
+  },
+  "scrape": {
+   "detail": {
+    "deck": "1942de05ba3df626629e4b52b8c35f66f2a9e5d212551cacce2f108b70cb025e"
+   },
+   "inputs": {},
+   "result": "ok",
+   "summary": "Initiative Stompy, 1.0% (aggro), 60 main + 15 side",
+   "time": "2026-12-07T14:49:59"
+  }
+ }
+}

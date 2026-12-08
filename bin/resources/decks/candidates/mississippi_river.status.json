@@ -1,0 +1,855 @@
+{
+ "deck": "mississippi_river",
+ "location": "candidates",
+ "source": {
+  "archetype_id": 1658,
+  "deck_id": 916849,
+  "deck_url": "https://mtgtop8.com/event?d=916849&f=LE",
+  "format": "LE",
+  "meta_share": 0.4,
+  "name": "Mississippi River",
+  "rank": 39,
+  "scraped": "2026-12-07",
+  "section": "combo",
+  "site": "mtgtop8",
+  "url": "https://mtgtop8.com/format?f=LE&meta=39",
+  "window": "Last 2 Months"
+ },
+ "stages": {
+  "capability": {
+   "detail": {
+    "clean": [
+     "Crystal Vein",
+     "Dwarven Ruins",
+     "Ingot Chewer"
+    ],
+    "mechanics": {
+     "Mana with riders and Exert (Arena of Glory)": {
+      "cards": [
+       "Mossfire Valley",
+       "Tinder Farm"
+      ],
+      "findings": [
+       "ability_param:AddMana.Produced"
+      ],
+      "size": "M"
+     },
+     "Play from a zone with replacement (Bilbo)": {
+      "cards": [
+       "Emergent Ultimatum"
+      ],
+      "findings": [
+       "ability_param:Play.ValidZone"
+      ],
+      "size": "M"
+     },
+     "ability_param:ChangeZone.Chooser": {
+      "cards": [
+       "Emergent Ultimatum"
+      ],
+      "findings": [
+       "ability_param:ChangeZone.Chooser"
+      ],
+      "size": "S"
+     },
+     "ability_param:ChangeZone.DifferentNames": {
+      "cards": [
+       "Emergent Ultimatum"
+      ],
+      "findings": [
+       "ability_param:ChangeZone.DifferentNames"
+      ],
+      "size": "S"
+     },
+     "ability_param:ChangeZone.ForgetChanged": {
+      "cards": [
+       "Emergent Ultimatum"
+      ],
+      "findings": [
+       "ability_param:ChangeZone.ForgetChanged"
+      ],
+      "size": "S"
+     },
+     "ability_param:ChooseNumber.Min": {
+      "cards": [
+       "Tibalt's Trickery"
+      ],
+      "findings": [
+       "ability_param:ChooseNumber.Min"
+      ],
+      "size": "S"
+     },
+     "ability_param:Counter.RememberForCounter": {
+      "cards": [
+       "Tibalt's Trickery"
+      ],
+      "findings": [
+       "ability_param:Counter.RememberForCounter"
+      ],
+      "size": "S"
+     },
+     "ability_param:DigUntil.Defined": {
+      "cards": [
+       "Etali, Primal Conqueror"
+      ],
+      "findings": [
+       "ability_param:DigUntil.Defined"
+      ],
+      "size": "S"
+     },
+     "ability_param:DigUntil.ForgetOtherRemembered": {
+      "cards": [
+       "Tibalt's Trickery"
+      ],
+      "findings": [
+       "ability_param:DigUntil.ForgetOtherRemembered"
+      ],
+      "size": "S"
+     },
+     "ability_param:Play.Controller": {
+      "cards": [
+       "Tibalt's Trickery"
+      ],
+      "findings": [
+       "ability_param:Play.Controller"
+      ],
+      "size": "S"
+     },
+     "ability_param:Poison.Defined": {
+      "cards": [
+       "Etali, Primal Conqueror"
+      ],
+      "findings": [
+       "ability_param:Poison.Defined"
+      ],
+      "size": "S"
+     },
+     "amount_expr:Count$ThisTurnCast_Card.YouCtrl+!CastSaSource$CardManaCost": {
+      "cards": [
+       "Call Forth the Tempest"
+      ],
+      "findings": [
+       "amount_expr:Count$ThisTurnCast_Card.YouCtrl+!CastSaSource$CardManaCost"
+      ],
+      "size": "M"
+     },
+     "category:Discover": {
+      "cards": [
+       "Trumpeting Carnosaur"
+      ],
+      "findings": [
+       "category:Discover"
+      ],
+      "size": "M"
+     },
+     "category:Poison": {
+      "cards": [
+       "Etali, Primal Conqueror"
+      ],
+      "findings": [
+       "category:Poison"
+      ],
+      "size": "M"
+     },
+     "cost:Phyrexian": {
+      "cards": [
+       "Etali, Primal Conqueror"
+      ],
+      "findings": [
+       "cost:Phyrexian"
+      ],
+      "size": "S"
+     },
+     "cost:SubCounter": {
+      "cards": [
+       "Hickory Woodlot",
+       "Sandstone Needle"
+      ],
+      "findings": [
+       "cost:SubCounter"
+      ],
+      "size": "S"
+     },
+     "filter:MonoColor": {
+      "cards": [
+       "Emergent Ultimatum"
+      ],
+      "findings": [
+       "filter:MonoColor"
+      ],
+      "size": "S"
+     },
+     "filter:doesNotShareNameWith Remembered": {
+      "cards": [
+       "Tibalt's Trickery"
+      ],
+      "findings": [
+       "filter:doesNotShareNameWith Remembered"
+      ],
+      "size": "S"
+     },
+     "keyword:Cascade": {
+      "cards": [
+       "Apex Devastator",
+       "Call Forth the Tempest",
+       "Maelstrom Wanderer",
+       "Throes of Chaos",
+       "Violent Outburst"
+      ],
+      "findings": [
+       "keyword:Cascade"
+      ],
+      "size": "M"
+     },
+     "keyword:Demonstrate": {
+      "cards": [
+       "Creative Technique"
+      ],
+      "findings": [
+       "keyword:Demonstrate"
+      ],
+      "size": "M"
+     },
+     "keyword:Retrace": {
+      "cards": [
+       "Throes of Chaos"
+      ],
+      "findings": [
+       "keyword:Retrace"
+      ],
+      "size": "M"
+     },
+     "svar_expr:Count$ThisTurnCast_Card.YouCtrl+!CastSaSource$CardManaCost": {
+      "cards": [
+       "Call Forth the Tempest"
+      ],
+      "findings": [
+       "svar_expr:Count$ThisTurnCast_Card.YouCtrl+!CastSaSource$CardManaCost"
+      ],
+      "size": "S"
+     }
+    },
+    "needs": {
+     "Apex Devastator": [
+      "keyword:Cascade"
+     ],
+     "Call Forth the Tempest": [
+      "amount_expr:Count$ThisTurnCast_Card.YouCtrl+!CastSaSource$CardManaCost",
+      "keyword:Cascade",
+      "svar_expr:Count$ThisTurnCast_Card.YouCtrl+!CastSaSource$CardManaCost"
+     ],
+     "Creative Technique": [
+      "keyword:Demonstrate"
+     ],
+     "Emergent Ultimatum": [
+      "Play from a zone with replacement (Bilbo)",
+      "ability_param:ChangeZone.Chooser",
+      "ability_param:ChangeZone.DifferentNames",
+      "ability_param:ChangeZone.ForgetChanged",
+      "filter:MonoColor"
+     ],
+     "Etali, Primal Conqueror": [
+      "ability_param:DigUntil.Defined",
+      "ability_param:Poison.Defined",
+      "category:Poison",
+      "cost:Phyrexian"
+     ],
+     "Hickory Woodlot": [
+      "cost:SubCounter"
+     ],
+     "Maelstrom Wanderer": [
+      "keyword:Cascade"
+     ],
+     "Mossfire Valley": [
+      "Mana with riders and Exert (Arena of Glory)"
+     ],
+     "Sandstone Needle": [
+      "cost:SubCounter"
+     ],
+     "Throes of Chaos": [
+      "keyword:Cascade",
+      "keyword:Retrace"
+     ],
+     "Tibalt's Trickery": [
+      "ability_param:ChooseNumber.Min",
+      "ability_param:Counter.RememberForCounter",
+      "ability_param:DigUntil.ForgetOtherRemembered",
+      "ability_param:Play.Controller",
+      "filter:doesNotShareNameWith Remembered"
+     ],
+     "Tinder Farm": [
+      "Mana with riders and Exert (Arena of Glory)"
+     ],
+     "Trumpeting Carnosaur": [
+      "category:Discover"
+     ],
+     "Violent Outburst": [
+      "keyword:Cascade"
+     ]
+    },
+    "new_cards": [
+     "Apex Devastator",
+     "Call Forth the Tempest",
+     "Creative Technique",
+     "Crystal Vein",
+     "Dwarven Ruins",
+     "Emergent Ultimatum",
+     "Etali, Primal Conqueror",
+     "Hickory Woodlot",
+     "Ingot Chewer",
+     "Maelstrom Wanderer",
+     "Mossfire Valley",
+     "Sandstone Needle",
+     "Throes of Chaos",
+     "Tibalt's Trickery",
+     "Tinder Farm",
+     "Trumpeting Carnosaur",
+     "Violent Outburst"
+    ],
+    "size_points": 38
+   },
+   "inputs": {
+    "deck": "18a61b9d151396aa247226679aefd540038a8cf2568fd8332fb2ed5fba3330e7",
+    "engine": "bf5c11e9e63dfc2c0b19ab49153f56049e248738d250dcbcd5b96ace0b1fae5c",
+    "scripts": "95128918bf4ca4f351d7b7203c226c56ad8d14d2f1f3f7db1c2e69e3487aad9c",
+    "sizes": "afea8b660ea0f4ca457114c4122ab6bd6554643d2b02ce243c4211c95d6d80d7",
+    "tokens": "119135989ee4df0e56ae6d0bb9d3b166b4a23740745a2376cf7d77eb995b55e2",
+    "vocab": "55bfeea727fb789a2a98deac845bfff5ca1e5e69bef426e81181b703e040f438"
+   },
+   "result": "ok",
+   "summary": "17 new card(s): 3 clean, 14 need 22 mechanic(s) (38 points)",
+   "time": "2026-12-07T14:50:56"
+  },
+  "diff": {
+   "detail": {
+    "distinct": 28,
+    "in_vocab": 11,
+    "no_script": [],
+    "not_in_vocab": [
+     "Apex Devastator",
+     "Call Forth the Tempest",
+     "Creative Technique",
+     "Crystal Vein",
+     "Dwarven Ruins",
+     "Emergent Ultimatum",
+     "Etali, Primal Conqueror",
+     "Hickory Woodlot",
+     "Ingot Chewer",
+     "Maelstrom Wanderer",
+     "Mossfire Valley",
+     "Sandstone Needle",
+     "Throes of Chaos",
+     "Tibalt's Trickery",
+     "Tinder Farm",
+     "Trumpeting Carnosaur",
+     "Violent Outburst"
+    ]
+   },
+   "inputs": {
+    "deck": "18a61b9d151396aa247226679aefd540038a8cf2568fd8332fb2ed5fba3330e7",
+    "scripts": "95128918bf4ca4f351d7b7203c226c56ad8d14d2f1f3f7db1c2e69e3487aad9c",
+    "vocab": "55bfeea727fb789a2a98deac845bfff5ca1e5e69bef426e81181b703e040f438"
+   },
+   "result": "ok",
+   "summary": "28 cards: 11 in vocab, 17 new (0 without a script)",
+   "time": "2026-12-07T14:50:55"
+  },
+  "parse": {
+   "detail": {
+    "cards": {
+     "Apex Devastator": {
+      "card": "Apex Devastator",
+      "faces": [
+       "Apex Devastator"
+      ],
+      "findings": [
+       {
+        "detail": "Cascade",
+        "kind": "keyword",
+        "line": "K:Cascade",
+        "name": "Cascade"
+       },
+       {
+        "detail": "Cascade",
+        "kind": "keyword",
+        "line": "K:Cascade",
+        "name": "Cascade"
+       },
+       {
+        "detail": "Cascade",
+        "kind": "keyword",
+        "line": "K:Cascade",
+        "name": "Cascade"
+       },
+       {
+        "detail": "Cascade",
+        "kind": "keyword",
+        "line": "K:Cascade",
+        "name": "Cascade"
+       }
+      ],
+      "layout": "normal",
+      "script": "cardsfolder/a/apex_devastator.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     },
+     "Call Forth the Tempest": {
+      "card": "Call Forth the Tempest",
+      "faces": [
+       "Call Forth the Tempest"
+      ],
+      "findings": [
+       {
+        "detail": "DamageAll: X = Count$ThisTurnCast_Card.YouCtrl+!CastSaSource$CardManaCost is not kept for runtime: the amount falls back to its default",
+        "kind": "amount_expr",
+        "line": "A:SP$ DamageAll | NumDmg$ X | ValidCards$ Creature.OppCtrl | ValidDescription$ each creature your opponents control | SpellDescription$ CARDNAME deals damage to each creature your opponents control equal to the total mana value of other spells you've cast this turn.",
+        "name": "Count$ThisTurnCast_Card.YouCtrl+!CastSaSource$CardManaCost"
+       },
+       {
+        "detail": "Cascade",
+        "kind": "keyword",
+        "line": "K:Cascade",
+        "name": "Cascade"
+       },
+       {
+        "detail": "Cascade",
+        "kind": "keyword",
+        "line": "K:Cascade",
+        "name": "Cascade"
+       },
+       {
+        "detail": "X = Count$ThisTurnCast_Card.YouCtrl+!CastSaSource$CardManaCost",
+        "kind": "svar_expr",
+        "line": "SVar:X:Count$ThisTurnCast_Card.YouCtrl+!CastSaSource$CardManaCost",
+        "name": "Count$ThisTurnCast_Card.YouCtrl+!CastSaSource$CardManaCost"
+       }
+      ],
+      "layout": "normal",
+      "script": "cardsfolder/c/call_forth_the_tempest.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     },
+     "Creative Technique": {
+      "card": "Creative Technique",
+      "faces": [
+       "Creative Technique"
+      ],
+      "findings": [
+       {
+        "detail": "Demonstrate",
+        "kind": "keyword",
+        "line": "K:Demonstrate",
+        "name": "Demonstrate"
+       }
+      ],
+      "layout": "normal",
+      "script": "cardsfolder/c/creative_technique.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     },
+     "Crystal Vein": {
+      "card": "Crystal Vein",
+      "faces": [
+       "Crystal Vein"
+      ],
+      "findings": [],
+      "layout": "normal",
+      "script": "cardsfolder/c/crystal_vein.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     },
+     "Dwarven Ruins": {
+      "card": "Dwarven Ruins",
+      "faces": [
+       "Dwarven Ruins"
+      ],
+      "findings": [],
+      "layout": "normal",
+      "script": "cardsfolder/d/dwarven_ruins.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     },
+     "Emergent Ultimatum": {
+      "card": "Emergent Ultimatum",
+      "faces": [
+       "Emergent Ultimatum"
+      ],
+      "findings": [
+       {
+        "detail": "ChangeZone DifferentNames$ True",
+        "kind": "ability_param",
+        "line": "A:SP$ ChangeZone | Origin$ Library | Hidden$ True | ChangeNum$ 3 | ChangeType$ Card.MonoColor | DifferentNames$ True | Destination$ Exile | RememberChanged$ True | SubAbility$ DBShuffle | Shuffle$ False | StackDescription$ SpellDescription | SpellDescription$ Search your library for up to three monocolored cards with different names and exile them. An opponent chooses one of those cards. Shuffle that card into your library. You may cast the other cards without paying their mana costs. Exile CARDNAME.",
+        "name": "ChangeZone.DifferentNames"
+       },
+       {
+        "detail": "ChangeZone ForgetChanged$ True",
+        "kind": "ability_param",
+        "line": "A:SP$ ChangeZone | Origin$ Library | Hidden$ True | ChangeNum$ 3 | ChangeType$ Card.MonoColor | DifferentNames$ True | Destination$ Exile | RememberChanged$ True | SubAbility$ DBShuffle | Shuffle$ False | StackDescription$ SpellDescription | SpellDescription$ Search your library for up to three monocolored cards with different names and exile them. An opponent chooses one of those cards. Shuffle that card into your library. You may cast the other cards without paying their mana costs. Exile CARDNAME.",
+        "name": "ChangeZone.ForgetChanged"
+       },
+       {
+        "detail": "Play ValidZone$ Exile",
+        "kind": "ability_param",
+        "line": "A:SP$ ChangeZone | Origin$ Library | Hidden$ True | ChangeNum$ 3 | ChangeType$ Card.MonoColor | DifferentNames$ True | Destination$ Exile | RememberChanged$ True | SubAbility$ DBShuffle | Shuffle$ False | StackDescription$ SpellDescription | SpellDescription$ Search your library for up to three monocolored cards with different names and exile them. An opponent chooses one of those cards. Shuffle that card into your library. You may cast the other cards without paying their mana costs. Exile CARDNAME.",
+        "name": "Play.ValidZone"
+       },
+       {
+        "detail": "ChangeZone Chooser$ Opponent",
+        "kind": "ability_param",
+        "line": "A:SP$ ChangeZone | Origin$ Library | Hidden$ True | ChangeNum$ 3 | ChangeType$ Card.MonoColor | DifferentNames$ True | Destination$ Exile | RememberChanged$ True | SubAbility$ DBShuffle | Shuffle$ False | StackDescription$ SpellDescription | SpellDescription$ Search your library for up to three monocolored cards with different names and exile them. An opponent chooses one of those cards. Shuffle that card into your library. You may cast the other cards without paying their mana costs. Exile CARDNAME.",
+        "name": "ChangeZone.Chooser"
+       },
+       {
+        "detail": "ChangeType$ Card.MonoColor",
+        "kind": "filter",
+        "line": "A:SP$ ChangeZone | Origin$ Library | Hidden$ True | ChangeNum$ 3 | ChangeType$ Card.MonoColor | DifferentNames$ True | Destination$ Exile | RememberChanged$ True | SubAbility$ DBShuffle | Shuffle$ False | StackDescription$ SpellDescription | SpellDescription$ Search your library for up to three monocolored cards with different names and exile them. An opponent chooses one of those cards. Shuffle that card into your library. You may cast the other cards without paying their mana costs. Exile CARDNAME.",
+        "name": "MonoColor"
+       }
+      ],
+      "layout": "normal",
+      "script": "cardsfolder/e/emergent_ultimatum.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     },
+     "Etali, Primal Conqueror": {
+      "card": "Etali, Primal Conqueror",
+      "faces": [
+       "Etali, Primal Conqueror",
+       "Etali, Primal Sickness"
+      ],
+      "findings": [
+       {
+        "detail": "Cost$ 9 GP",
+        "kind": "cost",
+        "line": "A:AB$ SetState | Cost$ 9 GP | Defined$ Self | Mode$ Transform | SorcerySpeed$ True | AILogic$ Always | SpellDescription$ Transform NICKNAME. Activate only as a sorcery.",
+        "name": "Phyrexian"
+       },
+       {
+        "detail": "DigUntil Defined$ Player",
+        "kind": "ability_param",
+        "line": "T:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ TrigDig | TriggerDescription$ When NICKNAME enters, each player exiles cards from the top of their library until they exile a nonland card. You may cast any number of spells from among the nonland cards exiled this way without paying their mana costs.",
+        "name": "DigUntil.Defined"
+       },
+       {
+        "detail": "resolves as a no-op",
+        "kind": "category",
+        "line": "T:Mode$ DamageDone | ValidSource$ Card.Self | ValidTarget$ Player | CombatDamage$ True | Execute$ TrigPoison | TriggerDescription$ Whenever NICKNAME deals combat damage to a player, they get that many poison counters. (A player with ten or more poison counters loses the game.)",
+        "name": "Poison"
+       },
+       {
+        "detail": "Poison Defined$ TriggeredTarget",
+        "kind": "ability_param",
+        "line": "T:Mode$ DamageDone | ValidSource$ Card.Self | ValidTarget$ Player | CombatDamage$ True | Execute$ TrigPoison | TriggerDescription$ Whenever NICKNAME deals combat damage to a player, they get that many poison counters. (A player with ten or more poison counters loses the game.)",
+        "name": "Poison.Defined"
+       }
+      ],
+      "layout": "transform",
+      "script": "cardsfolder/e/etali_primal_conqueror_etali_primal_sickness.txt",
+      "tokens": [],
+      "vocab": [
+       -1,
+       -1
+      ]
+     },
+     "Hickory Woodlot": {
+      "card": "Hickory Woodlot",
+      "faces": [
+       "Hickory Woodlot"
+      ],
+      "findings": [
+       {
+        "detail": "Cost$ T SubCounter<1/DEPLETION>",
+        "kind": "cost",
+        "line": "A:AB$ Mana | Cost$ T SubCounter<1/DEPLETION> | Produced$ G | SubAbility$ DBSac | Amount$ 2 | SpellDescription$ Add {G}{G}. If there are no depletion counters on CARDNAME, sacrifice it.",
+        "name": "SubCounter"
+       }
+      ],
+      "layout": "normal",
+      "script": "cardsfolder/h/hickory_woodlot.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     },
+     "Ingot Chewer": {
+      "card": "Ingot Chewer",
+      "faces": [
+       "Ingot Chewer"
+      ],
+      "findings": [],
+      "layout": "normal",
+      "script": "cardsfolder/i/ingot_chewer.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     },
+     "Maelstrom Wanderer": {
+      "card": "Maelstrom Wanderer",
+      "faces": [
+       "Maelstrom Wanderer"
+      ],
+      "findings": [
+       {
+        "detail": "Cascade",
+        "kind": "keyword",
+        "line": "K:Cascade",
+        "name": "Cascade"
+       },
+       {
+        "detail": "Cascade",
+        "kind": "keyword",
+        "line": "K:Cascade",
+        "name": "Cascade"
+       }
+      ],
+      "layout": "normal",
+      "script": "cardsfolder/m/maelstrom_wanderer.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     },
+     "Mossfire Valley": {
+      "card": "Mossfire Valley",
+      "faces": [
+       "Mossfire Valley"
+      ],
+      "findings": [
+       {
+        "detail": "AddMana Produced$ R G",
+        "kind": "ability_param",
+        "line": "A:AB$ Mana | Cost$ 1 T | Produced$ R G | SpellDescription$ Add {R}{G}.",
+        "name": "AddMana.Produced"
+       }
+      ],
+      "layout": "normal",
+      "script": "cardsfolder/m/mossfire_valley.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     },
+     "Sandstone Needle": {
+      "card": "Sandstone Needle",
+      "faces": [
+       "Sandstone Needle"
+      ],
+      "findings": [
+       {
+        "detail": "Cost$ T SubCounter<1/DEPLETION>",
+        "kind": "cost",
+        "line": "A:AB$ Mana | Cost$ T SubCounter<1/DEPLETION> | Produced$ R | SubAbility$ DBSac | Amount$ 2 | SpellDescription$ Add {R}{R}. If there are no depletion counters on CARDNAME, sacrifice it.",
+        "name": "SubCounter"
+       }
+      ],
+      "layout": "normal",
+      "script": "cardsfolder/s/sandstone_needle.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     },
+     "Throes of Chaos": {
+      "card": "Throes of Chaos",
+      "faces": [
+       "Throes of Chaos"
+      ],
+      "findings": [
+       {
+        "detail": "Cascade",
+        "kind": "keyword",
+        "line": "K:Cascade",
+        "name": "Cascade"
+       },
+       {
+        "detail": "Retrace",
+        "kind": "keyword",
+        "line": "K:Retrace",
+        "name": "Retrace"
+       }
+      ],
+      "layout": "normal",
+      "script": "cardsfolder/t/throes_of_chaos.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     },
+     "Tibalt's Trickery": {
+      "card": "Tibalt's Trickery",
+      "faces": [
+       "Tibalt's Trickery"
+      ],
+      "findings": [
+       {
+        "detail": "ChooseNumber Min$ 1",
+        "kind": "ability_param",
+        "line": "A:SP$ Counter | TargetType$ Spell | TgtPrompt$ Select target spell | ValidTgts$ Card | SubAbility$ DBRandom | Destination$ Graveyard | RememberForCounter$ True | StackDescription$ SpellDescription | SpellDescription$ Counter target spell. Choose 1, 2, or 3 at random. Its controller mills that many cards, then exiles cards from the top of their library until they exile a nonland card with a different name than that spell. They may cast that card without paying its mana cost. Then they put the exiled cards on the bottom of their library in a random order.",
+        "name": "ChooseNumber.Min"
+       },
+       {
+        "detail": "Play Controller$ TargetedController",
+        "kind": "ability_param",
+        "line": "A:SP$ Counter | TargetType$ Spell | TgtPrompt$ Select target spell | ValidTgts$ Card | SubAbility$ DBRandom | Destination$ Graveyard | RememberForCounter$ True | StackDescription$ SpellDescription | SpellDescription$ Counter target spell. Choose 1, 2, or 3 at random. Its controller mills that many cards, then exiles cards from the top of their library until they exile a nonland card with a different name than that spell. They may cast that card without paying its mana cost. Then they put the exiled cards on the bottom of their library in a random order.",
+        "name": "Play.Controller"
+       },
+       {
+        "detail": "DigUntil ForgetOtherRemembered$ True",
+        "kind": "ability_param",
+        "line": "A:SP$ Counter | TargetType$ Spell | TgtPrompt$ Select target spell | ValidTgts$ Card | SubAbility$ DBRandom | Destination$ Graveyard | RememberForCounter$ True | StackDescription$ SpellDescription | SpellDescription$ Counter target spell. Choose 1, 2, or 3 at random. Its controller mills that many cards, then exiles cards from the top of their library until they exile a nonland card with a different name than that spell. They may cast that card without paying its mana cost. Then they put the exiled cards on the bottom of their library in a random order.",
+        "name": "DigUntil.ForgetOtherRemembered"
+       },
+       {
+        "detail": "Counter RememberForCounter$ True",
+        "kind": "ability_param",
+        "line": "A:SP$ Counter | TargetType$ Spell | TgtPrompt$ Select target spell | ValidTgts$ Card | SubAbility$ DBRandom | Destination$ Graveyard | RememberForCounter$ True | StackDescription$ SpellDescription | SpellDescription$ Counter target spell. Choose 1, 2, or 3 at random. Its controller mills that many cards, then exiles cards from the top of their library until they exile a nonland card with a different name than that spell. They may cast that card without paying its mana cost. Then they put the exiled cards on the bottom of their library in a random order.",
+        "name": "Counter.RememberForCounter"
+       },
+       {
+        "detail": "Valid$ Card.nonLand+doesNotShareNameWith Remembered",
+        "kind": "filter",
+        "line": "SVar:DBDig:DB$ DigUntil | Defined$ TargetedController | Valid$ Card.nonLand+doesNotShareNameWith Remembered | FoundDestination$ Exile | RevealedDestination$ Exile | RememberFound$ True | ForgetOtherRemembered$ True | ImprintRevealed$ True | SubAbility$ DBPlay | StackDescription$ None",
+        "name": "doesNotShareNameWith Remembered"
+       }
+      ],
+      "layout": "normal",
+      "script": "cardsfolder/t/tibalts_trickery.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     },
+     "Tinder Farm": {
+      "card": "Tinder Farm",
+      "faces": [
+       "Tinder Farm"
+      ],
+      "findings": [
+       {
+        "detail": "AddMana Produced$ R W",
+        "kind": "ability_param",
+        "line": "A:AB$ Mana | Cost$ T Sac<1/CARDNAME> | Produced$ R W | SpellDescription$ Add {R}{W}.",
+        "name": "AddMana.Produced"
+       }
+      ],
+      "layout": "normal",
+      "script": "cardsfolder/t/tinder_farm.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     },
+     "Trumpeting Carnosaur": {
+      "card": "Trumpeting Carnosaur",
+      "faces": [
+       "Trumpeting Carnosaur"
+      ],
+      "findings": [
+       {
+        "detail": "resolves as a no-op",
+        "kind": "category",
+        "line": "T:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ TrigDiscover | TriggerDescription$ When CARDNAME enters, discover 5.",
+        "name": "Discover"
+       }
+      ],
+      "layout": "normal",
+      "script": "cardsfolder/t/trumpeting_carnosaur.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     },
+     "Violent Outburst": {
+      "card": "Violent Outburst",
+      "faces": [
+       "Violent Outburst"
+      ],
+      "findings": [
+       {
+        "detail": "Cascade",
+        "kind": "keyword",
+        "line": "K:Cascade",
+        "name": "Cascade"
+       }
+      ],
+      "layout": "normal",
+      "script": "cardsfolder/v/violent_outburst.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     }
+    },
+    "no_script": []
+   },
+   "inputs": {
+    "deck": "18a61b9d151396aa247226679aefd540038a8cf2568fd8332fb2ed5fba3330e7",
+    "engine": "bf5c11e9e63dfc2c0b19ab49153f56049e248738d250dcbcd5b96ace0b1fae5c",
+    "scripts": "95128918bf4ca4f351d7b7203c226c56ad8d14d2f1f3f7db1c2e69e3487aad9c",
+    "tokens": "119135989ee4df0e56ae6d0bb9d3b166b4a23740745a2376cf7d77eb995b55e2",
+    "vocab": "55bfeea727fb789a2a98deac845bfff5ca1e5e69bef426e81181b703e040f438"
+   },
+   "result": "ok",
+   "summary": "17 new card(s), 14 with findings (33 findings), 0 without a script",
+   "time": "2026-12-07T14:50:55"
+  },
+  "provision": {
+   "detail": {
+    "fetched": [
+     "Apex Devastator",
+     "Call Forth the Tempest",
+     "Creative Technique",
+     "Crystal Vein",
+     "Dwarven Ruins",
+     "Emergent Ultimatum",
+     "Etali, Primal Conqueror",
+     "Hickory Woodlot",
+     "Ingot Chewer",
+     "Maelstrom Wanderer",
+     "Mossfire Valley",
+     "Sandstone Needle",
+     "Throes of Chaos",
+     "Tibalt's Trickery",
+     "Tinder Farm",
+     "Trumpeting Carnosaur",
+     "Violent Outburst"
+    ],
+    "on_forge_master": [],
+    "tokens": [],
+    "tokens_fetched": [],
+    "tokens_missing": [],
+    "unobtainable": []
+   },
+   "inputs": {
+    "deck": "18a61b9d151396aa247226679aefd540038a8cf2568fd8332fb2ed5fba3330e7",
+    "scripts": "95128918bf4ca4f351d7b7203c226c56ad8d14d2f1f3f7db1c2e69e3487aad9c",
+    "vocab": "55bfeea727fb789a2a98deac845bfff5ca1e5e69bef426e81181b703e040f438"
+   },
+   "result": "ok",
+   "summary": "17 fetched, 0 not at the Forge pin (0 on master), 0 token(s) (0 fetched, 0 missing)",
+   "time": "2026-12-07T14:50:42"
+  },
+  "scrape": {
+   "detail": {
+    "deck": "18a61b9d151396aa247226679aefd540038a8cf2568fd8332fb2ed5fba3330e7"
+   },
+   "inputs": {},
+   "result": "ok",
+   "summary": "Mississippi River, 0.4% (combo), 60 main + 15 side",
+   "time": "2026-12-07T14:49:59"
+  }
+ }
+}

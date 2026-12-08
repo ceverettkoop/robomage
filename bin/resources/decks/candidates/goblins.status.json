@@ -1,0 +1,509 @@
+{
+ "deck": "goblins",
+ "location": "candidates",
+ "source": {
+  "archetype_id": 18,
+  "deck_id": 917853,
+  "deck_url": "https://mtgtop8.com/event?d=917853&f=LE",
+  "format": "LE",
+  "meta_share": 0.5,
+  "name": "Goblins",
+  "rank": 33,
+  "scraped": "2026-12-07",
+  "section": "aggro",
+  "site": "mtgtop8",
+  "url": "https://mtgtop8.com/format?f=LE&meta=39",
+  "window": "Last 2 Months"
+ },
+ "stages": {
+  "capability": {
+   "detail": {
+    "clean": [
+     "Commercial District",
+     "Goblin Matron",
+     "Goblin Ringleader",
+     "Goblin Trashmaster",
+     "Muxus, Goblin Grandee",
+     "Skirk Prospector"
+    ],
+    "mechanics": {
+     "Emblem with a trigger (Tezzeret)": {
+      "cards": [
+       "Howlsquad Heavy"
+      ],
+      "findings": [
+       "ability_param:Effect.Duration"
+      ],
+      "size": "M"
+     },
+     "Exile-the-card-itself costs": {
+      "cards": [
+       "Food Chain",
+       "Masked Vandal"
+      ],
+      "findings": [
+       "cost:Exile",
+       "cost:ExileFromGrave"
+      ],
+      "size": "S"
+     },
+     "Hogaak casting": {
+      "cards": [
+       "Squee, the Immortal"
+      ],
+      "findings": [
+       "static_form:MayPlay.Graveyard",
+       "static_param:EffectZone"
+      ],
+      "size": "L"
+     },
+     "amount_expr:Exiled$CardManaCost/Plus.1": {
+      "cards": [
+       "Food Chain"
+      ],
+      "findings": [
+       "amount_expr:Exiled$CardManaCost/Plus.1"
+      ],
+      "size": "M"
+     },
+     "keyword:Changeling": {
+      "cards": [
+       "Masked Vandal"
+      ],
+      "findings": [
+       "keyword:Changeling"
+      ],
+      "size": "M"
+     },
+     "static_form:Effect.MustAttack": {
+      "cards": [
+       "Howlsquad Heavy"
+      ],
+      "findings": [
+       "static_form:Effect.MustAttack"
+      ],
+      "size": "S"
+     },
+     "static_form:MayPlay.Exile": {
+      "cards": [
+       "Squee, the Immortal"
+      ],
+      "findings": [
+       "static_form:MayPlay.Exile"
+      ],
+      "size": "S"
+     },
+     "svar_expr:Exiled$CardManaCost/Plus.1": {
+      "cards": [
+       "Food Chain"
+      ],
+      "findings": [
+       "svar_expr:Exiled$CardManaCost/Plus.1"
+      ],
+      "size": "S"
+     },
+     "trigger_form:DamageDone": {
+      "cards": [
+       "Goblin Lackey"
+      ],
+      "findings": [
+       "trigger_form:DamageDone"
+      ],
+      "size": "S"
+     },
+     "trigger_param:ValidAttackers": {
+      "cards": [
+       "General Kreat, the Boltbringer"
+      ],
+      "findings": [
+       "trigger_param:ValidAttackers"
+      ],
+      "size": "S"
+     }
+    },
+    "needs": {
+     "Food Chain": [
+      "Exile-the-card-itself costs",
+      "amount_expr:Exiled$CardManaCost/Plus.1",
+      "svar_expr:Exiled$CardManaCost/Plus.1"
+     ],
+     "General Kreat, the Boltbringer": [
+      "trigger_param:ValidAttackers"
+     ],
+     "Goblin Lackey": [
+      "trigger_form:DamageDone"
+     ],
+     "Howlsquad Heavy": [
+      "Emblem with a trigger (Tezzeret)",
+      "static_form:Effect.MustAttack"
+     ],
+     "Masked Vandal": [
+      "Exile-the-card-itself costs",
+      "keyword:Changeling"
+     ],
+     "Squee, the Immortal": [
+      "Hogaak casting",
+      "static_form:MayPlay.Exile"
+     ]
+    },
+    "new_cards": [
+     "Commercial District",
+     "Food Chain",
+     "General Kreat, the Boltbringer",
+     "Goblin Lackey",
+     "Goblin Matron",
+     "Goblin Ringleader",
+     "Goblin Trashmaster",
+     "Howlsquad Heavy",
+     "Masked Vandal",
+     "Muxus, Goblin Grandee",
+     "Skirk Prospector",
+     "Squee, the Immortal"
+    ],
+    "size_points": 23
+   },
+   "inputs": {
+    "deck": "bd5ff90092825bbbff5cdc739398bc25da8bf1b41f586e42e356f71f4212e981",
+    "engine": "bf5c11e9e63dfc2c0b19ab49153f56049e248738d250dcbcd5b96ace0b1fae5c",
+    "scripts": "3346f089db0a2d1d82a1ec7dd1dc1ff2ad0b4125e1d78c74151e4a8d8b50d3eb",
+    "sizes": "afea8b660ea0f4ca457114c4122ab6bd6554643d2b02ce243c4211c95d6d80d7",
+    "tokens": "119135989ee4df0e56ae6d0bb9d3b166b4a23740745a2376cf7d77eb995b55e2",
+    "vocab": "55bfeea727fb789a2a98deac845bfff5ca1e5e69bef426e81181b703e040f438"
+   },
+   "result": "ok",
+   "summary": "12 new card(s): 6 clean, 6 need 10 mechanic(s) (23 points)",
+   "time": "2026-12-07T14:50:56"
+  },
+  "diff": {
+   "detail": {
+    "distinct": 27,
+    "in_vocab": 15,
+    "no_script": [],
+    "not_in_vocab": [
+     "Commercial District",
+     "Food Chain",
+     "General Kreat, the Boltbringer",
+     "Goblin Lackey",
+     "Goblin Matron",
+     "Goblin Ringleader",
+     "Goblin Trashmaster",
+     "Howlsquad Heavy",
+     "Masked Vandal",
+     "Muxus, Goblin Grandee",
+     "Skirk Prospector",
+     "Squee, the Immortal"
+    ]
+   },
+   "inputs": {
+    "deck": "bd5ff90092825bbbff5cdc739398bc25da8bf1b41f586e42e356f71f4212e981",
+    "scripts": "3346f089db0a2d1d82a1ec7dd1dc1ff2ad0b4125e1d78c74151e4a8d8b50d3eb",
+    "vocab": "55bfeea727fb789a2a98deac845bfff5ca1e5e69bef426e81181b703e040f438"
+   },
+   "result": "ok",
+   "summary": "27 cards: 15 in vocab, 12 new (0 without a script)",
+   "time": "2026-12-07T14:50:55"
+  },
+  "parse": {
+   "detail": {
+    "cards": {
+     "Commercial District": {
+      "card": "Commercial District",
+      "faces": [
+       "Commercial District"
+      ],
+      "findings": [],
+      "layout": "normal",
+      "script": "cardsfolder/c/commercial_district.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     },
+     "Food Chain": {
+      "card": "Food Chain",
+      "faces": [
+       "Food Chain"
+      ],
+      "findings": [
+       {
+        "detail": "Cost$ Exile<1/Creature>",
+        "kind": "cost",
+        "line": "A:AB$ Mana | Cost$ Exile<1/Creature> | Produced$ Any | Amount$ X | RestrictValid$ Spell.Creature | SpellDescription$ Add X mana of any one color, where X is 1 plus the exiled creature's mana value. Spend this mana only to cast creature spells.",
+        "name": "Exile"
+       },
+       {
+        "detail": "AddMana: X = Exiled$CardManaCost/Plus.1 is not kept for runtime: the amount falls back to its default",
+        "kind": "amount_expr",
+        "line": "A:AB$ Mana | Cost$ Exile<1/Creature> | Produced$ Any | Amount$ X | RestrictValid$ Spell.Creature | SpellDescription$ Add X mana of any one color, where X is 1 plus the exiled creature's mana value. Spend this mana only to cast creature spells.",
+        "name": "Exiled$CardManaCost/Plus.1"
+       },
+       {
+        "detail": "X = Exiled$CardManaCost/Plus.1",
+        "kind": "svar_expr",
+        "line": "SVar:X:Exiled$CardManaCost/Plus.1",
+        "name": "Exiled$CardManaCost/Plus.1"
+       }
+      ],
+      "layout": "normal",
+      "script": "cardsfolder/f/food_chain.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     },
+     "General Kreat, the Boltbringer": {
+      "card": "General Kreat, the Boltbringer",
+      "faces": [
+       "General Kreat, the Boltbringer"
+      ],
+      "findings": [
+       {
+        "detail": "AttackersDeclared ValidAttackers$ Goblin.YouCtrl",
+        "kind": "trigger_param",
+        "line": "T:Mode$ AttackersDeclared | ValidAttackers$ Goblin.YouCtrl | Execute$ TrigToken | TriggerZones$ Battlefield | TriggerDescription$ Whenever one or more Goblins you control attack, create a 1/1 red Goblin creature token that's tapped and attacking.",
+        "name": "ValidAttackers"
+       }
+      ],
+      "layout": "normal",
+      "script": "cardsfolder/g/general_kreat_the_boltbringer.txt",
+      "tokens": [
+       {
+        "present": true,
+        "script": "r_1_1_goblin"
+       }
+      ],
+      "vocab": [
+       -1
+      ]
+     },
+     "Goblin Lackey": {
+      "card": "Goblin Lackey",
+      "faces": [
+       "Goblin Lackey"
+      ],
+      "findings": [
+       {
+        "detail": "this form of the mode binds no event: the trigger is dropped",
+        "kind": "trigger_form",
+        "line": "T:Mode$ DamageDone | ValidSource$ Card.Self | ValidTarget$ Player | Execute$ TrigChange | TriggerDescription$ Whenever CARDNAME deals damage to a player, you may put a Goblin permanent card from your hand onto the battlefield.",
+        "name": "DamageDone"
+       }
+      ],
+      "layout": "normal",
+      "script": "cardsfolder/g/goblin_lackey.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     },
+     "Goblin Matron": {
+      "card": "Goblin Matron",
+      "faces": [
+       "Goblin Matron"
+      ],
+      "findings": [],
+      "layout": "normal",
+      "script": "cardsfolder/g/goblin_matron.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     },
+     "Goblin Ringleader": {
+      "card": "Goblin Ringleader",
+      "faces": [
+       "Goblin Ringleader"
+      ],
+      "findings": [],
+      "layout": "normal",
+      "script": "cardsfolder/g/goblin_ringleader.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     },
+     "Goblin Trashmaster": {
+      "card": "Goblin Trashmaster",
+      "faces": [
+       "Goblin Trashmaster"
+      ],
+      "findings": [],
+      "layout": "normal",
+      "script": "cardsfolder/g/goblin_trashmaster.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     },
+     "Howlsquad Heavy": {
+      "card": "Howlsquad Heavy",
+      "faces": [
+       "Howlsquad Heavy"
+      ],
+      "findings": [
+       {
+        "detail": "Effect Duration$ UntilEndOfCombat",
+        "kind": "ability_param",
+        "line": "T:Mode$ Phase | Phase$ BeginCombat | ValidPlayer$ You | TriggerZones$ Battlefield | Execute$ TrigToken | TriggerDescription$ At the beginning of combat on your turn, create a 1/1 red Goblin creature token. That token attacks this combat if able.",
+        "name": "Effect.Duration"
+       },
+       {
+        "detail": "Mode$ MustAttack | ValidCreature$ Card.IsRemembered | Description$ This creature attacks this combat if able.",
+        "kind": "static_form",
+        "line": "T:Mode$ Phase | Phase$ BeginCombat | ValidPlayer$ You | TriggerZones$ Battlefield | Execute$ TrigToken | TriggerDescription$ At the beginning of combat on your turn, create a 1/1 red Goblin creature token. That token attacks this combat if able.",
+        "name": "Effect.MustAttack"
+       }
+      ],
+      "layout": "normal",
+      "script": "cardsfolder/h/howlsquad_heavy.txt",
+      "tokens": [
+       {
+        "present": true,
+        "script": "r_1_1_goblin"
+       }
+      ],
+      "vocab": [
+       -1
+      ]
+     },
+     "Masked Vandal": {
+      "card": "Masked Vandal",
+      "faces": [
+       "Masked Vandal"
+      ],
+      "findings": [
+       {
+        "detail": "Cost$ ExileFromGrave<1/Creature>",
+        "kind": "cost",
+        "line": "T:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ TrigExile | TriggerDescription$ When CARDNAME enters, you may exile a creature card from your graveyard. If you do, exile target artifact or enchantment an opponent controls.",
+        "name": "ExileFromGrave"
+       },
+       {
+        "detail": "Changeling",
+        "kind": "keyword",
+        "line": "K:Changeling",
+        "name": "Changeling"
+       }
+      ],
+      "layout": "normal",
+      "script": "cardsfolder/m/masked_vandal.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     },
+     "Muxus, Goblin Grandee": {
+      "card": "Muxus, Goblin Grandee",
+      "faces": [
+       "Muxus, Goblin Grandee"
+      ],
+      "findings": [],
+      "layout": "normal",
+      "script": "cardsfolder/m/muxus_goblin_grandee.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     },
+     "Skirk Prospector": {
+      "card": "Skirk Prospector",
+      "faces": [
+       "Skirk Prospector"
+      ],
+      "findings": [],
+      "layout": "normal",
+      "script": "cardsfolder/s/skirk_prospector.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     },
+     "Squee, the Immortal": {
+      "card": "Squee, the Immortal",
+      "faces": [
+       "Squee, the Immortal"
+      ],
+      "findings": [
+       {
+        "detail": "a permission to play Card.Self from Exile",
+        "kind": "static_form",
+        "line": "S:Mode$ Continuous | Affected$ Card.Self | MayPlay$ True | AffectedZone$ Exile,Graveyard | EffectZone$ Exile,Graveyard | Description$ You may cast CARDNAME from your graveyard or from exile.",
+        "name": "MayPlay.Exile"
+       },
+       {
+        "detail": "a permission to play Card.Self from Graveyard",
+        "kind": "static_form",
+        "line": "S:Mode$ Continuous | Affected$ Card.Self | MayPlay$ True | AffectedZone$ Exile,Graveyard | EffectZone$ Exile,Graveyard | Description$ You may cast CARDNAME from your graveyard or from exile.",
+        "name": "MayPlay.Graveyard"
+       },
+       {
+        "detail": "Continuous EffectZone$ Exile,Graveyard",
+        "kind": "static_param",
+        "line": "S:Mode$ Continuous | Affected$ Card.Self | MayPlay$ True | AffectedZone$ Exile,Graveyard | EffectZone$ Exile,Graveyard | Description$ You may cast CARDNAME from your graveyard or from exile.",
+        "name": "EffectZone"
+       }
+      ],
+      "layout": "normal",
+      "script": "cardsfolder/s/squee_the_immortal.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     }
+    },
+    "no_script": []
+   },
+   "inputs": {
+    "deck": "bd5ff90092825bbbff5cdc739398bc25da8bf1b41f586e42e356f71f4212e981",
+    "engine": "bf5c11e9e63dfc2c0b19ab49153f56049e248738d250dcbcd5b96ace0b1fae5c",
+    "scripts": "3346f089db0a2d1d82a1ec7dd1dc1ff2ad0b4125e1d78c74151e4a8d8b50d3eb",
+    "tokens": "119135989ee4df0e56ae6d0bb9d3b166b4a23740745a2376cf7d77eb995b55e2",
+    "vocab": "55bfeea727fb789a2a98deac845bfff5ca1e5e69bef426e81181b703e040f438"
+   },
+   "result": "ok",
+   "summary": "12 new card(s), 6 with findings (12 findings), 0 without a script",
+   "time": "2026-12-07T14:50:55"
+  },
+  "provision": {
+   "detail": {
+    "fetched": [
+     "Food Chain",
+     "General Kreat, the Boltbringer",
+     "Goblin Lackey",
+     "Goblin Matron",
+     "Goblin Ringleader",
+     "Goblin Trashmaster",
+     "Howlsquad Heavy",
+     "Masked Vandal",
+     "Muxus, Goblin Grandee",
+     "Skirk Prospector",
+     "Squee, the Immortal"
+    ],
+    "on_forge_master": [],
+    "tokens": [
+     "r_1_1_goblin"
+    ],
+    "tokens_fetched": [],
+    "tokens_missing": [],
+    "unobtainable": []
+   },
+   "inputs": {
+    "deck": "bd5ff90092825bbbff5cdc739398bc25da8bf1b41f586e42e356f71f4212e981",
+    "scripts": "3346f089db0a2d1d82a1ec7dd1dc1ff2ad0b4125e1d78c74151e4a8d8b50d3eb",
+    "vocab": "55bfeea727fb789a2a98deac845bfff5ca1e5e69bef426e81181b703e040f438"
+   },
+   "result": "ok",
+   "summary": "11 fetched, 0 not at the Forge pin (0 on master), 1 token(s) (0 fetched, 0 missing)",
+   "time": "2026-12-07T14:50:24"
+  },
+  "scrape": {
+   "detail": {
+    "deck": "bd5ff90092825bbbff5cdc739398bc25da8bf1b41f586e42e356f71f4212e981"
+   },
+   "inputs": {},
+   "result": "ok",
+   "summary": "Goblins, 0.5% (aggro), 60 main + 15 side",
+   "time": "2026-12-07T14:49:59"
+  }
+ }
+}

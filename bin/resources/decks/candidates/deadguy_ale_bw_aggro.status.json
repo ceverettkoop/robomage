@@ -1,0 +1,181 @@
+{
+ "deck": "deadguy_ale_bw_aggro",
+ "location": "candidates",
+ "source": {
+  "archetype_id": 133,
+  "deck_id": 920865,
+  "deck_url": "https://mtgtop8.com/event?d=920865&f=LE",
+  "format": "LE",
+  "meta_share": 0.1,
+  "name": "Deadguy Ale (BW Aggro)",
+  "rank": 58,
+  "scraped": "2026-12-07",
+  "section": "aggro",
+  "site": "mtgtop8",
+  "url": "https://mtgtop8.com/format?f=LE&meta=39",
+  "window": "Last 2 Months"
+ },
+ "stages": {
+  "capability": {
+   "detail": {
+    "clean": [],
+    "mechanics": {
+     "cost:SubCounter": {
+      "cards": [
+       "Staff of the Storyteller"
+      ],
+      "findings": [
+       "cost:SubCounter"
+      ],
+      "size": "S"
+     },
+     "trigger_mode:TokenCreatedOnce": {
+      "cards": [
+       "Staff of the Storyteller"
+      ],
+      "findings": [
+       "trigger_mode:TokenCreatedOnce"
+      ],
+      "size": "M"
+     },
+     "trigger_param:ValidToken": {
+      "cards": [
+       "Staff of the Storyteller"
+      ],
+      "findings": [
+       "trigger_param:ValidToken"
+      ],
+      "size": "S"
+     }
+    },
+    "needs": {
+     "Staff of the Storyteller": [
+      "cost:SubCounter",
+      "trigger_mode:TokenCreatedOnce",
+      "trigger_param:ValidToken"
+     ]
+    },
+    "new_cards": [
+     "Staff of the Storyteller"
+    ],
+    "size_points": 5
+   },
+   "inputs": {
+    "deck": "e4ed0952461c2cb4f0933a7f2673e6dead7144b1d1b6e8b1df6f679b18b8fcc3",
+    "engine": "bf5c11e9e63dfc2c0b19ab49153f56049e248738d250dcbcd5b96ace0b1fae5c",
+    "scripts": "723d18037f1084b096c62a7e45b47f110f3d2a3204277bd70e177d97b450c7ad",
+    "sizes": "afea8b660ea0f4ca457114c4122ab6bd6554643d2b02ce243c4211c95d6d80d7",
+    "tokens": "119135989ee4df0e56ae6d0bb9d3b166b4a23740745a2376cf7d77eb995b55e2",
+    "vocab": "55bfeea727fb789a2a98deac845bfff5ca1e5e69bef426e81181b703e040f438"
+   },
+   "result": "ok",
+   "summary": "1 new card(s): 0 clean, 1 need 3 mechanic(s) (5 points)",
+   "time": "2026-12-07T14:50:56"
+  },
+  "diff": {
+   "detail": {
+    "distinct": 25,
+    "in_vocab": 24,
+    "no_script": [],
+    "not_in_vocab": [
+     "Staff of the Storyteller"
+    ]
+   },
+   "inputs": {
+    "deck": "e4ed0952461c2cb4f0933a7f2673e6dead7144b1d1b6e8b1df6f679b18b8fcc3",
+    "scripts": "723d18037f1084b096c62a7e45b47f110f3d2a3204277bd70e177d97b450c7ad",
+    "vocab": "55bfeea727fb789a2a98deac845bfff5ca1e5e69bef426e81181b703e040f438"
+   },
+   "result": "ok",
+   "summary": "25 cards: 24 in vocab, 1 new (0 without a script)",
+   "time": "2026-12-07T14:50:55"
+  },
+  "parse": {
+   "detail": {
+    "cards": {
+     "Staff of the Storyteller": {
+      "card": "Staff of the Storyteller",
+      "faces": [
+       "Staff of the Storyteller"
+      ],
+      "findings": [
+       {
+        "detail": "Cost$ W T SubCounter<1/STORY>",
+        "kind": "cost",
+        "line": "A:AB$ Draw | Cost$ W T SubCounter<1/STORY> | SpellDescription$ Draw a card.",
+        "name": "SubCounter"
+       },
+       {
+        "detail": "TokenCreatedOnce ValidToken$ Creature.YouOwn",
+        "kind": "trigger_param",
+        "line": "T:Mode$ TokenCreatedOnce | ValidToken$ Creature.YouOwn | TriggerZones$ Battlefield | Execute$ TrigPutCounter | TriggerDescription$ Whenever you create one or more creature tokens, put a story counter on CARDNAME.",
+        "name": "ValidToken"
+       },
+       {
+        "detail": "no event binding: the trigger is dropped",
+        "kind": "trigger_mode",
+        "line": "T:Mode$ TokenCreatedOnce | ValidToken$ Creature.YouOwn | TriggerZones$ Battlefield | Execute$ TrigPutCounter | TriggerDescription$ Whenever you create one or more creature tokens, put a story counter on CARDNAME.",
+        "name": "TokenCreatedOnce"
+       }
+      ],
+      "layout": "normal",
+      "script": "cardsfolder/s/staff_of_the_storyteller.txt",
+      "tokens": [
+       {
+        "present": true,
+        "script": "w_1_1_spirit_flying"
+       }
+      ],
+      "vocab": [
+       -1
+      ]
+     }
+    },
+    "no_script": []
+   },
+   "inputs": {
+    "deck": "e4ed0952461c2cb4f0933a7f2673e6dead7144b1d1b6e8b1df6f679b18b8fcc3",
+    "engine": "bf5c11e9e63dfc2c0b19ab49153f56049e248738d250dcbcd5b96ace0b1fae5c",
+    "scripts": "723d18037f1084b096c62a7e45b47f110f3d2a3204277bd70e177d97b450c7ad",
+    "tokens": "119135989ee4df0e56ae6d0bb9d3b166b4a23740745a2376cf7d77eb995b55e2",
+    "vocab": "55bfeea727fb789a2a98deac845bfff5ca1e5e69bef426e81181b703e040f438"
+   },
+   "result": "ok",
+   "summary": "1 new card(s), 1 with findings (3 findings), 0 without a script",
+   "time": "2026-12-07T14:50:55"
+  },
+  "provision": {
+   "detail": {
+    "fetched": [
+     "Staff of the Storyteller"
+    ],
+    "on_forge_master": [],
+    "tokens": [
+     "w_1_1_spirit_flying"
+    ],
+    "tokens_fetched": [
+     "w_1_1_spirit_flying"
+    ],
+    "tokens_missing": [],
+    "unobtainable": []
+   },
+   "inputs": {
+    "deck": "e4ed0952461c2cb4f0933a7f2673e6dead7144b1d1b6e8b1df6f679b18b8fcc3",
+    "scripts": "723d18037f1084b096c62a7e45b47f110f3d2a3204277bd70e177d97b450c7ad",
+    "vocab": "55bfeea727fb789a2a98deac845bfff5ca1e5e69bef426e81181b703e040f438"
+   },
+   "result": "ok",
+   "summary": "1 fetched, 0 not at the Forge pin (0 on master), 1 token(s) (1 fetched, 0 missing)",
+   "time": "2026-12-07T14:50:17"
+  },
+  "scrape": {
+   "detail": {
+    "deck": "e4ed0952461c2cb4f0933a7f2673e6dead7144b1d1b6e8b1df6f679b18b8fcc3"
+   },
+   "inputs": {},
+   "result": "ok",
+   "summary": "Deadguy Ale (BW Aggro), 0.1% (aggro), 60 main + 15 side",
+   "time": "2026-12-07T14:49:59"
+  }
+ }
+}

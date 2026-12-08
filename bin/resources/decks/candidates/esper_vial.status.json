@@ -1,0 +1,214 @@
+{
+ "deck": "esper_vial",
+ "location": "candidates",
+ "source": {
+  "archetype_id": 915,
+  "deck_id": 918701,
+  "deck_url": "https://mtgtop8.com/event?d=918701&f=LE",
+  "format": "LE",
+  "meta_share": 0.1,
+  "name": "Esper Vial",
+  "rank": 53,
+  "scraped": "2026-12-07",
+  "section": "aggro",
+  "site": "mtgtop8",
+  "url": "https://mtgtop8.com/format?f=LE&meta=39",
+  "window": "Last 2 Months"
+ },
+ "stages": {
+  "capability": {
+   "detail": {
+    "clean": [
+     "Boggart Trawler",
+     "Glasspool Mimic"
+    ],
+    "mechanics": {
+     "keyword:Rebound": {
+      "cards": [
+       "Ephemerate"
+      ],
+      "findings": [
+       "keyword:Rebound"
+      ],
+      "size": "M"
+     },
+     "replacement:Moved": {
+      "cards": [
+       "Rest in Peace"
+      ],
+      "findings": [
+       "replacement:Moved"
+      ],
+      "size": "M"
+     }
+    },
+    "needs": {
+     "Ephemerate": [
+      "keyword:Rebound"
+     ],
+     "Rest in Peace": [
+      "replacement:Moved"
+     ]
+    },
+    "new_cards": [
+     "Boggart Trawler",
+     "Ephemerate",
+     "Glasspool Mimic",
+     "Rest in Peace"
+    ],
+    "size_points": 6
+   },
+   "inputs": {
+    "deck": "e155d448a665ebb26fc45f24938b8ef3df97c361c74f7e27af1421711a5db1e0",
+    "engine": "bf5c11e9e63dfc2c0b19ab49153f56049e248738d250dcbcd5b96ace0b1fae5c",
+    "scripts": "2e052554a6ffe3df29498bd899eea3f2130318d0e9d4e0998d82482444b6e936",
+    "sizes": "afea8b660ea0f4ca457114c4122ab6bd6554643d2b02ce243c4211c95d6d80d7",
+    "tokens": "119135989ee4df0e56ae6d0bb9d3b166b4a23740745a2376cf7d77eb995b55e2",
+    "vocab": "55bfeea727fb789a2a98deac845bfff5ca1e5e69bef426e81181b703e040f438"
+   },
+   "result": "ok",
+   "summary": "4 new card(s): 2 clean, 2 need 2 mechanic(s) (6 points)",
+   "time": "2026-12-07T14:50:56"
+  },
+  "diff": {
+   "detail": {
+    "distinct": 40,
+    "in_vocab": 36,
+    "no_script": [],
+    "not_in_vocab": [
+     "Boggart Trawler",
+     "Ephemerate",
+     "Glasspool Mimic",
+     "Rest in Peace"
+    ]
+   },
+   "inputs": {
+    "deck": "e155d448a665ebb26fc45f24938b8ef3df97c361c74f7e27af1421711a5db1e0",
+    "scripts": "2e052554a6ffe3df29498bd899eea3f2130318d0e9d4e0998d82482444b6e936",
+    "vocab": "55bfeea727fb789a2a98deac845bfff5ca1e5e69bef426e81181b703e040f438"
+   },
+   "result": "ok",
+   "summary": "40 cards: 36 in vocab, 4 new (0 without a script)",
+   "time": "2026-12-07T14:50:55"
+  },
+  "parse": {
+   "detail": {
+    "cards": {
+     "Boggart Trawler": {
+      "card": "Boggart Trawler",
+      "faces": [
+       "Boggart Trawler",
+       "Boggart Bog"
+      ],
+      "findings": [],
+      "layout": "modal",
+      "script": "cardsfolder/b/boggart_trawler_boggart_bog.txt",
+      "tokens": [],
+      "vocab": [
+       -1,
+       -1
+      ]
+     },
+     "Ephemerate": {
+      "card": "Ephemerate",
+      "faces": [
+       "Ephemerate"
+      ],
+      "findings": [
+       {
+        "detail": "Rebound",
+        "kind": "keyword",
+        "line": "K:Rebound",
+        "name": "Rebound"
+       }
+      ],
+      "layout": "normal",
+      "script": "cardsfolder/e/ephemerate.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     },
+     "Glasspool Mimic": {
+      "card": "Glasspool Mimic",
+      "faces": [
+       "Glasspool Mimic",
+       "Glasspool Shore"
+      ],
+      "findings": [],
+      "layout": "modal",
+      "script": "cardsfolder/g/glasspool_mimic_glasspool_shore.txt",
+      "tokens": [],
+      "vocab": [
+       -1,
+       -1
+      ]
+     },
+     "Rest in Peace": {
+      "card": "Rest in Peace",
+      "faces": [
+       "Rest in Peace"
+      ],
+      "findings": [
+       {
+        "detail": "yields no replacement",
+        "kind": "replacement",
+        "line": "R:Event$ Moved | ActiveZones$ Battlefield | Destination$ Graveyard | ValidCard$ Card | ReplaceWith$ Exile | Description$ If a card or token would be put into a graveyard from anywhere, exile it instead.",
+        "name": "Moved"
+       }
+      ],
+      "layout": "normal",
+      "script": "cardsfolder/r/rest_in_peace.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     }
+    },
+    "no_script": []
+   },
+   "inputs": {
+    "deck": "e155d448a665ebb26fc45f24938b8ef3df97c361c74f7e27af1421711a5db1e0",
+    "engine": "bf5c11e9e63dfc2c0b19ab49153f56049e248738d250dcbcd5b96ace0b1fae5c",
+    "scripts": "2e052554a6ffe3df29498bd899eea3f2130318d0e9d4e0998d82482444b6e936",
+    "tokens": "119135989ee4df0e56ae6d0bb9d3b166b4a23740745a2376cf7d77eb995b55e2",
+    "vocab": "55bfeea727fb789a2a98deac845bfff5ca1e5e69bef426e81181b703e040f438"
+   },
+   "result": "ok",
+   "summary": "4 new card(s), 2 with findings (2 findings), 0 without a script",
+   "time": "2026-12-07T14:50:55"
+  },
+  "provision": {
+   "detail": {
+    "fetched": [
+     "Boggart Trawler",
+     "Ephemerate",
+     "Glasspool Mimic",
+     "Rest in Peace"
+    ],
+    "on_forge_master": [],
+    "tokens": [],
+    "tokens_fetched": [],
+    "tokens_missing": [],
+    "unobtainable": []
+   },
+   "inputs": {
+    "deck": "e155d448a665ebb26fc45f24938b8ef3df97c361c74f7e27af1421711a5db1e0",
+    "scripts": "2e052554a6ffe3df29498bd899eea3f2130318d0e9d4e0998d82482444b6e936",
+    "vocab": "55bfeea727fb789a2a98deac845bfff5ca1e5e69bef426e81181b703e040f438"
+   },
+   "result": "ok",
+   "summary": "4 fetched, 0 not at the Forge pin (0 on master), 0 token(s) (0 fetched, 0 missing)",
+   "time": "2026-12-07T14:50:22"
+  },
+  "scrape": {
+   "detail": {
+    "deck": "e155d448a665ebb26fc45f24938b8ef3df97c361c74f7e27af1421711a5db1e0"
+   },
+   "inputs": {},
+   "result": "ok",
+   "summary": "Esper Vial, 0.1% (aggro), 80 main + 15 side",
+   "time": "2026-12-07T14:49:59"
+  }
+ }
+}

@@ -1,0 +1,245 @@
+{
+ "deck": "cloudpost_tron_ramp_2612",
+ "location": "candidates",
+ "source": {
+  "archetype_id": 376,
+  "deck_id": 920823,
+  "deck_url": "https://mtgtop8.com/event?d=920823&f=LE",
+  "format": "LE",
+  "meta_share": 3.0,
+  "name": "Cloudpost / Tron Ramp",
+  "rank": 12,
+  "scraped": "2026-12-07",
+  "section": "control",
+  "site": "mtgtop8",
+  "url": "https://mtgtop8.com/format?f=LE&meta=39",
+  "window": "Last 2 Months"
+ },
+ "stages": {
+  "capability": {
+   "detail": {
+    "clean": [
+     "Cloudpost",
+     "Glimmerpost",
+     "Phyrexian Metamorph",
+     "Primeval Titan",
+     "Ulamog, the Ceaseless Hunger"
+    ],
+    "mechanics": {
+     "Cards past FORGE_PIN": {
+      "cards": [
+       "U.S.S. Voyager, Lone Wanderer"
+      ],
+      "findings": [
+       "script:U.S.S. Voyager, Lone Wanderer"
+      ],
+      "size": "M"
+     },
+     "cost:SubCounter": {
+      "cards": [
+       "Walking Ballista"
+      ],
+      "findings": [
+       "cost:SubCounter"
+      ],
+      "size": "S"
+     }
+    },
+    "needs": {
+     "U.S.S. Voyager, Lone Wanderer": [
+      "Cards past FORGE_PIN"
+     ],
+     "Walking Ballista": [
+      "cost:SubCounter"
+     ]
+    },
+    "new_cards": [
+     "Cloudpost",
+     "Glimmerpost",
+     "Phyrexian Metamorph",
+     "Primeval Titan",
+     "U.S.S. Voyager, Lone Wanderer",
+     "Ulamog, the Ceaseless Hunger",
+     "Walking Ballista"
+    ],
+    "size_points": 4
+   },
+   "inputs": {
+    "deck": "7350f649346b818cac6e6df797b4f3faf7183f1e94a71576e4ee119a3f93a19e",
+    "engine": "bf5c11e9e63dfc2c0b19ab49153f56049e248738d250dcbcd5b96ace0b1fae5c",
+    "scripts": "031b73ae3eb70729e73e9b8d4a78a2d110e233620bd869cafa961c00f65ebde4",
+    "sizes": "afea8b660ea0f4ca457114c4122ab6bd6554643d2b02ce243c4211c95d6d80d7",
+    "tokens": "119135989ee4df0e56ae6d0bb9d3b166b4a23740745a2376cf7d77eb995b55e2",
+    "vocab": "55bfeea727fb789a2a98deac845bfff5ca1e5e69bef426e81181b703e040f438"
+   },
+   "result": "ok",
+   "summary": "7 new card(s): 5 clean, 2 need 2 mechanic(s) (4 points)",
+   "time": "2026-12-07T14:50:56"
+  },
+  "diff": {
+   "detail": {
+    "distinct": 32,
+    "in_vocab": 25,
+    "no_script": [
+     "U.S.S. Voyager, Lone Wanderer"
+    ],
+    "not_in_vocab": [
+     "Cloudpost",
+     "Glimmerpost",
+     "Phyrexian Metamorph",
+     "Primeval Titan",
+     "Ulamog, the Ceaseless Hunger",
+     "Walking Ballista"
+    ]
+   },
+   "inputs": {
+    "deck": "7350f649346b818cac6e6df797b4f3faf7183f1e94a71576e4ee119a3f93a19e",
+    "scripts": "031b73ae3eb70729e73e9b8d4a78a2d110e233620bd869cafa961c00f65ebde4",
+    "vocab": "55bfeea727fb789a2a98deac845bfff5ca1e5e69bef426e81181b703e040f438"
+   },
+   "result": "ok",
+   "summary": "32 cards: 25 in vocab, 7 new (1 without a script)",
+   "time": "2026-12-07T14:50:55"
+  },
+  "parse": {
+   "detail": {
+    "cards": {
+     "Cloudpost": {
+      "card": "Cloudpost",
+      "faces": [
+       "Cloudpost"
+      ],
+      "findings": [],
+      "layout": "normal",
+      "script": "cardsfolder/c/cloudpost.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     },
+     "Glimmerpost": {
+      "card": "Glimmerpost",
+      "faces": [
+       "Glimmerpost"
+      ],
+      "findings": [],
+      "layout": "normal",
+      "script": "cardsfolder/g/glimmerpost.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     },
+     "Phyrexian Metamorph": {
+      "card": "Phyrexian Metamorph",
+      "faces": [
+       "Phyrexian Metamorph"
+      ],
+      "findings": [],
+      "layout": "normal",
+      "script": "cardsfolder/p/phyrexian_metamorph.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     },
+     "Primeval Titan": {
+      "card": "Primeval Titan",
+      "faces": [
+       "Primeval Titan"
+      ],
+      "findings": [],
+      "layout": "normal",
+      "script": "cardsfolder/p/primeval_titan.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     },
+     "Ulamog, the Ceaseless Hunger": {
+      "card": "Ulamog, the Ceaseless Hunger",
+      "faces": [
+       "Ulamog, the Ceaseless Hunger"
+      ],
+      "findings": [],
+      "layout": "normal",
+      "script": "cardsfolder/u/ulamog_the_ceaseless_hunger.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     },
+     "Walking Ballista": {
+      "card": "Walking Ballista",
+      "faces": [
+       "Walking Ballista"
+      ],
+      "findings": [
+       {
+        "detail": "Cost$ SubCounter<1/P1P1>",
+        "kind": "cost",
+        "line": "A:AB$ DealDamage | AILogic$ Triskelion | Cost$ SubCounter<1/P1P1> | ValidTgts$ Any | NumDmg$ 1 | SpellDescription$ It deals 1 damage to any target.",
+        "name": "SubCounter"
+       }
+      ],
+      "layout": "normal",
+      "script": "cardsfolder/w/walking_ballista.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     }
+    },
+    "no_script": [
+     "U.S.S. Voyager, Lone Wanderer"
+    ]
+   },
+   "inputs": {
+    "deck": "7350f649346b818cac6e6df797b4f3faf7183f1e94a71576e4ee119a3f93a19e",
+    "engine": "bf5c11e9e63dfc2c0b19ab49153f56049e248738d250dcbcd5b96ace0b1fae5c",
+    "scripts": "031b73ae3eb70729e73e9b8d4a78a2d110e233620bd869cafa961c00f65ebde4",
+    "tokens": "119135989ee4df0e56ae6d0bb9d3b166b4a23740745a2376cf7d77eb995b55e2",
+    "vocab": "55bfeea727fb789a2a98deac845bfff5ca1e5e69bef426e81181b703e040f438"
+   },
+   "result": "ok",
+   "summary": "6 new card(s), 1 with findings (1 findings), 1 without a script",
+   "time": "2026-12-07T14:50:55"
+  },
+  "provision": {
+   "detail": {
+    "fetched": [
+     "Cloudpost",
+     "Glimmerpost",
+     "Phyrexian Metamorph",
+     "Primeval Titan",
+     "Ulamog, the Ceaseless Hunger",
+     "Walking Ballista"
+    ],
+    "on_forge_master": [],
+    "tokens": [],
+    "tokens_fetched": [],
+    "tokens_missing": [],
+    "unobtainable": [
+     "U.S.S. Voyager, Lone Wanderer"
+    ]
+   },
+   "inputs": {
+    "deck": "7350f649346b818cac6e6df797b4f3faf7183f1e94a71576e4ee119a3f93a19e",
+    "scripts": "031b73ae3eb70729e73e9b8d4a78a2d110e233620bd869cafa961c00f65ebde4",
+    "vocab": "55bfeea727fb789a2a98deac845bfff5ca1e5e69bef426e81181b703e040f438"
+   },
+   "result": "ok",
+   "summary": "6 fetched, 1 not at the Forge pin (0 on master), 0 token(s) (0 fetched, 0 missing)",
+   "time": "2026-12-07T14:50:16"
+  },
+  "scrape": {
+   "detail": {
+    "deck": "7350f649346b818cac6e6df797b4f3faf7183f1e94a71576e4ee119a3f93a19e"
+   },
+   "inputs": {},
+   "result": "ok",
+   "summary": "Cloudpost / Tron Ramp, 3.0% (control), 60 main + 15 side",
+   "time": "2026-12-07T14:49:59"
+  }
+ }
+}

@@ -1,0 +1,226 @@
+{
+ "deck": "bant_control_2612",
+ "location": "candidates",
+ "source": {
+  "archetype_id": 883,
+  "deck_id": 920829,
+  "deck_url": "https://mtgtop8.com/event?d=920829&f=LE",
+  "format": "LE",
+  "meta_share": 2.0,
+  "name": "Bant Control",
+  "rank": 17,
+  "scraped": "2026-12-07",
+  "section": "control",
+  "site": "mtgtop8",
+  "url": "https://mtgtop8.com/format?f=LE&meta=39",
+  "window": "Last 2 Months"
+ },
+ "stages": {
+  "capability": {
+   "detail": {
+    "clean": [
+     "Supreme Verdict",
+     "Xander's Lounge"
+    ],
+    "mechanics": {
+     "Emblem with a trigger (Tezzeret)": {
+      "cards": [
+       "Questing Druid"
+      ],
+      "findings": [
+       "ability_param:Effect.Duration"
+      ],
+      "size": "M"
+     },
+     "static_param:Amount": {
+      "cards": [
+       "Leyline Binding"
+      ],
+      "findings": [
+       "static_param:Amount"
+      ],
+      "size": "S"
+     },
+     "svar_expr:Count$Domain": {
+      "cards": [
+       "Leyline Binding"
+      ],
+      "findings": [
+       "svar_expr:Count$Domain"
+      ],
+      "size": "S"
+     }
+    },
+    "needs": {
+     "Leyline Binding": [
+      "static_param:Amount",
+      "svar_expr:Count$Domain"
+     ],
+     "Questing Druid": [
+      "Emblem with a trigger (Tezzeret)"
+     ]
+    },
+    "new_cards": [
+     "Leyline Binding",
+     "Questing Druid",
+     "Supreme Verdict",
+     "Xander's Lounge"
+    ],
+    "size_points": 5
+   },
+   "inputs": {
+    "deck": "08fe118c57b9955761a59f1f7fc7381a411ecb2f811bfa041f19ab12c2acb29e",
+    "engine": "bf5c11e9e63dfc2c0b19ab49153f56049e248738d250dcbcd5b96ace0b1fae5c",
+    "scripts": "954617365c29f8da2aa7ffbc9c80ae7be3e55a0529d24bd80f4b91ad9ec32d63",
+    "sizes": "afea8b660ea0f4ca457114c4122ab6bd6554643d2b02ce243c4211c95d6d80d7",
+    "tokens": "119135989ee4df0e56ae6d0bb9d3b166b4a23740745a2376cf7d77eb995b55e2",
+    "vocab": "55bfeea727fb789a2a98deac845bfff5ca1e5e69bef426e81181b703e040f438"
+   },
+   "result": "ok",
+   "summary": "4 new card(s): 2 clean, 2 need 3 mechanic(s) (5 points)",
+   "time": "2026-12-07T14:50:56"
+  },
+  "diff": {
+   "detail": {
+    "distinct": 32,
+    "in_vocab": 28,
+    "no_script": [],
+    "not_in_vocab": [
+     "Leyline Binding",
+     "Questing Druid",
+     "Supreme Verdict",
+     "Xander's Lounge"
+    ]
+   },
+   "inputs": {
+    "deck": "08fe118c57b9955761a59f1f7fc7381a411ecb2f811bfa041f19ab12c2acb29e",
+    "scripts": "954617365c29f8da2aa7ffbc9c80ae7be3e55a0529d24bd80f4b91ad9ec32d63",
+    "vocab": "55bfeea727fb789a2a98deac845bfff5ca1e5e69bef426e81181b703e040f438"
+   },
+   "result": "ok",
+   "summary": "32 cards: 28 in vocab, 4 new (0 without a script)",
+   "time": "2026-12-07T14:50:55"
+  },
+  "parse": {
+   "detail": {
+    "cards": {
+     "Leyline Binding": {
+      "card": "Leyline Binding",
+      "faces": [
+       "Leyline Binding"
+      ],
+      "findings": [
+       {
+        "detail": "ReduceCost Amount$ X",
+        "kind": "static_param",
+        "line": "S:Mode$ ReduceCost | ValidCard$ Card.Self | Type$ Spell | Amount$ X | EffectZone$ All | Description$ Domain — This spell costs {1} less to cast for each basic land type among lands you control.",
+        "name": "Amount"
+       },
+       {
+        "detail": "X = Count$Domain",
+        "kind": "svar_expr",
+        "line": "SVar:X:Count$Domain",
+        "name": "Count$Domain"
+       }
+      ],
+      "layout": "normal",
+      "script": "cardsfolder/l/leyline_binding.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     },
+     "Questing Druid": {
+      "card": "Questing Druid",
+      "faces": [
+       "Questing Druid",
+       "Seek the Beast"
+      ],
+      "findings": [
+       {
+        "detail": "Effect Duration$ UntilYourNextEndStep",
+        "kind": "ability_param",
+        "line": "A:SP$ Dig | DigNum$ 2 | ChangeNum$ All | DestinationZone$ Exile | RememberChanged$ True | SubAbility$ DBEffect | SpellDescription$ Exile the top two cards of your library.",
+        "name": "Effect.Duration"
+       }
+      ],
+      "layout": "adventure",
+      "script": "cardsfolder/q/questing_druid_seek_the_beast.txt",
+      "tokens": [],
+      "vocab": [
+       -1,
+       -1
+      ]
+     },
+     "Supreme Verdict": {
+      "card": "Supreme Verdict",
+      "faces": [
+       "Supreme Verdict"
+      ],
+      "findings": [],
+      "layout": "normal",
+      "script": "cardsfolder/s/supreme_verdict.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     },
+     "Xander's Lounge": {
+      "card": "Xander's Lounge",
+      "faces": [
+       "Xander's Lounge"
+      ],
+      "findings": [],
+      "layout": "normal",
+      "script": "cardsfolder/x/xanders_lounge.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     }
+    },
+    "no_script": []
+   },
+   "inputs": {
+    "deck": "08fe118c57b9955761a59f1f7fc7381a411ecb2f811bfa041f19ab12c2acb29e",
+    "engine": "bf5c11e9e63dfc2c0b19ab49153f56049e248738d250dcbcd5b96ace0b1fae5c",
+    "scripts": "954617365c29f8da2aa7ffbc9c80ae7be3e55a0529d24bd80f4b91ad9ec32d63",
+    "tokens": "119135989ee4df0e56ae6d0bb9d3b166b4a23740745a2376cf7d77eb995b55e2",
+    "vocab": "55bfeea727fb789a2a98deac845bfff5ca1e5e69bef426e81181b703e040f438"
+   },
+   "result": "ok",
+   "summary": "4 new card(s), 2 with findings (3 findings), 0 without a script",
+   "time": "2026-12-07T14:50:55"
+  },
+  "provision": {
+   "detail": {
+    "fetched": [
+     "Questing Druid",
+     "Supreme Verdict"
+    ],
+    "on_forge_master": [],
+    "tokens": [],
+    "tokens_fetched": [],
+    "tokens_missing": [],
+    "unobtainable": []
+   },
+   "inputs": {
+    "deck": "08fe118c57b9955761a59f1f7fc7381a411ecb2f811bfa041f19ab12c2acb29e",
+    "scripts": "954617365c29f8da2aa7ffbc9c80ae7be3e55a0529d24bd80f4b91ad9ec32d63",
+    "vocab": "55bfeea727fb789a2a98deac845bfff5ca1e5e69bef426e81181b703e040f438"
+   },
+   "result": "ok",
+   "summary": "2 fetched, 0 not at the Forge pin (0 on master), 0 token(s) (0 fetched, 0 missing)",
+   "time": "2026-12-07T14:50:10"
+  },
+  "scrape": {
+   "detail": {
+    "deck": "08fe118c57b9955761a59f1f7fc7381a411ecb2f811bfa041f19ab12c2acb29e"
+   },
+   "inputs": {},
+   "result": "ok",
+   "summary": "Bant Control, 2.0% (control), 60 main + 15 side",
+   "time": "2026-12-07T14:49:59"
+  }
+ }
+}

@@ -1,0 +1,214 @@
+{
+ "deck": "welder_cam_2612",
+ "location": "candidates",
+ "source": {
+  "archetype_id": 3100,
+  "deck_id": 920436,
+  "deck_url": "https://mtgtop8.com/event?d=920436&f=LE",
+  "format": "LE",
+  "meta_share": 4.0,
+  "name": "Welder Cam",
+  "rank": 10,
+  "scraped": "2026-12-07",
+  "section": "combo",
+  "site": "mtgtop8",
+  "url": "https://mtgtop8.com/format?f=LE&meta=39",
+  "window": "Last 2 Months"
+ },
+ "stages": {
+  "capability": {
+   "detail": {
+    "clean": [
+     "Lost in the Maze",
+     "Pyrite Spellbomb",
+     "Swan Song"
+    ],
+    "mechanics": {
+     "category:ChooseColor": {
+      "cards": [
+       "Sudden Demise"
+      ],
+      "findings": [
+       "category:ChooseColor"
+      ],
+      "size": "M"
+     },
+     "filter:ChosenColor": {
+      "cards": [
+       "Sudden Demise"
+      ],
+      "findings": [
+       "filter:ChosenColor"
+      ],
+      "size": "S"
+     }
+    },
+    "needs": {
+     "Sudden Demise": [
+      "category:ChooseColor",
+      "filter:ChosenColor"
+     ]
+    },
+    "new_cards": [
+     "Lost in the Maze",
+     "Pyrite Spellbomb",
+     "Sudden Demise",
+     "Swan Song"
+    ],
+    "size_points": 4
+   },
+   "inputs": {
+    "deck": "0e8126e5e997637b8a093dc976b8f188eea618b2b082ce5c67bade6c3c4815f2",
+    "engine": "bf5c11e9e63dfc2c0b19ab49153f56049e248738d250dcbcd5b96ace0b1fae5c",
+    "scripts": "debb7817df575910d800e69b41ac7ce7fb6ee141c55947e9b9bc2534302b827b",
+    "sizes": "afea8b660ea0f4ca457114c4122ab6bd6554643d2b02ce243c4211c95d6d80d7",
+    "tokens": "119135989ee4df0e56ae6d0bb9d3b166b4a23740745a2376cf7d77eb995b55e2",
+    "vocab": "55bfeea727fb789a2a98deac845bfff5ca1e5e69bef426e81181b703e040f438"
+   },
+   "result": "ok",
+   "summary": "4 new card(s): 3 clean, 1 need 2 mechanic(s) (4 points)",
+   "time": "2026-12-07T14:50:56"
+  },
+  "diff": {
+   "detail": {
+    "distinct": 33,
+    "in_vocab": 29,
+    "no_script": [],
+    "not_in_vocab": [
+     "Lost in the Maze",
+     "Pyrite Spellbomb",
+     "Sudden Demise",
+     "Swan Song"
+    ]
+   },
+   "inputs": {
+    "deck": "0e8126e5e997637b8a093dc976b8f188eea618b2b082ce5c67bade6c3c4815f2",
+    "scripts": "debb7817df575910d800e69b41ac7ce7fb6ee141c55947e9b9bc2534302b827b",
+    "vocab": "55bfeea727fb789a2a98deac845bfff5ca1e5e69bef426e81181b703e040f438"
+   },
+   "result": "ok",
+   "summary": "33 cards: 29 in vocab, 4 new (0 without a script)",
+   "time": "2026-12-07T14:50:56"
+  },
+  "parse": {
+   "detail": {
+    "cards": {
+     "Lost in the Maze": {
+      "card": "Lost in the Maze",
+      "faces": [
+       "Lost in the Maze"
+      ],
+      "findings": [],
+      "layout": "normal",
+      "script": "cardsfolder/l/lost_in_the_maze.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     },
+     "Pyrite Spellbomb": {
+      "card": "Pyrite Spellbomb",
+      "faces": [
+       "Pyrite Spellbomb"
+      ],
+      "findings": [],
+      "layout": "normal",
+      "script": "cardsfolder/p/pyrite_spellbomb.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     },
+     "Sudden Demise": {
+      "card": "Sudden Demise",
+      "faces": [
+       "Sudden Demise"
+      ],
+      "findings": [
+       {
+        "detail": "resolves as a no-op",
+        "kind": "category",
+        "line": "A:SP$ ChooseColor | AILogic$ MostProminentHumanCreatures | SubAbility$ DBDmg | SpellDescription$ Choose a color. CARDNAME deals X damage to each creature of the chosen color.",
+        "name": "ChooseColor"
+       },
+       {
+        "detail": "ValidCards$ Creature.ChosenColor",
+        "kind": "filter",
+        "line": "SVar:DBDmg:DB$ DamageAll | NumDmg$ X | ValidCards$ Creature.ChosenColor | ValidDescription$ each creature of the chosen color.",
+        "name": "ChosenColor"
+       }
+      ],
+      "layout": "normal",
+      "script": "cardsfolder/s/sudden_demise.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     },
+     "Swan Song": {
+      "card": "Swan Song",
+      "faces": [
+       "Swan Song"
+      ],
+      "findings": [],
+      "layout": "normal",
+      "script": "cardsfolder/s/swan_song.txt",
+      "tokens": [
+       {
+        "present": true,
+        "script": "u_2_2_bird_flying"
+       }
+      ],
+      "vocab": [
+       -1
+      ]
+     }
+    },
+    "no_script": []
+   },
+   "inputs": {
+    "deck": "0e8126e5e997637b8a093dc976b8f188eea618b2b082ce5c67bade6c3c4815f2",
+    "engine": "bf5c11e9e63dfc2c0b19ab49153f56049e248738d250dcbcd5b96ace0b1fae5c",
+    "scripts": "debb7817df575910d800e69b41ac7ce7fb6ee141c55947e9b9bc2534302b827b",
+    "tokens": "119135989ee4df0e56ae6d0bb9d3b166b4a23740745a2376cf7d77eb995b55e2",
+    "vocab": "55bfeea727fb789a2a98deac845bfff5ca1e5e69bef426e81181b703e040f438"
+   },
+   "result": "ok",
+   "summary": "4 new card(s), 1 with findings (2 findings), 0 without a script",
+   "time": "2026-12-07T14:50:56"
+  },
+  "provision": {
+   "detail": {
+    "fetched": [
+     "Lost in the Maze",
+     "Pyrite Spellbomb",
+     "Sudden Demise"
+    ],
+    "on_forge_master": [],
+    "tokens": [
+     "u_2_2_bird_flying"
+    ],
+    "tokens_fetched": [],
+    "tokens_missing": [],
+    "unobtainable": []
+   },
+   "inputs": {
+    "deck": "0e8126e5e997637b8a093dc976b8f188eea618b2b082ce5c67bade6c3c4815f2",
+    "scripts": "debb7817df575910d800e69b41ac7ce7fb6ee141c55947e9b9bc2534302b827b",
+    "vocab": "55bfeea727fb789a2a98deac845bfff5ca1e5e69bef426e81181b703e040f438"
+   },
+   "result": "ok",
+   "summary": "3 fetched, 0 not at the Forge pin (0 on master), 1 token(s) (0 fetched, 0 missing)",
+   "time": "2026-12-07T14:50:55"
+  },
+  "scrape": {
+   "detail": {
+    "deck": "0e8126e5e997637b8a093dc976b8f188eea618b2b082ce5c67bade6c3c4815f2"
+   },
+   "inputs": {},
+   "result": "ok",
+   "summary": "Welder Cam, 4.0% (combo), 60 main + 15 side",
+   "time": "2026-12-07T14:49:59"
+  }
+ }
+}

@@ -1,0 +1,647 @@
+{
+ "deck": "dredge",
+ "location": "candidates",
+ "source": {
+  "archetype_id": 21,
+  "deck_id": 920447,
+  "deck_url": "https://mtgtop8.com/event?d=920447&f=LE",
+  "format": "LE",
+  "meta_share": 0.9,
+  "name": "Dredge",
+  "rank": 26,
+  "scraped": "2026-12-07",
+  "section": "combo",
+  "site": "mtgtop8",
+  "url": "https://mtgtop8.com/format?f=LE&meta=39",
+  "window": "Last 2 Months"
+ },
+ "stages": {
+  "capability": {
+   "detail": {
+    "clean": [
+     "Ashen Rider",
+     "Golgari Thug",
+     "Narcomoeba",
+     "Ox of Agonas",
+     "Poxwalkers",
+     "Shenanigans",
+     "Stern Dismissal"
+    ],
+    "mechanics": {
+     "Defined$ names no reader acts on": {
+      "cards": [
+       "Stinkweed Imp"
+      ],
+      "findings": [
+       "ability_param:Destroy.Defined"
+      ],
+      "size": "M"
+     },
+     "Hogaak casting": {
+      "cards": [
+       "Anger"
+      ],
+      "findings": [
+       "static_param:EffectZone"
+      ],
+      "size": "L"
+     },
+     "ability_param:CopySpellAbility.Controller": {
+      "cards": [
+       "Chain of Vapor"
+      ],
+      "findings": [
+       "ability_param:CopySpellAbility.Controller"
+      ],
+      "size": "S"
+     },
+     "ability_param:CopySpellAbility.UnlessAI": {
+      "cards": [
+       "Chain of Vapor"
+      ],
+      "findings": [
+       "ability_param:CopySpellAbility.UnlessAI"
+      ],
+      "size": "S"
+     },
+     "ability_param:CopySpellAbility.UnlessCost": {
+      "cards": [
+       "Chain of Vapor"
+      ],
+      "findings": [
+       "ability_param:CopySpellAbility.UnlessCost"
+      ],
+      "size": "S"
+     },
+     "ability_param:CopySpellAbility.UnlessPayer": {
+      "cards": [
+       "Chain of Vapor"
+      ],
+      "findings": [
+       "ability_param:CopySpellAbility.UnlessPayer"
+      ],
+      "size": "S"
+     },
+     "ability_param:Draw.Activation": {
+      "cards": [
+       "Cephalid Coliseum"
+      ],
+      "findings": [
+       "ability_param:Draw.Activation"
+      ],
+      "size": "S"
+     },
+     "amount_expr:Count$ValidHand": {
+      "cards": [
+       "Breakthrough"
+      ],
+      "findings": [
+       "amount_expr:Count$ValidHand"
+      ],
+      "size": "M"
+     },
+     "category:PermanentNoncreature": {
+      "cards": [
+       "Bridge from Below"
+      ],
+      "findings": [
+       "category:PermanentNoncreature"
+      ],
+      "size": "M"
+     },
+     "category:Regenerate": {
+      "cards": [
+       "Golgari Grave-Troll"
+      ],
+      "findings": [
+       "category:Regenerate"
+      ],
+      "size": "M"
+     },
+     "cost:Sac": {
+      "cards": [
+       "Dread Return"
+      ],
+      "findings": [
+       "cost:Sac"
+      ],
+      "size": "S"
+     },
+     "cost:SubCounter": {
+      "cards": [
+       "Golgari Grave-Troll"
+      ],
+      "findings": [
+       "cost:SubCounter"
+      ],
+      "size": "S"
+     },
+     "keyword:Strive": {
+      "cards": [
+       "Kiora's Dismissal"
+      ],
+      "findings": [
+       "keyword:Strive"
+      ],
+      "size": "M"
+     },
+     "trigger_param:PresentZone": {
+      "cards": [
+       "Bridge from Below"
+      ],
+      "findings": [
+       "trigger_param:PresentZone"
+      ],
+      "size": "S"
+     },
+     "trigger_param:ValidTarget": {
+      "cards": [
+       "Stinkweed Imp"
+      ],
+      "findings": [
+       "trigger_param:ValidTarget"
+      ],
+      "size": "S"
+     }
+    },
+    "needs": {
+     "Anger": [
+      "Hogaak casting"
+     ],
+     "Breakthrough": [
+      "amount_expr:Count$ValidHand"
+     ],
+     "Bridge from Below": [
+      "category:PermanentNoncreature",
+      "trigger_param:PresentZone"
+     ],
+     "Cephalid Coliseum": [
+      "ability_param:Draw.Activation"
+     ],
+     "Chain of Vapor": [
+      "ability_param:CopySpellAbility.Controller",
+      "ability_param:CopySpellAbility.UnlessAI",
+      "ability_param:CopySpellAbility.UnlessCost",
+      "ability_param:CopySpellAbility.UnlessPayer"
+     ],
+     "Dread Return": [
+      "cost:Sac"
+     ],
+     "Golgari Grave-Troll": [
+      "category:Regenerate",
+      "cost:SubCounter"
+     ],
+     "Kiora's Dismissal": [
+      "keyword:Strive"
+     ],
+     "Stinkweed Imp": [
+      "Defined$ names no reader acts on",
+      "trigger_param:ValidTarget"
+     ]
+    },
+    "new_cards": [
+     "Anger",
+     "Ashen Rider",
+     "Breakthrough",
+     "Bridge from Below",
+     "Cephalid Coliseum",
+     "Chain of Vapor",
+     "Dread Return",
+     "Golgari Grave-Troll",
+     "Golgari Thug",
+     "Kiora's Dismissal",
+     "Narcomoeba",
+     "Ox of Agonas",
+     "Poxwalkers",
+     "Shenanigans",
+     "Stern Dismissal",
+     "Stinkweed Imp"
+    ],
+    "size_points": 32
+   },
+   "inputs": {
+    "deck": "880cb2b93c8b1749176440f94459e61c5648ae5cdc05a2ad27b0a4fa5c0dbb62",
+    "engine": "bf5c11e9e63dfc2c0b19ab49153f56049e248738d250dcbcd5b96ace0b1fae5c",
+    "scripts": "1fa8d34e332b9dcd06c28983093ce10eca8bd1fcb02228f54dc2b2ddf171bb40",
+    "sizes": "afea8b660ea0f4ca457114c4122ab6bd6554643d2b02ce243c4211c95d6d80d7",
+    "tokens": "119135989ee4df0e56ae6d0bb9d3b166b4a23740745a2376cf7d77eb995b55e2",
+    "vocab": "55bfeea727fb789a2a98deac845bfff5ca1e5e69bef426e81181b703e040f438"
+   },
+   "result": "ok",
+   "summary": "16 new card(s): 7 clean, 9 need 15 mechanic(s) (32 points)",
+   "time": "2026-12-07T14:50:56"
+  },
+  "diff": {
+   "detail": {
+    "distinct": 28,
+    "in_vocab": 12,
+    "no_script": [],
+    "not_in_vocab": [
+     "Anger",
+     "Ashen Rider",
+     "Breakthrough",
+     "Bridge from Below",
+     "Cephalid Coliseum",
+     "Chain of Vapor",
+     "Dread Return",
+     "Golgari Grave-Troll",
+     "Golgari Thug",
+     "Kiora's Dismissal",
+     "Narcomoeba",
+     "Ox of Agonas",
+     "Poxwalkers",
+     "Shenanigans",
+     "Stern Dismissal",
+     "Stinkweed Imp"
+    ]
+   },
+   "inputs": {
+    "deck": "880cb2b93c8b1749176440f94459e61c5648ae5cdc05a2ad27b0a4fa5c0dbb62",
+    "scripts": "1fa8d34e332b9dcd06c28983093ce10eca8bd1fcb02228f54dc2b2ddf171bb40",
+    "vocab": "55bfeea727fb789a2a98deac845bfff5ca1e5e69bef426e81181b703e040f438"
+   },
+   "result": "ok",
+   "summary": "28 cards: 12 in vocab, 16 new (0 without a script)",
+   "time": "2026-12-07T14:50:55"
+  },
+  "parse": {
+   "detail": {
+    "cards": {
+     "Anger": {
+      "card": "Anger",
+      "faces": [
+       "Anger"
+      ],
+      "findings": [
+       {
+        "detail": "Continuous EffectZone$ Graveyard",
+        "kind": "static_param",
+        "line": "S:Mode$ Continuous | Affected$ Creature.YouCtrl | EffectZone$ Graveyard | AddKeyword$ Haste | IsPresent$ Mountain.YouCtrl | Description$ As long as CARDNAME is in your graveyard and you control a Mountain, creatures you control have haste.",
+        "name": "EffectZone"
+       }
+      ],
+      "layout": "normal",
+      "script": "cardsfolder/a/anger.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     },
+     "Ashen Rider": {
+      "card": "Ashen Rider",
+      "faces": [
+       "Ashen Rider"
+      ],
+      "findings": [],
+      "layout": "normal",
+      "script": "cardsfolder/a/ashen_rider.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     },
+     "Breakthrough": {
+      "card": "Breakthrough",
+      "faces": [
+       "Breakthrough"
+      ],
+      "findings": [
+       {
+        "detail": "Discard: BreakthroughZ = SVar$BreakthroughY/Minus.X is not kept for runtime: the amount falls back to its default",
+        "kind": "amount_expr",
+        "line": "A:SP$ Draw | NumCards$ 4 | SubAbility$ DBBreakthroughDiscard | SpellDescription$ Draw four cards, then choose X cards in your hand and discard the rest from it.",
+        "name": "Count$ValidHand"
+       }
+      ],
+      "layout": "normal",
+      "script": "cardsfolder/b/breakthrough.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     },
+     "Bridge from Below": {
+      "card": "Bridge from Below",
+      "faces": [
+       "Bridge from Below"
+      ],
+      "findings": [
+       {
+        "detail": "resolves as a no-op",
+        "kind": "category",
+        "line": "A:SP$ PermanentNoncreature | Cost$ B B B | AILogic$ Never",
+        "name": "PermanentNoncreature"
+       },
+       {
+        "detail": "ChangesZone PresentZone$ Graveyard",
+        "kind": "trigger_param",
+        "line": "T:Mode$ ChangesZone | Origin$ Battlefield | Destination$ Graveyard | ValidCard$ Creature.!token+YouOwn | Execute$ TrigToken | IsPresent$ Card.StrictlySelf | PresentZone$ Graveyard | TriggerZones$ Graveyard | TriggerDescription$ Whenever a nontoken creature is put into your graveyard from the battlefield, if CARDNAME is in your graveyard, create a 2/2 black Zombie creature token.",
+        "name": "PresentZone"
+       },
+       {
+        "detail": "ChangesZone PresentZone$ Graveyard",
+        "kind": "trigger_param",
+        "line": "T:Mode$ ChangesZone | Origin$ Battlefield | Destination$ Graveyard | ValidCard$ Creature.OppOwn | Execute$ TrigChange | IsPresent$ Card.StrictlySelf | PresentZone$ Graveyard | TriggerZones$ Graveyard | TriggerDescription$ When a creature is put into an opponent's graveyard from the battlefield, if CARDNAME is in your graveyard, exile CARDNAME.",
+        "name": "PresentZone"
+       }
+      ],
+      "layout": "normal",
+      "script": "cardsfolder/b/bridge_from_below.txt",
+      "tokens": [
+       {
+        "present": true,
+        "script": "b_2_2_zombie"
+       }
+      ],
+      "vocab": [
+       -1
+      ]
+     },
+     "Cephalid Coliseum": {
+      "card": "Cephalid Coliseum",
+      "faces": [
+       "Cephalid Coliseum"
+      ],
+      "findings": [
+       {
+        "detail": "Draw Activation$ Threshold",
+        "kind": "ability_param",
+        "line": "A:AB$ Draw | Cost$ U T Sac<1/CARDNAME> | ValidTgts$ Player | NumCards$ 3 | Activation$ Threshold | PrecostDesc$ Threshold — | SubAbility$ DBDiscard | SpellDescription$ Target player draws three cards, then discards three cards. Activate only if there are seven or more cards in your graveyard.",
+        "name": "Draw.Activation"
+       }
+      ],
+      "layout": "normal",
+      "script": "cardsfolder/c/cephalid_coliseum.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     },
+     "Chain of Vapor": {
+      "card": "Chain of Vapor",
+      "faces": [
+       "Chain of Vapor"
+      ],
+      "findings": [
+       {
+        "detail": "UnlessCost$ Sac<1/Land> is not offered",
+        "kind": "ability_param",
+        "line": "A:SP$ ChangeZone | ValidTgts$ Permanent.nonLand | TgtPrompt$ Select target nonland permanent | Origin$ Battlefield | Destination$ Hand | SubAbility$ DBCopy | StackDescription$ SpellDescription | SpellDescription$ Return target nonland permanent to its owner's hand. Then that permanent's controller may sacrifice a land. If the player does, they may copy this spell and may choose a new target for that copy.",
+        "name": "CopySpellAbility.UnlessCost"
+       },
+       {
+        "detail": "CopySpellAbility UnlessAI$ ChainOfVapor",
+        "kind": "ability_param",
+        "line": "A:SP$ ChangeZone | ValidTgts$ Permanent.nonLand | TgtPrompt$ Select target nonland permanent | Origin$ Battlefield | Destination$ Hand | SubAbility$ DBCopy | StackDescription$ SpellDescription | SpellDescription$ Return target nonland permanent to its owner's hand. Then that permanent's controller may sacrifice a land. If the player does, they may copy this spell and may choose a new target for that copy.",
+        "name": "CopySpellAbility.UnlessAI"
+       },
+       {
+        "detail": "CopySpellAbility Controller$ TargetedController",
+        "kind": "ability_param",
+        "line": "A:SP$ ChangeZone | ValidTgts$ Permanent.nonLand | TgtPrompt$ Select target nonland permanent | Origin$ Battlefield | Destination$ Hand | SubAbility$ DBCopy | StackDescription$ SpellDescription | SpellDescription$ Return target nonland permanent to its owner's hand. Then that permanent's controller may sacrifice a land. If the player does, they may copy this spell and may choose a new target for that copy.",
+        "name": "CopySpellAbility.Controller"
+       },
+       {
+        "detail": "CopySpellAbility UnlessPayer$ TargetedController",
+        "kind": "ability_param",
+        "line": "A:SP$ ChangeZone | ValidTgts$ Permanent.nonLand | TgtPrompt$ Select target nonland permanent | Origin$ Battlefield | Destination$ Hand | SubAbility$ DBCopy | StackDescription$ SpellDescription | SpellDescription$ Return target nonland permanent to its owner's hand. Then that permanent's controller may sacrifice a land. If the player does, they may copy this spell and may choose a new target for that copy.",
+        "name": "CopySpellAbility.UnlessPayer"
+       }
+      ],
+      "layout": "normal",
+      "script": "cardsfolder/c/chain_of_vapor.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     },
+     "Dread Return": {
+      "card": "Dread Return",
+      "faces": [
+       "Dread Return"
+      ],
+      "findings": [
+       {
+        "detail": "Cost$ Sac<3/Creature>",
+        "kind": "cost",
+        "line": "K:Flashback:Sac<3/Creature>",
+        "name": "Sac"
+       }
+      ],
+      "layout": "normal",
+      "script": "cardsfolder/d/dread_return.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     },
+     "Golgari Grave-Troll": {
+      "card": "Golgari Grave-Troll",
+      "faces": [
+       "Golgari Grave-Troll"
+      ],
+      "findings": [
+       {
+        "detail": "resolves as a no-op",
+        "kind": "category",
+        "line": "A:AB$ Regenerate | Cost$ 1 SubCounter<1/P1P1> | SpellDescription$ Regenerate CARDNAME.",
+        "name": "Regenerate"
+       },
+       {
+        "detail": "Cost$ 1 SubCounter<1/P1P1>",
+        "kind": "cost",
+        "line": "A:AB$ Regenerate | Cost$ 1 SubCounter<1/P1P1> | SpellDescription$ Regenerate CARDNAME.",
+        "name": "SubCounter"
+       }
+      ],
+      "layout": "normal",
+      "script": "cardsfolder/g/golgari_grave_troll.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     },
+     "Golgari Thug": {
+      "card": "Golgari Thug",
+      "faces": [
+       "Golgari Thug"
+      ],
+      "findings": [],
+      "layout": "normal",
+      "script": "cardsfolder/g/golgari_thug.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     },
+     "Kiora's Dismissal": {
+      "card": "Kiora's Dismissal",
+      "faces": [
+       "Kiora's Dismissal"
+      ],
+      "findings": [
+       {
+        "detail": "Strive:U",
+        "kind": "keyword",
+        "line": "K:Strive:U",
+        "name": "Strive"
+       }
+      ],
+      "layout": "normal",
+      "script": "cardsfolder/k/kioras_dismissal.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     },
+     "Narcomoeba": {
+      "card": "Narcomoeba",
+      "faces": [
+       "Narcomoeba"
+      ],
+      "findings": [],
+      "layout": "normal",
+      "script": "cardsfolder/n/narcomoeba.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     },
+     "Ox of Agonas": {
+      "card": "Ox of Agonas",
+      "faces": [
+       "Ox of Agonas"
+      ],
+      "findings": [],
+      "layout": "normal",
+      "script": "cardsfolder/o/ox_of_agonas.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     },
+     "Poxwalkers": {
+      "card": "Poxwalkers",
+      "faces": [
+       "Poxwalkers"
+      ],
+      "findings": [],
+      "layout": "normal",
+      "script": "cardsfolder/p/poxwalkers.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     },
+     "Shenanigans": {
+      "card": "Shenanigans",
+      "faces": [
+       "Shenanigans"
+      ],
+      "findings": [],
+      "layout": "normal",
+      "script": "cardsfolder/s/shenanigans.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     },
+     "Stern Dismissal": {
+      "card": "Stern Dismissal",
+      "faces": [
+       "Stern Dismissal"
+      ],
+      "findings": [],
+      "layout": "normal",
+      "script": "cardsfolder/s/stern_dismissal.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     },
+     "Stinkweed Imp": {
+      "card": "Stinkweed Imp",
+      "faces": [
+       "Stinkweed Imp"
+      ],
+      "findings": [
+       {
+        "detail": "Destroy Defined$ TriggeredTargetLKICopy",
+        "kind": "ability_param",
+        "line": "T:Mode$ DamageDone | ValidSource$ Card.Self | ValidTarget$ Creature | CombatDamage$ True | TriggerZones$ Battlefield | Execute$ TrigDestroy | TriggerDescription$ Whenever CARDNAME deals combat damage to a creature, destroy that creature.",
+        "name": "Destroy.Defined"
+       },
+       {
+        "detail": "DamageDone ValidTarget$ Creature",
+        "kind": "trigger_param",
+        "line": "T:Mode$ DamageDone | ValidSource$ Card.Self | ValidTarget$ Creature | CombatDamage$ True | TriggerZones$ Battlefield | Execute$ TrigDestroy | TriggerDescription$ Whenever CARDNAME deals combat damage to a creature, destroy that creature.",
+        "name": "ValidTarget"
+       }
+      ],
+      "layout": "normal",
+      "script": "cardsfolder/s/stinkweed_imp.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     }
+    },
+    "no_script": []
+   },
+   "inputs": {
+    "deck": "880cb2b93c8b1749176440f94459e61c5648ae5cdc05a2ad27b0a4fa5c0dbb62",
+    "engine": "bf5c11e9e63dfc2c0b19ab49153f56049e248738d250dcbcd5b96ace0b1fae5c",
+    "scripts": "1fa8d34e332b9dcd06c28983093ce10eca8bd1fcb02228f54dc2b2ddf171bb40",
+    "tokens": "119135989ee4df0e56ae6d0bb9d3b166b4a23740745a2376cf7d77eb995b55e2",
+    "vocab": "55bfeea727fb789a2a98deac845bfff5ca1e5e69bef426e81181b703e040f438"
+   },
+   "result": "ok",
+   "summary": "16 new card(s), 9 with findings (16 findings), 0 without a script",
+   "time": "2026-12-07T14:50:55"
+  },
+  "provision": {
+   "detail": {
+    "fetched": [
+     "Anger",
+     "Ashen Rider",
+     "Breakthrough",
+     "Bridge from Below",
+     "Cephalid Coliseum",
+     "Chain of Vapor",
+     "Golgari Grave-Troll",
+     "Golgari Thug",
+     "Kiora's Dismissal",
+     "Ox of Agonas",
+     "Poxwalkers",
+     "Shenanigans",
+     "Stern Dismissal",
+     "Stinkweed Imp"
+    ],
+    "on_forge_master": [],
+    "tokens": [
+     "b_2_2_zombie"
+    ],
+    "tokens_fetched": [],
+    "tokens_missing": [],
+    "unobtainable": []
+   },
+   "inputs": {
+    "deck": "880cb2b93c8b1749176440f94459e61c5648ae5cdc05a2ad27b0a4fa5c0dbb62",
+    "scripts": "1fa8d34e332b9dcd06c28983093ce10eca8bd1fcb02228f54dc2b2ddf171bb40",
+    "vocab": "55bfeea727fb789a2a98deac845bfff5ca1e5e69bef426e81181b703e040f438"
+   },
+   "result": "ok",
+   "summary": "14 fetched, 0 not at the Forge pin (0 on master), 1 token(s) (0 fetched, 0 missing)",
+   "time": "2026-12-07T14:50:20"
+  },
+  "scrape": {
+   "detail": {
+    "deck": "880cb2b93c8b1749176440f94459e61c5648ae5cdc05a2ad27b0a4fa5c0dbb62"
+   },
+   "inputs": {},
+   "result": "ok",
+   "summary": "Dredge, 0.9% (combo), 60 main + 15 side",
+   "time": "2026-12-07T14:49:59"
+  }
+ }
+}

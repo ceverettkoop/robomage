@@ -1,0 +1,411 @@
+{
+ "deck": "stiflenought",
+ "location": "candidates",
+ "source": {
+  "archetype_id": 85,
+  "deck_id": 920500,
+  "deck_url": "https://mtgtop8.com/event?d=920500&f=LE",
+  "format": "LE",
+  "meta_share": 0.5,
+  "name": "Stiflenought",
+  "rank": 34,
+  "scraped": "2026-12-07",
+  "section": "control",
+  "site": "mtgtop8",
+  "url": "https://mtgtop8.com/format?f=LE&meta=39",
+  "window": "Last 2 Months"
+ },
+ "stages": {
+  "capability": {
+   "detail": {
+    "clean": [
+     "Dress Down"
+    ],
+    "mechanics": {
+     "Exile-the-card-itself costs": {
+      "cards": [
+       "Abhorrent Oculus",
+       "Curie, Emergent Intelligence"
+      ],
+      "findings": [
+       "cost:Exile",
+       "cost:ExileFromGrave"
+      ],
+      "size": "S"
+     },
+     "ability_param:ChooseCard.ChoiceZone": {
+      "cards": [
+       "Phyrexian Dreadnought"
+      ],
+      "findings": [
+       "ability_param:ChooseCard.ChoiceZone"
+      ],
+      "size": "S"
+     },
+     "ability_param:ChooseCard.MinAmount": {
+      "cards": [
+       "Phyrexian Dreadnought"
+      ],
+      "findings": [
+       "ability_param:ChooseCard.MinAmount"
+      ],
+      "size": "S"
+     },
+     "ability_param:ChooseCard.Reveal": {
+      "cards": [
+       "Phyrexian Dreadnought"
+      ],
+      "findings": [
+       "ability_param:ChooseCard.Reveal"
+      ],
+      "size": "S"
+     },
+     "ability_param:Clone.AddSVars": {
+      "cards": [
+       "Curie, Emergent Intelligence"
+      ],
+      "findings": [
+       "ability_param:Clone.AddSVars"
+      ],
+      "size": "S"
+     },
+     "ability_param:Clone.AddTriggers": {
+      "cards": [
+       "Curie, Emergent Intelligence"
+      ],
+      "findings": [
+       "ability_param:Clone.AddTriggers"
+      ],
+      "size": "S"
+     },
+     "ability_param:Clone.Defined": {
+      "cards": [
+       "Curie, Emergent Intelligence"
+      ],
+      "findings": [
+       "ability_param:Clone.Defined"
+      ],
+      "size": "S"
+     },
+     "ability_param:SacrificeAll.Defined": {
+      "cards": [
+       "Phyrexian Dreadnought"
+      ],
+      "findings": [
+       "ability_param:SacrificeAll.Defined"
+      ],
+      "size": "S"
+     },
+     "category:ManifestDread": {
+      "cards": [
+       "Abhorrent Oculus"
+      ],
+      "findings": [
+       "category:ManifestDread"
+      ],
+      "size": "M"
+     },
+     "category:PermanentCreature": {
+      "cards": [
+       "Abhorrent Oculus"
+      ],
+      "findings": [
+       "category:PermanentCreature"
+      ],
+      "size": "M"
+     },
+     "filter:!namedPhyrexian Dreadnought": {
+      "cards": [
+       "Phyrexian Dreadnought"
+      ],
+      "findings": [
+       "filter:!namedPhyrexian Dreadnought"
+      ],
+      "size": "S"
+     },
+     "svar_expr:ChosenCard$CardPower": {
+      "cards": [
+       "Phyrexian Dreadnought"
+      ],
+      "findings": [
+       "svar_expr:ChosenCard$CardPower"
+      ],
+      "size": "S"
+     },
+     "svar_expr:Count$Valid": {
+      "cards": [
+       "Phyrexian Dreadnought"
+      ],
+      "findings": [
+       "svar_expr:Count$Valid"
+      ],
+      "size": "S"
+     },
+     "trigger_param:ValidPlayer": {
+      "cards": [
+       "Abhorrent Oculus"
+      ],
+      "findings": [
+       "trigger_param:ValidPlayer"
+      ],
+      "size": "S"
+     }
+    },
+    "needs": {
+     "Abhorrent Oculus": [
+      "Exile-the-card-itself costs",
+      "category:ManifestDread",
+      "category:PermanentCreature",
+      "trigger_param:ValidPlayer"
+     ],
+     "Curie, Emergent Intelligence": [
+      "Exile-the-card-itself costs",
+      "ability_param:Clone.AddSVars",
+      "ability_param:Clone.AddTriggers",
+      "ability_param:Clone.Defined"
+     ],
+     "Phyrexian Dreadnought": [
+      "ability_param:ChooseCard.ChoiceZone",
+      "ability_param:ChooseCard.MinAmount",
+      "ability_param:ChooseCard.Reveal",
+      "ability_param:SacrificeAll.Defined",
+      "filter:!namedPhyrexian Dreadnought",
+      "svar_expr:ChosenCard$CardPower",
+      "svar_expr:Count$Valid"
+     ]
+    },
+    "new_cards": [
+     "Abhorrent Oculus",
+     "Curie, Emergent Intelligence",
+     "Dress Down",
+     "Phyrexian Dreadnought"
+    ],
+    "size_points": 18
+   },
+   "inputs": {
+    "deck": "c865090a8da1e2ac2ae1c3a2cedf1c7de346560cc2bd1b4d89aff3f2fee00004",
+    "engine": "bf5c11e9e63dfc2c0b19ab49153f56049e248738d250dcbcd5b96ace0b1fae5c",
+    "scripts": "a7c515f5e3fc370d393bdca3b1199d99ac369df2ba002ae2853ee097d28761e6",
+    "sizes": "afea8b660ea0f4ca457114c4122ab6bd6554643d2b02ce243c4211c95d6d80d7",
+    "tokens": "119135989ee4df0e56ae6d0bb9d3b166b4a23740745a2376cf7d77eb995b55e2",
+    "vocab": "55bfeea727fb789a2a98deac845bfff5ca1e5e69bef426e81181b703e040f438"
+   },
+   "result": "ok",
+   "summary": "4 new card(s): 1 clean, 3 need 14 mechanic(s) (18 points)",
+   "time": "2026-12-07T14:50:56"
+  },
+  "diff": {
+   "detail": {
+    "distinct": 31,
+    "in_vocab": 27,
+    "no_script": [],
+    "not_in_vocab": [
+     "Abhorrent Oculus",
+     "Curie, Emergent Intelligence",
+     "Dress Down",
+     "Phyrexian Dreadnought"
+    ]
+   },
+   "inputs": {
+    "deck": "c865090a8da1e2ac2ae1c3a2cedf1c7de346560cc2bd1b4d89aff3f2fee00004",
+    "scripts": "a7c515f5e3fc370d393bdca3b1199d99ac369df2ba002ae2853ee097d28761e6",
+    "vocab": "55bfeea727fb789a2a98deac845bfff5ca1e5e69bef426e81181b703e040f438"
+   },
+   "result": "ok",
+   "summary": "31 cards: 27 in vocab, 4 new (0 without a script)",
+   "time": "2026-12-07T14:50:56"
+  },
+  "parse": {
+   "detail": {
+    "cards": {
+     "Abhorrent Oculus": {
+      "card": "Abhorrent Oculus",
+      "faces": [
+       "Abhorrent Oculus"
+      ],
+      "findings": [
+       {
+        "detail": "resolves as a no-op",
+        "kind": "category",
+        "line": "A:SP$ PermanentCreature | Cost$ 2 U ExileFromGrave<6/Card>",
+        "name": "PermanentCreature"
+       },
+       {
+        "detail": "Cost$ 2 U ExileFromGrave<6/Card>",
+        "kind": "cost",
+        "line": "A:SP$ PermanentCreature | Cost$ 2 U ExileFromGrave<6/Card>",
+        "name": "ExileFromGrave"
+       },
+       {
+        "detail": "resolves as a no-op",
+        "kind": "category",
+        "line": "T:Mode$ Phase | Phase$ Upkeep | ValidPlayer$ Opponent | TriggerZones$ Battlefield | Execute$ TrigDread | TriggerDescription$ At the beginning of each opponent's upkeep, manifest dread. (Look at the top two cards of your library. Put one onto the battlefield face down as a 2/2 creature and the other into your graveyard. Turn it face up any time for its mana cost if it's a creature card.)",
+        "name": "ManifestDread"
+       },
+       {
+        "detail": "Phase ValidPlayer$ Opponent",
+        "kind": "trigger_param",
+        "line": "T:Mode$ Phase | Phase$ Upkeep | ValidPlayer$ Opponent | TriggerZones$ Battlefield | Execute$ TrigDread | TriggerDescription$ At the beginning of each opponent's upkeep, manifest dread. (Look at the top two cards of your library. Put one onto the battlefield face down as a 2/2 creature and the other into your graveyard. Turn it face up any time for its mana cost if it's a creature card.)",
+        "name": "ValidPlayer"
+       }
+      ],
+      "layout": "normal",
+      "script": "cardsfolder/a/abhorrent_oculus.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     },
+     "Curie, Emergent Intelligence": {
+      "card": "Curie, Emergent Intelligence",
+      "faces": [
+       "Curie, Emergent Intelligence"
+      ],
+      "findings": [
+       {
+        "detail": "Cost$ 1 U Exile<1/Artifact.!token+Other+Creature/select another target artifact creature>",
+        "kind": "cost",
+        "line": "A:AB$ Clone | Cost$ 1 U Exile<1/Artifact.!token+Other+Creature/select another target artifact creature> | AddTriggers$ TrigDamage | AddSVars$ TrigDamage,TrigDraw | Defined$ Exiled | SpellDescription$ NICKNAME becomes a copy of the exiled creature, except it has \"Whenever this creature deals combat damage to a player, draw cards equal to its base power.\"",
+        "name": "Exile"
+       },
+       {
+        "detail": "Clone AddTriggers$ TrigDamage",
+        "kind": "ability_param",
+        "line": "A:AB$ Clone | Cost$ 1 U Exile<1/Artifact.!token+Other+Creature/select another target artifact creature> | AddTriggers$ TrigDamage | AddSVars$ TrigDamage,TrigDraw | Defined$ Exiled | SpellDescription$ NICKNAME becomes a copy of the exiled creature, except it has \"Whenever this creature deals combat damage to a player, draw cards equal to its base power.\"",
+        "name": "Clone.AddTriggers"
+       },
+       {
+        "detail": "Clone AddSVars$ TrigDamage,TrigDraw",
+        "kind": "ability_param",
+        "line": "A:AB$ Clone | Cost$ 1 U Exile<1/Artifact.!token+Other+Creature/select another target artifact creature> | AddTriggers$ TrigDamage | AddSVars$ TrigDamage,TrigDraw | Defined$ Exiled | SpellDescription$ NICKNAME becomes a copy of the exiled creature, except it has \"Whenever this creature deals combat damage to a player, draw cards equal to its base power.\"",
+        "name": "Clone.AddSVars"
+       },
+       {
+        "detail": "Clone Defined$ Exiled",
+        "kind": "ability_param",
+        "line": "A:AB$ Clone | Cost$ 1 U Exile<1/Artifact.!token+Other+Creature/select another target artifact creature> | AddTriggers$ TrigDamage | AddSVars$ TrigDamage,TrigDraw | Defined$ Exiled | SpellDescription$ NICKNAME becomes a copy of the exiled creature, except it has \"Whenever this creature deals combat damage to a player, draw cards equal to its base power.\"",
+        "name": "Clone.Defined"
+       }
+      ],
+      "layout": "normal",
+      "script": "cardsfolder/c/curie_emergent_intelligence.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     },
+     "Dress Down": {
+      "card": "Dress Down",
+      "faces": [
+       "Dress Down"
+      ],
+      "findings": [],
+      "layout": "normal",
+      "script": "cardsfolder/d/dress_down.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     },
+     "Phyrexian Dreadnought": {
+      "card": "Phyrexian Dreadnought",
+      "faces": [
+       "Phyrexian Dreadnought"
+      ],
+      "findings": [
+       {
+        "detail": "ChooseCard MinAmount$ 0",
+        "kind": "ability_param",
+        "line": "T:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ ChooseCreatures | TriggerDescription$ When CARDNAME enters, sacrifice it unless you sacrifice any number of creatures with total power 12 or greater.",
+        "name": "ChooseCard.MinAmount"
+       },
+       {
+        "detail": "SacrificeAll Defined$ ChosenCard",
+        "kind": "ability_param",
+        "line": "T:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ ChooseCreatures | TriggerDescription$ When CARDNAME enters, sacrifice it unless you sacrifice any number of creatures with total power 12 or greater.",
+        "name": "SacrificeAll.Defined"
+       },
+       {
+        "detail": "ChooseCard ChoiceZone$ Battlefield",
+        "kind": "ability_param",
+        "line": "T:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ ChooseCreatures | TriggerDescription$ When CARDNAME enters, sacrifice it unless you sacrifice any number of creatures with total power 12 or greater.",
+        "name": "ChooseCard.ChoiceZone"
+       },
+       {
+        "detail": "ChooseCard Reveal$ True",
+        "kind": "ability_param",
+        "line": "T:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ ChooseCreatures | TriggerDescription$ When CARDNAME enters, sacrifice it unless you sacrifice any number of creatures with total power 12 or greater.",
+        "name": "ChooseCard.Reveal"
+       },
+       {
+        "detail": "Count$Valid Creature.YouCtrl+!namedPhyrexian Dreadnought",
+        "kind": "filter",
+        "line": "SVar:Y:Count$Valid Creature.YouCtrl+!namedPhyrexian Dreadnought$CardPower",
+        "name": "!namedPhyrexian Dreadnought"
+       },
+       {
+        "detail": "TotalPower = ChosenCard$CardPower",
+        "kind": "svar_expr",
+        "line": "SVar:TotalPower:ChosenCard$CardPower",
+        "name": "ChosenCard$CardPower"
+       },
+       {
+        "detail": "Y = Count$Valid Creature.YouCtrl+!namedPhyrexian Dreadnought$CardPower",
+        "kind": "svar_expr",
+        "line": "SVar:Y:Count$Valid Creature.YouCtrl+!namedPhyrexian Dreadnought$CardPower",
+        "name": "Count$Valid"
+       }
+      ],
+      "layout": "normal",
+      "script": "cardsfolder/p/phyrexian_dreadnought.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     }
+    },
+    "no_script": []
+   },
+   "inputs": {
+    "deck": "c865090a8da1e2ac2ae1c3a2cedf1c7de346560cc2bd1b4d89aff3f2fee00004",
+    "engine": "bf5c11e9e63dfc2c0b19ab49153f56049e248738d250dcbcd5b96ace0b1fae5c",
+    "scripts": "a7c515f5e3fc370d393bdca3b1199d99ac369df2ba002ae2853ee097d28761e6",
+    "tokens": "119135989ee4df0e56ae6d0bb9d3b166b4a23740745a2376cf7d77eb995b55e2",
+    "vocab": "55bfeea727fb789a2a98deac845bfff5ca1e5e69bef426e81181b703e040f438"
+   },
+   "result": "ok",
+   "summary": "4 new card(s), 3 with findings (15 findings), 0 without a script",
+   "time": "2026-12-07T14:50:56"
+  },
+  "provision": {
+   "detail": {
+    "fetched": [
+     "Curie, Emergent Intelligence",
+     "Phyrexian Dreadnought"
+    ],
+    "on_forge_master": [],
+    "tokens": [],
+    "tokens_fetched": [],
+    "tokens_missing": [],
+    "unobtainable": []
+   },
+   "inputs": {
+    "deck": "c865090a8da1e2ac2ae1c3a2cedf1c7de346560cc2bd1b4d89aff3f2fee00004",
+    "scripts": "a7c515f5e3fc370d393bdca3b1199d99ac369df2ba002ae2853ee097d28761e6",
+    "vocab": "55bfeea727fb789a2a98deac845bfff5ca1e5e69bef426e81181b703e040f438"
+   },
+   "result": "ok",
+   "summary": "2 fetched, 0 not at the Forge pin (0 on master), 0 token(s) (0 fetched, 0 missing)",
+   "time": "2026-12-07T14:50:50"
+  },
+  "scrape": {
+   "detail": {
+    "deck": "c865090a8da1e2ac2ae1c3a2cedf1c7de346560cc2bd1b4d89aff3f2fee00004"
+   },
+   "inputs": {},
+   "result": "ok",
+   "summary": "Stiflenought, 0.5% (control), 60 main + 15 side",
+   "time": "2026-12-07T14:49:59"
+  }
+ }
+}

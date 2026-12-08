@@ -1,0 +1,522 @@
+{
+ "deck": "maverick_2612",
+ "location": "candidates",
+ "source": {
+  "archetype_id": 128,
+  "deck_id": 920423,
+  "deck_url": "https://mtgtop8.com/event?d=920423&f=LE",
+  "format": "LE",
+  "meta_share": 1.0,
+  "name": "Maverick",
+  "rank": 22,
+  "scraped": "2026-12-07",
+  "section": "aggro",
+  "site": "mtgtop8",
+  "url": "https://mtgtop8.com/format?f=LE&meta=39",
+  "window": "Last 2 Months"
+ },
+ "stages": {
+  "capability": {
+   "detail": {
+    "clean": [
+     "Eumidian Hatchery",
+     "Origin of Metalbending",
+     "Salt Vampire",
+     "Snow-Covered Forest",
+     "Snow-Covered Swamp",
+     "Sphere of Annihilation"
+    ],
+    "mechanics": {
+     "Agatha's Soul Cauldron": {
+      "cards": [
+       "Ruinous Waterbending"
+      ],
+      "findings": [
+       "static_param:ValidSA"
+      ],
+      "size": "L"
+     },
+     "Hogaak casting": {
+      "cards": [
+       "Ruinous Waterbending"
+      ],
+      "findings": [
+       "static_param:EffectZone"
+      ],
+      "size": "L"
+     },
+     "ability_param:ChangeZone.ConditionDefined": {
+      "cards": [
+       "Desperate Plea"
+      ],
+      "findings": [
+       "ability_param:ChangeZone.ConditionDefined"
+      ],
+      "size": "S"
+     },
+     "ability_param:Draw.UnlessCost": {
+      "cards": [
+       "Witherbloom Charm"
+      ],
+      "findings": [
+       "ability_param:Draw.UnlessCost"
+      ],
+      "size": "S"
+     },
+     "ability_param:Effect.Condition": {
+      "cards": [
+       "Ruinous Waterbending"
+      ],
+      "findings": [
+       "ability_param:Effect.Condition"
+      ],
+      "size": "S"
+     },
+     "ability_param:Effect.ConditionOptionalPaid": {
+      "cards": [
+       "Ruinous Waterbending"
+      ],
+      "findings": [
+       "ability_param:Effect.ConditionOptionalPaid"
+      ],
+      "size": "S"
+     },
+     "category:Learn": {
+      "cards": [
+       "Eyetwitch"
+      ],
+      "findings": [
+       "category:Learn"
+      ],
+      "size": "M"
+     },
+     "filter:Targeted": {
+      "cards": [
+       "Legion's End"
+      ],
+      "findings": [
+       "filter:Targeted"
+      ],
+      "size": "S"
+     },
+     "static_mode:OptionalCost": {
+      "cards": [
+       "Ruinous Waterbending"
+      ],
+      "findings": [
+       "static_mode:OptionalCost"
+      ],
+      "size": "M"
+     },
+     "static_param:Cost": {
+      "cards": [
+       "Ruinous Waterbending"
+      ],
+      "findings": [
+       "static_param:Cost"
+      ],
+      "size": "S"
+     },
+     "svar_expr:Count$Valid": {
+      "cards": [
+       "Flare of Malice"
+      ],
+      "findings": [
+       "svar_expr:Count$Valid"
+      ],
+      "size": "S"
+     },
+     "svar_expr:Sacrificed$CardPower": {
+      "cards": [
+       "Desperate Plea"
+      ],
+      "findings": [
+       "svar_expr:Sacrificed$CardPower"
+      ],
+      "size": "S"
+     }
+    },
+    "needs": {
+     "Desperate Plea": [
+      "ability_param:ChangeZone.ConditionDefined",
+      "svar_expr:Sacrificed$CardPower"
+     ],
+     "Eyetwitch": [
+      "category:Learn"
+     ],
+     "Flare of Malice": [
+      "svar_expr:Count$Valid"
+     ],
+     "Legion's End": [
+      "filter:Targeted"
+     ],
+     "Ruinous Waterbending": [
+      "Agatha's Soul Cauldron",
+      "Hogaak casting",
+      "ability_param:Effect.Condition",
+      "ability_param:Effect.ConditionOptionalPaid",
+      "static_mode:OptionalCost",
+      "static_param:Cost"
+     ],
+     "Witherbloom Charm": [
+      "ability_param:Draw.UnlessCost"
+     ]
+    },
+    "new_cards": [
+     "Desperate Plea",
+     "Eumidian Hatchery",
+     "Eyetwitch",
+     "Flare of Malice",
+     "Legion's End",
+     "Origin of Metalbending",
+     "Ruinous Waterbending",
+     "Salt Vampire",
+     "Snow-Covered Forest",
+     "Snow-Covered Swamp",
+     "Sphere of Annihilation",
+     "Witherbloom Charm"
+    ],
+    "size_points": 30
+   },
+   "inputs": {
+    "deck": "26823893d5510c329e1740c78ef1a46c945f46721bd359a83d2c65884e802e7d",
+    "engine": "bf5c11e9e63dfc2c0b19ab49153f56049e248738d250dcbcd5b96ace0b1fae5c",
+    "scripts": "fa58fb1fe6c54c4123d3b063af3bc27e21d8c4dfef2f8b1970e44c2a35ec9458",
+    "sizes": "afea8b660ea0f4ca457114c4122ab6bd6554643d2b02ce243c4211c95d6d80d7",
+    "tokens": "119135989ee4df0e56ae6d0bb9d3b166b4a23740745a2376cf7d77eb995b55e2",
+    "vocab": "55bfeea727fb789a2a98deac845bfff5ca1e5e69bef426e81181b703e040f438"
+   },
+   "result": "ok",
+   "summary": "12 new card(s): 6 clean, 6 need 12 mechanic(s) (30 points)",
+   "time": "2026-12-07T14:50:56"
+  },
+  "diff": {
+   "detail": {
+    "distinct": 42,
+    "in_vocab": 30,
+    "no_script": [],
+    "not_in_vocab": [
+     "Desperate Plea",
+     "Eumidian Hatchery",
+     "Eyetwitch",
+     "Flare of Malice",
+     "Legion's End",
+     "Origin of Metalbending",
+     "Ruinous Waterbending",
+     "Salt Vampire",
+     "Snow-Covered Forest",
+     "Snow-Covered Swamp",
+     "Sphere of Annihilation",
+     "Witherbloom Charm"
+    ]
+   },
+   "inputs": {
+    "deck": "26823893d5510c329e1740c78ef1a46c945f46721bd359a83d2c65884e802e7d",
+    "scripts": "fa58fb1fe6c54c4123d3b063af3bc27e21d8c4dfef2f8b1970e44c2a35ec9458",
+    "vocab": "55bfeea727fb789a2a98deac845bfff5ca1e5e69bef426e81181b703e040f438"
+   },
+   "result": "ok",
+   "summary": "42 cards: 30 in vocab, 12 new (0 without a script)",
+   "time": "2026-12-07T14:50:55"
+  },
+  "parse": {
+   "detail": {
+    "cards": {
+     "Desperate Plea": {
+      "card": "Desperate Plea",
+      "faces": [
+       "Desperate Plea"
+      ],
+      "findings": [
+       {
+        "detail": "ChangeZone ConditionDefined$ ThisTargetedCard",
+        "kind": "ability_param",
+        "line": "A:SP$ Charm | Cost$ 1 B Sac<1/Creature> | MinCharmNum$ 1 | CharmNum$ 2 | Choices$ DBChangeZone,DBDestroy",
+        "name": "ChangeZone.ConditionDefined"
+       },
+       {
+        "detail": "X = Sacrificed$CardPower",
+        "kind": "svar_expr",
+        "line": "SVar:X:Sacrificed$CardPower",
+        "name": "Sacrificed$CardPower"
+       }
+      ],
+      "layout": "normal",
+      "script": "cardsfolder/d/desperate_plea.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     },
+     "Eumidian Hatchery": {
+      "card": "Eumidian Hatchery",
+      "faces": [
+       "Eumidian Hatchery"
+      ],
+      "findings": [],
+      "layout": "normal",
+      "script": "cardsfolder/e/eumidian_hatchery.txt",
+      "tokens": [
+       {
+        "present": true,
+        "script": "b_1_1_insect_flying"
+       }
+      ],
+      "vocab": [
+       -1
+      ]
+     },
+     "Eyetwitch": {
+      "card": "Eyetwitch",
+      "faces": [
+       "Eyetwitch"
+      ],
+      "findings": [
+       {
+        "detail": "resolves as a no-op",
+        "kind": "category",
+        "line": "T:Mode$ ChangesZone | Origin$ Battlefield | Destination$ Graveyard | ValidCard$ Card.Self | Execute$ TrigLearn | TriggerDescription$ When CARDNAME dies, learn. (You may reveal a Lesson card you own from outside the game and put it into your hand, or discard a card to draw a card.)",
+        "name": "Learn"
+       }
+      ],
+      "layout": "normal",
+      "script": "cardsfolder/e/eyetwitch.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     },
+     "Flare of Malice": {
+      "card": "Flare of Malice",
+      "faces": [
+       "Flare of Malice"
+      ],
+      "findings": [
+       {
+        "detail": "X = Count$Valid Creature.RememberedPlayerCtrl,Planeswalker.RememberedPlayerCtrl$GreatestCardManaCost",
+        "kind": "svar_expr",
+        "line": "SVar:X:Count$Valid Creature.RememberedPlayerCtrl,Planeswalker.RememberedPlayerCtrl$GreatestCardManaCost",
+        "name": "Count$Valid"
+       }
+      ],
+      "layout": "normal",
+      "script": "cardsfolder/f/flare_of_malice.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     },
+     "Legion's End": {
+      "card": "Legion's End",
+      "faces": [
+       "Legion's End"
+      ],
+      "findings": [
+       {
+        "detail": "ChangeType$ Targeted.sameName",
+        "kind": "filter",
+        "line": "SVar:DBChangeZoneAll:DB$ ChangeZoneAll | Defined$ TargetedController | ChangeType$ Targeted.sameName | Origin$ Graveyard,Hand | Destination$ Exile | StackDescription$ None",
+        "name": "Targeted"
+       }
+      ],
+      "layout": "normal",
+      "script": "cardsfolder/l/legions_end.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     },
+     "Origin of Metalbending": {
+      "card": "Origin of Metalbending",
+      "faces": [
+       "Origin of Metalbending"
+      ],
+      "findings": [],
+      "layout": "normal",
+      "script": "cardsfolder/o/origin_of_metalbending.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     },
+     "Ruinous Waterbending": {
+      "card": "Ruinous Waterbending",
+      "faces": [
+       "Ruinous Waterbending"
+      ],
+      "findings": [
+       {
+        "detail": "Effect Condition$ OptionalCost",
+        "kind": "ability_param",
+        "line": "A:SP$ PumpAll | ValidCards$ Creature | NumAtt$ -2 | NumDef$ -2 | IsCurse$ True | SubAbility$ DBEffect | SpellDescription$ All creatures get -2/-2 until end of turn. If this spell's additional cost was paid, whenever a creature dies this turn, you gain 1 life.",
+        "name": "Effect.Condition"
+       },
+       {
+        "detail": "Effect ConditionOptionalPaid$ True",
+        "kind": "ability_param",
+        "line": "A:SP$ PumpAll | ValidCards$ Creature | NumAtt$ -2 | NumDef$ -2 | IsCurse$ True | SubAbility$ DBEffect | SpellDescription$ All creatures get -2/-2 until end of turn. If this spell's additional cost was paid, whenever a creature dies this turn, you gain 1 life.",
+        "name": "Effect.ConditionOptionalPaid"
+       },
+       {
+        "detail": "OptionalCost ValidSA$ Spell",
+        "kind": "static_param",
+        "line": "S:Mode$ OptionalCost | EffectZone$ All | ValidCard$ Card.Self | ValidSA$ Spell | Cost$ Waterbend<4> | Description$ As an additional cost to cast this spell, you may waterbend {4}. (While paying a waterbend cost, you can tap your artifacts and creatures to help. Each one pays for {1}.)",
+        "name": "ValidSA"
+       },
+       {
+        "detail": "OptionalCost Cost$ Waterbend<4>",
+        "kind": "static_param",
+        "line": "S:Mode$ OptionalCost | EffectZone$ All | ValidCard$ Card.Self | ValidSA$ Spell | Cost$ Waterbend<4> | Description$ As an additional cost to cast this spell, you may waterbend {4}. (While paying a waterbend cost, you can tap your artifacts and creatures to help. Each one pays for {1}.)",
+        "name": "Cost"
+       },
+       {
+        "detail": "the engine applies no such static",
+        "kind": "static_mode",
+        "line": "S:Mode$ OptionalCost | EffectZone$ All | ValidCard$ Card.Self | ValidSA$ Spell | Cost$ Waterbend<4> | Description$ As an additional cost to cast this spell, you may waterbend {4}. (While paying a waterbend cost, you can tap your artifacts and creatures to help. Each one pays for {1}.)",
+        "name": "OptionalCost"
+       },
+       {
+        "detail": "OptionalCost EffectZone$ All",
+        "kind": "static_param",
+        "line": "S:Mode$ OptionalCost | EffectZone$ All | ValidCard$ Card.Self | ValidSA$ Spell | Cost$ Waterbend<4> | Description$ As an additional cost to cast this spell, you may waterbend {4}. (While paying a waterbend cost, you can tap your artifacts and creatures to help. Each one pays for {1}.)",
+        "name": "EffectZone"
+       }
+      ],
+      "layout": "normal",
+      "script": "cardsfolder/r/ruinous_waterbending.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     },
+     "Salt Vampire": {
+      "card": "Salt Vampire",
+      "faces": [
+       "Salt Vampire"
+      ],
+      "findings": [],
+      "layout": "normal",
+      "script": "cardsfolder/s/salt_vampire.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     },
+     "Snow-Covered Forest": {
+      "card": "Snow-Covered Forest",
+      "faces": [
+       "Snow-Covered Forest"
+      ],
+      "findings": [],
+      "layout": "normal",
+      "script": "cardsfolder/s/snow_covered_forest.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     },
+     "Snow-Covered Swamp": {
+      "card": "Snow-Covered Swamp",
+      "faces": [
+       "Snow-Covered Swamp"
+      ],
+      "findings": [],
+      "layout": "normal",
+      "script": "cardsfolder/s/snow_covered_swamp.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     },
+     "Sphere of Annihilation": {
+      "card": "Sphere of Annihilation",
+      "faces": [
+       "Sphere of Annihilation"
+      ],
+      "findings": [],
+      "layout": "normal",
+      "script": "cardsfolder/s/sphere_of_annihilation.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     },
+     "Witherbloom Charm": {
+      "card": "Witherbloom Charm",
+      "faces": [
+       "Witherbloom Charm"
+      ],
+      "findings": [
+       {
+        "detail": "UnlessCost$ Sac<1/Permanent> is not offered",
+        "kind": "ability_param",
+        "line": "A:SP$ Charm | Choices$ DBDraw,DBGainLife,DBDestroy",
+        "name": "Draw.UnlessCost"
+       }
+      ],
+      "layout": "normal",
+      "script": "cardsfolder/w/witherbloom_charm.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     }
+    },
+    "no_script": []
+   },
+   "inputs": {
+    "deck": "26823893d5510c329e1740c78ef1a46c945f46721bd359a83d2c65884e802e7d",
+    "engine": "bf5c11e9e63dfc2c0b19ab49153f56049e248738d250dcbcd5b96ace0b1fae5c",
+    "scripts": "fa58fb1fe6c54c4123d3b063af3bc27e21d8c4dfef2f8b1970e44c2a35ec9458",
+    "tokens": "119135989ee4df0e56ae6d0bb9d3b166b4a23740745a2376cf7d77eb995b55e2",
+    "vocab": "55bfeea727fb789a2a98deac845bfff5ca1e5e69bef426e81181b703e040f438"
+   },
+   "result": "ok",
+   "summary": "12 new card(s), 6 with findings (12 findings), 0 without a script",
+   "time": "2026-12-07T14:50:55"
+  },
+  "provision": {
+   "detail": {
+    "fetched": [
+     "Desperate Plea",
+     "Eumidian Hatchery",
+     "Eyetwitch",
+     "Flare of Malice",
+     "Legion's End",
+     "Origin of Metalbending",
+     "Ruinous Waterbending",
+     "Salt Vampire",
+     "Snow-Covered Swamp",
+     "Sphere of Annihilation",
+     "Witherbloom Charm"
+    ],
+    "on_forge_master": [],
+    "tokens": [
+     "b_1_1_insect_flying"
+    ],
+    "tokens_fetched": [
+     "b_1_1_insect_flying"
+    ],
+    "tokens_missing": [],
+    "unobtainable": []
+   },
+   "inputs": {
+    "deck": "26823893d5510c329e1740c78ef1a46c945f46721bd359a83d2c65884e802e7d",
+    "scripts": "fa58fb1fe6c54c4123d3b063af3bc27e21d8c4dfef2f8b1970e44c2a35ec9458",
+    "vocab": "55bfeea727fb789a2a98deac845bfff5ca1e5e69bef426e81181b703e040f438"
+   },
+   "result": "ok",
+   "summary": "11 fetched, 0 not at the Forge pin (0 on master), 1 token(s) (1 fetched, 0 missing)",
+   "time": "2026-12-07T14:50:36"
+  },
+  "scrape": {
+   "detail": {
+    "deck": "26823893d5510c329e1740c78ef1a46c945f46721bd359a83d2c65884e802e7d"
+   },
+   "inputs": {},
+   "result": "ok",
+   "summary": "Maverick, 1.0% (aggro), 60 main + 15 side",
+   "time": "2026-12-07T14:49:59"
+  }
+ }
+}

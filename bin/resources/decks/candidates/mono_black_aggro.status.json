@@ -1,0 +1,204 @@
+{
+ "deck": "mono_black_aggro",
+ "location": "candidates",
+ "source": {
+  "archetype_id": 237,
+  "deck_id": 920513,
+  "deck_url": "https://mtgtop8.com/event?d=920513&f=LE",
+  "format": "LE",
+  "meta_share": 0.7,
+  "name": "Mono Black Aggro",
+  "rank": 29,
+  "scraped": "2026-12-07",
+  "section": "aggro",
+  "site": "mtgtop8",
+  "url": "https://mtgtop8.com/format?f=LE&meta=39",
+  "window": "Last 2 Months"
+ },
+ "stages": {
+  "capability": {
+   "detail": {
+    "clean": [],
+    "mechanics": {
+     "ability_param:Effect.ForgetOnCast": {
+      "cards": [
+       "Mutated Cultist"
+      ],
+      "findings": [
+       "ability_param:Effect.ForgetOnCast"
+      ],
+      "size": "S"
+     },
+     "ability_param:Effect.SetChosenNumber": {
+      "cards": [
+       "Mutated Cultist"
+      ],
+      "findings": [
+       "ability_param:Effect.SetChosenNumber"
+      ],
+      "size": "S"
+     },
+     "ability_param:RemoveCounter.RememberAmount": {
+      "cards": [
+       "Mutated Cultist"
+      ],
+      "findings": [
+       "ability_param:RemoveCounter.RememberAmount"
+      ],
+      "size": "S"
+     },
+     "static_form:Effect.ReduceCost": {
+      "cards": [
+       "Mutated Cultist"
+      ],
+      "findings": [
+       "static_form:Effect.ReduceCost"
+      ],
+      "size": "S"
+     },
+     "svar_expr:Count$RememberedNumber": {
+      "cards": [
+       "Mutated Cultist"
+      ],
+      "findings": [
+       "svar_expr:Count$RememberedNumber"
+      ],
+      "size": "S"
+     }
+    },
+    "needs": {
+     "Mutated Cultist": [
+      "ability_param:Effect.ForgetOnCast",
+      "ability_param:Effect.SetChosenNumber",
+      "ability_param:RemoveCounter.RememberAmount",
+      "static_form:Effect.ReduceCost",
+      "svar_expr:Count$RememberedNumber"
+     ]
+    },
+    "new_cards": [
+     "Mutated Cultist"
+    ],
+    "size_points": 5
+   },
+   "inputs": {
+    "deck": "a4698ca5432b317472b7bd76ecb43242df3a19694d56f04cc3ff94b4bed08058",
+    "engine": "bf5c11e9e63dfc2c0b19ab49153f56049e248738d250dcbcd5b96ace0b1fae5c",
+    "scripts": "75931283d1808f2c916bb997568988d12b16a9051504af1b384978be9e322ceb",
+    "sizes": "afea8b660ea0f4ca457114c4122ab6bd6554643d2b02ce243c4211c95d6d80d7",
+    "tokens": "119135989ee4df0e56ae6d0bb9d3b166b4a23740745a2376cf7d77eb995b55e2",
+    "vocab": "55bfeea727fb789a2a98deac845bfff5ca1e5e69bef426e81181b703e040f438"
+   },
+   "result": "ok",
+   "summary": "1 new card(s): 0 clean, 1 need 5 mechanic(s) (5 points)",
+   "time": "2026-12-07T14:50:56"
+  },
+  "diff": {
+   "detail": {
+    "distinct": 25,
+    "in_vocab": 24,
+    "no_script": [],
+    "not_in_vocab": [
+     "Mutated Cultist"
+    ]
+   },
+   "inputs": {
+    "deck": "a4698ca5432b317472b7bd76ecb43242df3a19694d56f04cc3ff94b4bed08058",
+    "scripts": "75931283d1808f2c916bb997568988d12b16a9051504af1b384978be9e322ceb",
+    "vocab": "55bfeea727fb789a2a98deac845bfff5ca1e5e69bef426e81181b703e040f438"
+   },
+   "result": "ok",
+   "summary": "25 cards: 24 in vocab, 1 new (0 without a script)",
+   "time": "2026-12-07T14:50:55"
+  },
+  "parse": {
+   "detail": {
+    "cards": {
+     "Mutated Cultist": {
+      "card": "Mutated Cultist",
+      "faces": [
+       "Mutated Cultist"
+      ],
+      "findings": [
+       {
+        "detail": "RemoveCounter RememberAmount$ True",
+        "kind": "ability_param",
+        "line": "T:Mode$ SpellCast | ValidCard$ Card.Self | Execute$ TrigRemove | TriggerDescription$ When you cast this spell, remove all counters from up to one target permanent or opponent. The next spell you cast this turn costs {1} less to cast for each counter removed this way.",
+        "name": "RemoveCounter.RememberAmount"
+       },
+       {
+        "detail": "Effect ForgetOnCast$ Card.YouCtrl",
+        "kind": "ability_param",
+        "line": "T:Mode$ SpellCast | ValidCard$ Card.Self | Execute$ TrigRemove | TriggerDescription$ When you cast this spell, remove all counters from up to one target permanent or opponent. The next spell you cast this turn costs {1} less to cast for each counter removed this way.",
+        "name": "Effect.ForgetOnCast"
+       },
+       {
+        "detail": "Effect SetChosenNumber$ X",
+        "kind": "ability_param",
+        "line": "T:Mode$ SpellCast | ValidCard$ Card.Self | Execute$ TrigRemove | TriggerDescription$ When you cast this spell, remove all counters from up to one target permanent or opponent. The next spell you cast this turn costs {1} less to cast for each counter removed this way.",
+        "name": "Effect.SetChosenNumber"
+       },
+       {
+        "detail": "Mode$ ReduceCost | Type$ Spell | Activator$ You | Amount$ Count$ChosenNumber | Description$ The next spell you cast this turn costs {1} less to cast for each counter removed this way.",
+        "kind": "static_form",
+        "line": "T:Mode$ SpellCast | ValidCard$ Card.Self | Execute$ TrigRemove | TriggerDescription$ When you cast this spell, remove all counters from up to one target permanent or opponent. The next spell you cast this turn costs {1} less to cast for each counter removed this way.",
+        "name": "Effect.ReduceCost"
+       },
+       {
+        "detail": "X = Count$RememberedNumber",
+        "kind": "svar_expr",
+        "line": "SVar:X:Count$RememberedNumber",
+        "name": "Count$RememberedNumber"
+       }
+      ],
+      "layout": "normal",
+      "script": "cardsfolder/m/mutated_cultist.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     }
+    },
+    "no_script": []
+   },
+   "inputs": {
+    "deck": "a4698ca5432b317472b7bd76ecb43242df3a19694d56f04cc3ff94b4bed08058",
+    "engine": "bf5c11e9e63dfc2c0b19ab49153f56049e248738d250dcbcd5b96ace0b1fae5c",
+    "scripts": "75931283d1808f2c916bb997568988d12b16a9051504af1b384978be9e322ceb",
+    "tokens": "119135989ee4df0e56ae6d0bb9d3b166b4a23740745a2376cf7d77eb995b55e2",
+    "vocab": "55bfeea727fb789a2a98deac845bfff5ca1e5e69bef426e81181b703e040f438"
+   },
+   "result": "ok",
+   "summary": "1 new card(s), 1 with findings (5 findings), 0 without a script",
+   "time": "2026-12-07T14:50:55"
+  },
+  "provision": {
+   "detail": {
+    "fetched": [
+     "Mutated Cultist"
+    ],
+    "on_forge_master": [],
+    "tokens": [],
+    "tokens_fetched": [],
+    "tokens_missing": [],
+    "unobtainable": []
+   },
+   "inputs": {
+    "deck": "a4698ca5432b317472b7bd76ecb43242df3a19694d56f04cc3ff94b4bed08058",
+    "scripts": "75931283d1808f2c916bb997568988d12b16a9051504af1b384978be9e322ceb",
+    "vocab": "55bfeea727fb789a2a98deac845bfff5ca1e5e69bef426e81181b703e040f438"
+   },
+   "result": "ok",
+   "summary": "1 fetched, 0 not at the Forge pin (0 on master), 0 token(s) (0 fetched, 0 missing)",
+   "time": "2026-12-07T14:50:43"
+  },
+  "scrape": {
+   "detail": {
+    "deck": "a4698ca5432b317472b7bd76ecb43242df3a19694d56f04cc3ff94b4bed08058"
+   },
+   "inputs": {},
+   "result": "ok",
+   "summary": "Mono Black Aggro, 0.7% (aggro), 60 main + 15 side",
+   "time": "2026-12-07T14:49:59"
+  }
+ }
+}

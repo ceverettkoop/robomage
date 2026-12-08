@@ -1,0 +1,305 @@
+{
+ "deck": "pox",
+ "location": "candidates",
+ "source": {
+  "archetype_id": 88,
+  "deck_id": 920830,
+  "deck_url": "https://mtgtop8.com/event?d=920830&f=LE",
+  "format": "LE",
+  "meta_share": 0.4,
+  "name": "Pox",
+  "rank": 38,
+  "scraped": "2026-12-07",
+  "section": "control",
+  "site": "mtgtop8",
+  "url": "https://mtgtop8.com/format?f=LE&meta=39",
+  "window": "Last 2 Months"
+ },
+ "stages": {
+  "capability": {
+   "detail": {
+    "clean": [
+     "Eumidian Hatchery"
+    ],
+    "mechanics": {
+     "Opponent's-draw replacement (Hullbreacher)": {
+      "cards": [
+       "Chains of Mephistopheles"
+      ],
+      "findings": [
+       "replacement:Draw"
+      ],
+      "size": "M"
+     },
+     "ability_param:Draw.UnlessCost": {
+      "cards": [
+       "Witherbloom Charm"
+      ],
+      "findings": [
+       "ability_param:Draw.UnlessCost"
+      ],
+      "size": "S"
+     },
+     "ability_param:LoseLife.AILifeThreshold": {
+      "cards": [
+       "Smallpox"
+      ],
+      "findings": [
+       "ability_param:LoseLife.AILifeThreshold"
+      ],
+      "size": "S"
+     },
+     "ability_param:LoseLife.Defined": {
+      "cards": [
+       "Smallpox"
+      ],
+      "findings": [
+       "ability_param:LoseLife.Defined"
+      ],
+      "size": "S"
+     },
+     "ability_param:Sacrifice.Defined": {
+      "cards": [
+       "Smallpox"
+      ],
+      "findings": [
+       "ability_param:Sacrifice.Defined"
+      ],
+      "size": "S"
+     },
+     "trigger_param:NoColoredMana": {
+      "cards": [
+       "Void Mirror"
+      ],
+      "findings": [
+       "trigger_param:NoColoredMana"
+      ],
+      "size": "S"
+     }
+    },
+    "needs": {
+     "Chains of Mephistopheles": [
+      "Opponent's-draw replacement (Hullbreacher)"
+     ],
+     "Smallpox": [
+      "ability_param:LoseLife.AILifeThreshold",
+      "ability_param:LoseLife.Defined",
+      "ability_param:Sacrifice.Defined"
+     ],
+     "Void Mirror": [
+      "trigger_param:NoColoredMana"
+     ],
+     "Witherbloom Charm": [
+      "ability_param:Draw.UnlessCost"
+     ]
+    },
+    "new_cards": [
+     "Chains of Mephistopheles",
+     "Eumidian Hatchery",
+     "Smallpox",
+     "Void Mirror",
+     "Witherbloom Charm"
+    ],
+    "size_points": 8
+   },
+   "inputs": {
+    "deck": "c5120fb01e59f2ca4b5c49bf162cc33e5771296b11250d1ac2a5954f18dcef9c",
+    "engine": "bf5c11e9e63dfc2c0b19ab49153f56049e248738d250dcbcd5b96ace0b1fae5c",
+    "scripts": "88716b61d9ce925e379def7846a75cdcbd549921e3cce82a234c66f509cd2712",
+    "sizes": "afea8b660ea0f4ca457114c4122ab6bd6554643d2b02ce243c4211c95d6d80d7",
+    "tokens": "119135989ee4df0e56ae6d0bb9d3b166b4a23740745a2376cf7d77eb995b55e2",
+    "vocab": "55bfeea727fb789a2a98deac845bfff5ca1e5e69bef426e81181b703e040f438"
+   },
+   "result": "ok",
+   "summary": "5 new card(s): 1 clean, 4 need 6 mechanic(s) (8 points)",
+   "time": "2026-12-07T14:50:56"
+  },
+  "diff": {
+   "detail": {
+    "distinct": 35,
+    "in_vocab": 30,
+    "no_script": [],
+    "not_in_vocab": [
+     "Chains of Mephistopheles",
+     "Eumidian Hatchery",
+     "Smallpox",
+     "Void Mirror",
+     "Witherbloom Charm"
+    ]
+   },
+   "inputs": {
+    "deck": "c5120fb01e59f2ca4b5c49bf162cc33e5771296b11250d1ac2a5954f18dcef9c",
+    "scripts": "88716b61d9ce925e379def7846a75cdcbd549921e3cce82a234c66f509cd2712",
+    "vocab": "55bfeea727fb789a2a98deac845bfff5ca1e5e69bef426e81181b703e040f438"
+   },
+   "result": "ok",
+   "summary": "35 cards: 30 in vocab, 5 new (0 without a script)",
+   "time": "2026-12-07T14:50:56"
+  },
+  "parse": {
+   "detail": {
+    "cards": {
+     "Chains of Mephistopheles": {
+      "card": "Chains of Mephistopheles",
+      "faces": [
+       "Chains of Mephistopheles"
+      ],
+      "findings": [
+       {
+        "detail": "yields no replacement",
+        "kind": "replacement",
+        "line": "R:Event$ Draw | ActiveZones$ Battlefield | ValidPlayer$ Player | ReplaceWith$ DiscardOne | NotFirstCardInDrawStep$ True | Description$ If a player would draw a card except the first one they draw in each of their draw steps, that player discards a card instead. If the player discards a card this way, they draw a card. If the player doesn't discard a card this way, they mill a card.",
+        "name": "Draw"
+       }
+      ],
+      "layout": "normal",
+      "script": "cardsfolder/c/chains_of_mephistopheles.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     },
+     "Eumidian Hatchery": {
+      "card": "Eumidian Hatchery",
+      "faces": [
+       "Eumidian Hatchery"
+      ],
+      "findings": [],
+      "layout": "normal",
+      "script": "cardsfolder/e/eumidian_hatchery.txt",
+      "tokens": [
+       {
+        "present": true,
+        "script": "b_1_1_insect_flying"
+       }
+      ],
+      "vocab": [
+       -1
+      ]
+     },
+     "Smallpox": {
+      "card": "Smallpox",
+      "faces": [
+       "Smallpox"
+      ],
+      "findings": [
+       {
+        "detail": "LoseLife AILifeThreshold$ 1",
+        "kind": "ability_param",
+        "line": "A:SP$ LoseLife | Defined$ Player | LifeAmount$ 1 | AILifeThreshold$ 1 | SpellDescription$ Each player loses 1 life, discards a card, sacrifices a creature, then sacrifices a land. | SubAbility$ DBDiscard",
+        "name": "LoseLife.AILifeThreshold"
+       },
+       {
+        "detail": "Sacrifice Defined$ Player",
+        "kind": "ability_param",
+        "line": "A:SP$ LoseLife | Defined$ Player | LifeAmount$ 1 | AILifeThreshold$ 1 | SpellDescription$ Each player loses 1 life, discards a card, sacrifices a creature, then sacrifices a land. | SubAbility$ DBDiscard",
+        "name": "Sacrifice.Defined"
+       },
+       {
+        "detail": "Sacrifice Defined$ Player",
+        "kind": "ability_param",
+        "line": "A:SP$ LoseLife | Defined$ Player | LifeAmount$ 1 | AILifeThreshold$ 1 | SpellDescription$ Each player loses 1 life, discards a card, sacrifices a creature, then sacrifices a land. | SubAbility$ DBDiscard",
+        "name": "Sacrifice.Defined"
+       },
+       {
+        "detail": "LoseLife Defined$ Player",
+        "kind": "ability_param",
+        "line": "A:SP$ LoseLife | Defined$ Player | LifeAmount$ 1 | AILifeThreshold$ 1 | SpellDescription$ Each player loses 1 life, discards a card, sacrifices a creature, then sacrifices a land. | SubAbility$ DBDiscard",
+        "name": "LoseLife.Defined"
+       }
+      ],
+      "layout": "normal",
+      "script": "cardsfolder/s/smallpox.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     },
+     "Void Mirror": {
+      "card": "Void Mirror",
+      "faces": [
+       "Void Mirror"
+      ],
+      "findings": [
+       {
+        "detail": "SpellCast NoColoredMana$ True",
+        "kind": "trigger_param",
+        "line": "T:Mode$ SpellCast | ValidCard$ Card | ValidActivatingPlayer$ Player | TriggerZones$ Battlefield | Execute$ TrigCounter | NoColoredMana$ True | TriggerDescription$ Whenever a player casts a spell, if no colored mana was spent to cast it, counter that spell.",
+        "name": "NoColoredMana"
+       }
+      ],
+      "layout": "normal",
+      "script": "cardsfolder/v/void_mirror.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     },
+     "Witherbloom Charm": {
+      "card": "Witherbloom Charm",
+      "faces": [
+       "Witherbloom Charm"
+      ],
+      "findings": [
+       {
+        "detail": "UnlessCost$ Sac<1/Permanent> is not offered",
+        "kind": "ability_param",
+        "line": "A:SP$ Charm | Choices$ DBDraw,DBGainLife,DBDestroy",
+        "name": "Draw.UnlessCost"
+       }
+      ],
+      "layout": "normal",
+      "script": "cardsfolder/w/witherbloom_charm.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     }
+    },
+    "no_script": []
+   },
+   "inputs": {
+    "deck": "c5120fb01e59f2ca4b5c49bf162cc33e5771296b11250d1ac2a5954f18dcef9c",
+    "engine": "bf5c11e9e63dfc2c0b19ab49153f56049e248738d250dcbcd5b96ace0b1fae5c",
+    "scripts": "88716b61d9ce925e379def7846a75cdcbd549921e3cce82a234c66f509cd2712",
+    "tokens": "119135989ee4df0e56ae6d0bb9d3b166b4a23740745a2376cf7d77eb995b55e2",
+    "vocab": "55bfeea727fb789a2a98deac845bfff5ca1e5e69bef426e81181b703e040f438"
+   },
+   "result": "ok",
+   "summary": "5 new card(s), 4 with findings (7 findings), 0 without a script",
+   "time": "2026-12-07T14:50:56"
+  },
+  "provision": {
+   "detail": {
+    "fetched": [
+     "Chains of Mephistopheles",
+     "Smallpox"
+    ],
+    "on_forge_master": [],
+    "tokens": [
+     "b_1_1_insect_flying"
+    ],
+    "tokens_fetched": [],
+    "tokens_missing": [],
+    "unobtainable": []
+   },
+   "inputs": {
+    "deck": "c5120fb01e59f2ca4b5c49bf162cc33e5771296b11250d1ac2a5954f18dcef9c",
+    "scripts": "88716b61d9ce925e379def7846a75cdcbd549921e3cce82a234c66f509cd2712",
+    "vocab": "55bfeea727fb789a2a98deac845bfff5ca1e5e69bef426e81181b703e040f438"
+   },
+   "result": "ok",
+   "summary": "2 fetched, 0 not at the Forge pin (0 on master), 1 token(s) (0 fetched, 0 missing)",
+   "time": "2026-12-07T14:50:46"
+  },
+  "scrape": {
+   "detail": {
+    "deck": "c5120fb01e59f2ca4b5c49bf162cc33e5771296b11250d1ac2a5954f18dcef9c"
+   },
+   "inputs": {},
+   "result": "ok",
+   "summary": "Pox, 0.4% (control), 60 main + 15 side",
+   "time": "2026-12-07T14:49:59"
+  }
+ }
+}

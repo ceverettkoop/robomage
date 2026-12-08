@@ -1,0 +1,1162 @@
+{
+ "deck": "grixis_control",
+ "location": "candidates",
+ "source": {
+  "archetype_id": 478,
+  "deck_id": 918783,
+  "deck_url": "https://mtgtop8.com/event?d=918783&f=LE",
+  "format": "LE",
+  "meta_share": 0.2,
+  "name": "Grixis Control",
+  "rank": 49,
+  "scraped": "2026-12-07",
+  "section": "control",
+  "site": "mtgtop8",
+  "url": "https://mtgtop8.com/format?f=LE&meta=39",
+  "window": "Last 2 Months"
+ },
+ "stages": {
+  "capability": {
+   "detail": {
+    "clean": [
+     "Boggart Trawler",
+     "Dress Down",
+     "Fell the Profane",
+     "Lose Focus",
+     "Lutri, the Spellchaser",
+     "Thought Scour"
+    ],
+    "mechanics": {
+     "Agatha's Soul Cauldron": {
+      "cards": [
+       "Nowhere to Run"
+      ],
+      "findings": [
+       "static_param:ValidCard"
+      ],
+      "size": "L"
+     },
+     "Emblem with a trigger (Tezzeret)": {
+      "cards": [
+       "The Wondrous Wasp"
+      ],
+      "findings": [
+       "ability_param:Effect.Duration"
+      ],
+      "size": "M"
+     },
+     "Exile-the-card-itself costs": {
+      "cards": [
+       "Abhorrent Oculus"
+      ],
+      "findings": [
+       "cost:ExileFromGrave"
+      ],
+      "size": "S"
+     },
+     "Gaea's Will": {
+      "cards": [
+       "Jace, Vryn's Prodigy"
+      ],
+      "findings": [
+       "replacement:Effect:Moved"
+      ],
+      "size": "M"
+     },
+     "Next-spell effect (Theorist's Proxy)": {
+      "cards": [
+       "The Wondrous Wasp"
+      ],
+      "findings": [
+       "ability_param:Effect.ForgetOnMoved"
+      ],
+      "size": "M"
+     },
+     "ability_param:ChangeZone.AlternativeDecider": {
+      "cards": [
+       "Subtlety"
+      ],
+      "findings": [
+       "ability_param:ChangeZone.AlternativeDecider"
+      ],
+      "size": "S"
+     },
+     "ability_param:ChangeZone.DestinationAlternative": {
+      "cards": [
+       "Subtlety"
+      ],
+      "findings": [
+       "ability_param:ChangeZone.DestinationAlternative"
+      ],
+      "size": "S"
+     },
+     "ability_param:ChangeZone.LibraryPositionAlternative": {
+      "cards": [
+       "Subtlety"
+      ],
+      "findings": [
+       "ability_param:ChangeZone.LibraryPositionAlternative"
+      ],
+      "size": "S"
+     },
+     "ability_param:CopyPermanent.ModeCost": {
+      "cards": [
+       "Three Steps Ahead"
+      ],
+      "findings": [
+       "ability_param:CopyPermanent.ModeCost"
+      ],
+      "size": "S"
+     },
+     "ability_param:Counter.ModeCost": {
+      "cards": [
+       "Three Steps Ahead"
+      ],
+      "findings": [
+       "ability_param:Counter.ModeCost"
+      ],
+      "size": "S"
+     },
+     "ability_param:Counter.TargetsWithControllerProperty": {
+      "cards": [
+       "Drown in the Loch"
+      ],
+      "findings": [
+       "ability_param:Counter.TargetsWithControllerProperty"
+      ],
+      "size": "S"
+     },
+     "ability_param:DamageAll.ModeCost": {
+      "cards": [
+       "Fire Magic"
+      ],
+      "findings": [
+       "ability_param:DamageAll.ModeCost"
+      ],
+      "size": "S"
+     },
+     "ability_param:Destroy.TargetsWithControllerProperty": {
+      "cards": [
+       "Drown in the Loch"
+      ],
+      "findings": [
+       "ability_param:Destroy.TargetsWithControllerProperty"
+      ],
+      "size": "S"
+     },
+     "ability_param:Draw.ModeCost": {
+      "cards": [
+       "Three Steps Ahead"
+      ],
+      "findings": [
+       "ability_param:Draw.ModeCost"
+      ],
+      "size": "S"
+     },
+     "ability_param:Effect.ExileOnMoved": {
+      "cards": [
+       "Jace, Vryn's Prodigy"
+      ],
+      "findings": [
+       "ability_param:Effect.ExileOnMoved"
+      ],
+      "size": "S"
+     },
+     "ability_param:LoseLife.Defined": {
+      "cards": [
+       "Kroxa, Titan of Death's Hunger"
+      ],
+      "findings": [
+       "ability_param:LoseLife.Defined"
+      ],
+      "size": "S"
+     },
+     "ability_param:LosesGame.Defined": {
+      "cards": [
+       "Hidetsugu Consumes All"
+      ],
+      "findings": [
+       "ability_param:LosesGame.Defined"
+      ],
+      "size": "S"
+     },
+     "ability_param:Pump.Duration": {
+      "cards": [
+       "Jace, Vryn's Prodigy"
+      ],
+      "findings": [
+       "ability_param:Pump.Duration"
+      ],
+      "size": "S"
+     },
+     "amount_expr:Count$Kicked.2.1": {
+      "cards": [
+       "Consult the Star Charts"
+      ],
+      "findings": [
+       "amount_expr:Count$Kicked.2.1"
+      ],
+      "size": "M"
+     },
+     "category:Connive": {
+      "cards": [
+       "Ledger Shredder"
+      ],
+      "findings": [
+       "category:Connive"
+      ],
+      "size": "M"
+     },
+     "category:LosesGame": {
+      "cards": [
+       "Hidetsugu Consumes All"
+      ],
+      "findings": [
+       "category:LosesGame"
+      ],
+      "size": "M"
+     },
+     "category:ManifestDread": {
+      "cards": [
+       "Abhorrent Oculus"
+      ],
+      "findings": [
+       "category:ManifestDread"
+      ],
+      "size": "M"
+     },
+     "category:PermanentCreature": {
+      "cards": [
+       "Abhorrent Oculus"
+      ],
+      "findings": [
+       "category:PermanentCreature"
+      ],
+      "size": "M"
+     },
+     "filter:RememberedPlayerOwn": {
+      "cards": [
+       "Kroxa, Titan of Death's Hunger"
+      ],
+      "findings": [
+       "filter:RememberedPlayerOwn"
+      ],
+      "size": "S"
+     },
+     "filter:hasKeywordFlash": {
+      "cards": [
+       "Waterlogged Teachings"
+      ],
+      "findings": [
+       "filter:hasKeywordFlash"
+      ],
+      "size": "S"
+     },
+     "keyword:Split second": {
+      "cards": [
+       "Sudden Edict"
+      ],
+      "findings": [
+       "keyword:Split second"
+      ],
+      "size": "M"
+     },
+     "keyword:Spree": {
+      "cards": [
+       "Three Steps Ahead"
+      ],
+      "findings": [
+       "keyword:Spree"
+      ],
+      "size": "M"
+     },
+     "keyword:Tiered": {
+      "cards": [
+       "Fire Magic"
+      ],
+      "findings": [
+       "keyword:Tiered"
+      ],
+      "size": "M"
+     },
+     "replacement:Moved": {
+      "cards": [
+       "Opposition Agent"
+      ],
+      "findings": [
+       "replacement:Moved"
+      ],
+      "size": "M"
+     },
+     "static_mode:IgnoreHexproof": {
+      "cards": [
+       "Nowhere to Run"
+      ],
+      "findings": [
+       "static_mode:IgnoreHexproof"
+      ],
+      "size": "M"
+     },
+     "static_param:ControlOpponentsSearchingLibrary": {
+      "cards": [
+       "Opposition Agent"
+      ],
+      "findings": [
+       "static_param:ControlOpponentsSearchingLibrary"
+      ],
+      "size": "S"
+     },
+     "static_param:ValidEntity": {
+      "cards": [
+       "Nowhere to Run"
+      ],
+      "findings": [
+       "static_param:ValidEntity"
+      ],
+      "size": "S"
+     },
+     "static_param:ValidTrigger": {
+      "cards": [
+       "Nowhere to Run"
+      ],
+      "findings": [
+       "static_param:ValidTrigger"
+      ],
+      "size": "S"
+     },
+     "svar_expr:Count$Kicked.2.1": {
+      "cards": [
+       "Consult the Star Charts"
+      ],
+      "findings": [
+       "svar_expr:Count$Kicked.2.1"
+      ],
+      "size": "S"
+     },
+     "trigger_form:DamageDone": {
+      "cards": [
+       "Hidetsugu Consumes All"
+      ],
+      "findings": [
+       "trigger_form:DamageDone"
+      ],
+      "size": "S"
+     },
+     "trigger_mode:DamageDealtOnce": {
+      "cards": [
+       "Hidetsugu Consumes All"
+      ],
+      "findings": [
+       "trigger_mode:DamageDealtOnce"
+      ],
+      "size": "M"
+     },
+     "trigger_param:NoColoredMana": {
+      "cards": [
+       "Void Mirror"
+      ],
+      "findings": [
+       "trigger_param:NoColoredMana"
+      ],
+      "size": "S"
+     },
+     "trigger_param:ValidPlayer": {
+      "cards": [
+       "Abhorrent Oculus"
+      ],
+      "findings": [
+       "trigger_param:ValidPlayer"
+      ],
+      "size": "S"
+     },
+     "trigger_param:ValidTarget": {
+      "cards": [
+       "Hidetsugu Consumes All"
+      ],
+      "findings": [
+       "trigger_param:ValidTarget"
+      ],
+      "size": "S"
+     }
+    },
+    "needs": {
+     "Abhorrent Oculus": [
+      "Exile-the-card-itself costs",
+      "category:ManifestDread",
+      "category:PermanentCreature",
+      "trigger_param:ValidPlayer"
+     ],
+     "Consult the Star Charts": [
+      "amount_expr:Count$Kicked.2.1",
+      "svar_expr:Count$Kicked.2.1"
+     ],
+     "Drown in the Loch": [
+      "ability_param:Counter.TargetsWithControllerProperty",
+      "ability_param:Destroy.TargetsWithControllerProperty"
+     ],
+     "Fire Magic": [
+      "ability_param:DamageAll.ModeCost",
+      "keyword:Tiered"
+     ],
+     "Hidetsugu Consumes All": [
+      "ability_param:LosesGame.Defined",
+      "category:LosesGame",
+      "trigger_form:DamageDone",
+      "trigger_mode:DamageDealtOnce",
+      "trigger_param:ValidTarget"
+     ],
+     "Jace, Vryn's Prodigy": [
+      "Gaea's Will",
+      "ability_param:Effect.ExileOnMoved",
+      "ability_param:Pump.Duration"
+     ],
+     "Kroxa, Titan of Death's Hunger": [
+      "ability_param:LoseLife.Defined",
+      "filter:RememberedPlayerOwn"
+     ],
+     "Ledger Shredder": [
+      "category:Connive"
+     ],
+     "Nowhere to Run": [
+      "Agatha's Soul Cauldron",
+      "static_mode:IgnoreHexproof",
+      "static_param:ValidEntity",
+      "static_param:ValidTrigger"
+     ],
+     "Opposition Agent": [
+      "replacement:Moved",
+      "static_param:ControlOpponentsSearchingLibrary"
+     ],
+     "Subtlety": [
+      "ability_param:ChangeZone.AlternativeDecider",
+      "ability_param:ChangeZone.DestinationAlternative",
+      "ability_param:ChangeZone.LibraryPositionAlternative"
+     ],
+     "Sudden Edict": [
+      "keyword:Split second"
+     ],
+     "The Wondrous Wasp": [
+      "Emblem with a trigger (Tezzeret)",
+      "Next-spell effect (Theorist's Proxy)"
+     ],
+     "Three Steps Ahead": [
+      "ability_param:CopyPermanent.ModeCost",
+      "ability_param:Counter.ModeCost",
+      "ability_param:Draw.ModeCost",
+      "keyword:Spree"
+     ],
+     "Void Mirror": [
+      "trigger_param:NoColoredMana"
+     ],
+     "Waterlogged Teachings": [
+      "filter:hasKeywordFlash"
+     ]
+    },
+    "new_cards": [
+     "Abhorrent Oculus",
+     "Boggart Trawler",
+     "Consult the Star Charts",
+     "Dress Down",
+     "Drown in the Loch",
+     "Fell the Profane",
+     "Fire Magic",
+     "Hidetsugu Consumes All",
+     "Jace, Vryn's Prodigy",
+     "Kroxa, Titan of Death's Hunger",
+     "Ledger Shredder",
+     "Lose Focus",
+     "Lutri, the Spellchaser",
+     "Nowhere to Run",
+     "Opposition Agent",
+     "Subtlety",
+     "Sudden Edict",
+     "The Wondrous Wasp",
+     "Thought Scour",
+     "Three Steps Ahead",
+     "Void Mirror",
+     "Waterlogged Teachings"
+    ],
+    "size_points": 74
+   },
+   "inputs": {
+    "deck": "0c445078acbeee2f0e4860b9131a8a898825102162d1419d1a13a7c0ea19c259",
+    "engine": "bf5c11e9e63dfc2c0b19ab49153f56049e248738d250dcbcd5b96ace0b1fae5c",
+    "scripts": "38f9c34e5b4af3082675ba52dbca5a94982fc56c35667456adc483e1d4562d8a",
+    "sizes": "afea8b660ea0f4ca457114c4122ab6bd6554643d2b02ce243c4211c95d6d80d7",
+    "tokens": "119135989ee4df0e56ae6d0bb9d3b166b4a23740745a2376cf7d77eb995b55e2",
+    "vocab": "55bfeea727fb789a2a98deac845bfff5ca1e5e69bef426e81181b703e040f438"
+   },
+   "result": "ok",
+   "summary": "22 new card(s): 6 clean, 16 need 39 mechanic(s) (74 points)",
+   "time": "2026-12-07T14:50:56"
+  },
+  "diff": {
+   "detail": {
+    "distinct": 67,
+    "in_vocab": 45,
+    "no_script": [],
+    "not_in_vocab": [
+     "Abhorrent Oculus",
+     "Boggart Trawler",
+     "Consult the Star Charts",
+     "Dress Down",
+     "Drown in the Loch",
+     "Fell the Profane",
+     "Fire Magic",
+     "Hidetsugu Consumes All",
+     "Jace, Vryn's Prodigy",
+     "Kroxa, Titan of Death's Hunger",
+     "Ledger Shredder",
+     "Lose Focus",
+     "Lutri, the Spellchaser",
+     "Nowhere to Run",
+     "Opposition Agent",
+     "Subtlety",
+     "Sudden Edict",
+     "The Wondrous Wasp",
+     "Thought Scour",
+     "Three Steps Ahead",
+     "Void Mirror",
+     "Waterlogged Teachings"
+    ]
+   },
+   "inputs": {
+    "deck": "0c445078acbeee2f0e4860b9131a8a898825102162d1419d1a13a7c0ea19c259",
+    "scripts": "38f9c34e5b4af3082675ba52dbca5a94982fc56c35667456adc483e1d4562d8a",
+    "vocab": "55bfeea727fb789a2a98deac845bfff5ca1e5e69bef426e81181b703e040f438"
+   },
+   "result": "ok",
+   "summary": "67 cards: 45 in vocab, 22 new (0 without a script)",
+   "time": "2026-12-07T14:50:55"
+  },
+  "parse": {
+   "detail": {
+    "cards": {
+     "Abhorrent Oculus": {
+      "card": "Abhorrent Oculus",
+      "faces": [
+       "Abhorrent Oculus"
+      ],
+      "findings": [
+       {
+        "detail": "resolves as a no-op",
+        "kind": "category",
+        "line": "A:SP$ PermanentCreature | Cost$ 2 U ExileFromGrave<6/Card>",
+        "name": "PermanentCreature"
+       },
+       {
+        "detail": "Cost$ 2 U ExileFromGrave<6/Card>",
+        "kind": "cost",
+        "line": "A:SP$ PermanentCreature | Cost$ 2 U ExileFromGrave<6/Card>",
+        "name": "ExileFromGrave"
+       },
+       {
+        "detail": "resolves as a no-op",
+        "kind": "category",
+        "line": "T:Mode$ Phase | Phase$ Upkeep | ValidPlayer$ Opponent | TriggerZones$ Battlefield | Execute$ TrigDread | TriggerDescription$ At the beginning of each opponent's upkeep, manifest dread. (Look at the top two cards of your library. Put one onto the battlefield face down as a 2/2 creature and the other into your graveyard. Turn it face up any time for its mana cost if it's a creature card.)",
+        "name": "ManifestDread"
+       },
+       {
+        "detail": "Phase ValidPlayer$ Opponent",
+        "kind": "trigger_param",
+        "line": "T:Mode$ Phase | Phase$ Upkeep | ValidPlayer$ Opponent | TriggerZones$ Battlefield | Execute$ TrigDread | TriggerDescription$ At the beginning of each opponent's upkeep, manifest dread. (Look at the top two cards of your library. Put one onto the battlefield face down as a 2/2 creature and the other into your graveyard. Turn it face up any time for its mana cost if it's a creature card.)",
+        "name": "ValidPlayer"
+       }
+      ],
+      "layout": "normal",
+      "script": "cardsfolder/a/abhorrent_oculus.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     },
+     "Boggart Trawler": {
+      "card": "Boggart Trawler",
+      "faces": [
+       "Boggart Trawler",
+       "Boggart Bog"
+      ],
+      "findings": [],
+      "layout": "modal",
+      "script": "cardsfolder/b/boggart_trawler_boggart_bog.txt",
+      "tokens": [],
+      "vocab": [
+       -1,
+       -1
+      ]
+     },
+     "Consult the Star Charts": {
+      "card": "Consult the Star Charts",
+      "faces": [
+       "Consult the Star Charts"
+      ],
+      "findings": [
+       {
+        "detail": "Dig: Y = Count$Kicked.2.1 is not kept for runtime: the amount falls back to its default",
+        "kind": "amount_expr",
+        "line": "A:SP$ Dig | DigNum$ X | ChangeNum$ Y | NoReveal$ True | RestRandomOrder$ True | SpellDescription$ Look at the top X cards of your library, where X is the number of lands you control. Put one of those cards into your hand. If this spell was kicked, put two of those cards into your hand instead. Put the rest on the bottom of your library in a random order.",
+        "name": "Count$Kicked.2.1"
+       },
+       {
+        "detail": "Y = Count$Kicked.2.1",
+        "kind": "svar_expr",
+        "line": "SVar:Y:Count$Kicked.2.1",
+        "name": "Count$Kicked.2.1"
+       }
+      ],
+      "layout": "normal",
+      "script": "cardsfolder/c/consult_the_star_charts.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     },
+     "Dress Down": {
+      "card": "Dress Down",
+      "faces": [
+       "Dress Down"
+      ],
+      "findings": [],
+      "layout": "normal",
+      "script": "cardsfolder/d/dress_down.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     },
+     "Drown in the Loch": {
+      "card": "Drown in the Loch",
+      "faces": [
+       "Drown in the Loch"
+      ],
+      "findings": [
+       {
+        "detail": "Counter TargetsWithControllerProperty$ cmcLECardsInGraveyard",
+        "kind": "ability_param",
+        "line": "A:SP$ Charm | Choices$ DBCounter,DBDestroy",
+        "name": "Counter.TargetsWithControllerProperty"
+       },
+       {
+        "detail": "Destroy TargetsWithControllerProperty$ cmcLECardsInGraveyard",
+        "kind": "ability_param",
+        "line": "A:SP$ Charm | Choices$ DBCounter,DBDestroy",
+        "name": "Destroy.TargetsWithControllerProperty"
+       }
+      ],
+      "layout": "normal",
+      "script": "cardsfolder/d/drown_in_the_loch.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     },
+     "Fell the Profane": {
+      "card": "Fell the Profane",
+      "faces": [
+       "Fell the Profane",
+       "Fell Mire"
+      ],
+      "findings": [],
+      "layout": "modal",
+      "script": "cardsfolder/f/fell_the_profane_fell_mire.txt",
+      "tokens": [],
+      "vocab": [
+       -1,
+       -1
+      ]
+     },
+     "Fire Magic": {
+      "card": "Fire Magic",
+      "faces": [
+       "Fire Magic"
+      ],
+      "findings": [
+       {
+        "detail": "DamageAll ModeCost$ 0",
+        "kind": "ability_param",
+        "line": "A:SP$ Charm | Choices$ DBFire,DBFira,DBFiraga",
+        "name": "DamageAll.ModeCost"
+       },
+       {
+        "detail": "DamageAll ModeCost$ 2",
+        "kind": "ability_param",
+        "line": "A:SP$ Charm | Choices$ DBFire,DBFira,DBFiraga",
+        "name": "DamageAll.ModeCost"
+       },
+       {
+        "detail": "DamageAll ModeCost$ 5",
+        "kind": "ability_param",
+        "line": "A:SP$ Charm | Choices$ DBFire,DBFira,DBFiraga",
+        "name": "DamageAll.ModeCost"
+       },
+       {
+        "detail": "Tiered",
+        "kind": "keyword",
+        "line": "K:Tiered",
+        "name": "Tiered"
+       }
+      ],
+      "layout": "normal",
+      "script": "cardsfolder/f/fire_magic.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     },
+     "Hidetsugu Consumes All": {
+      "card": "Hidetsugu Consumes All",
+      "faces": [
+       "Hidetsugu Consumes All",
+       "Vessel of the All-Consuming"
+      ],
+      "findings": [
+       {
+        "detail": "no event binding: the trigger is dropped",
+        "kind": "trigger_mode",
+        "line": "T:Mode$ DamageDealtOnce | ValidSource$ Card.Self | Execute$ TrigPutCounter | TriggerZones$ Battlefield | TriggerDescription$ Whenever CARDNAME deals damage, put a +1/+1 counter on it.",
+        "name": "DamageDealtOnce"
+       },
+       {
+        "detail": "resolves as a no-op",
+        "kind": "category",
+        "line": "T:Mode$ DamageDone | ValidSource$ Card.Self | ValidTarget$ Player.wasDealtDamageThisTurnBySource GE10 | Execute$ TrigLose | TriggerDescription$ Whenever CARDNAME deals damage to a player, if it has dealt 10 or more damage to that player this turn, they lose the game.",
+        "name": "LosesGame"
+       },
+       {
+        "detail": "LosesGame Defined$ TriggeredTarget",
+        "kind": "ability_param",
+        "line": "T:Mode$ DamageDone | ValidSource$ Card.Self | ValidTarget$ Player.wasDealtDamageThisTurnBySource GE10 | Execute$ TrigLose | TriggerDescription$ Whenever CARDNAME deals damage to a player, if it has dealt 10 or more damage to that player this turn, they lose the game.",
+        "name": "LosesGame.Defined"
+       },
+       {
+        "detail": "DamageDone ValidTarget$ Player.wasDealtDamageThisTurnBySource GE10",
+        "kind": "trigger_param",
+        "line": "T:Mode$ DamageDone | ValidSource$ Card.Self | ValidTarget$ Player.wasDealtDamageThisTurnBySource GE10 | Execute$ TrigLose | TriggerDescription$ Whenever CARDNAME deals damage to a player, if it has dealt 10 or more damage to that player this turn, they lose the game.",
+        "name": "ValidTarget"
+       },
+       {
+        "detail": "this form of the mode binds no event: the trigger is dropped",
+        "kind": "trigger_form",
+        "line": "T:Mode$ DamageDone | ValidSource$ Card.Self | ValidTarget$ Player.wasDealtDamageThisTurnBySource GE10 | Execute$ TrigLose | TriggerDescription$ Whenever CARDNAME deals damage to a player, if it has dealt 10 or more damage to that player this turn, they lose the game.",
+        "name": "DamageDone"
+       }
+      ],
+      "layout": "transform",
+      "script": "cardsfolder/h/hidetsugu_consumes_all_vessel_of_the_all_consuming.txt",
+      "tokens": [],
+      "vocab": [
+       -1,
+       -1
+      ]
+     },
+     "Jace, Vryn's Prodigy": {
+      "card": "Jace, Vryn's Prodigy",
+      "faces": [
+       "Jace, Vryn's Prodigy",
+       "Jace, Telepath Unbound"
+      ],
+      "findings": [
+       {
+        "detail": "Pump Duration$ UntilYourNextTurn",
+        "kind": "ability_param",
+        "line": "A:AB$ Pump | Cost$ AddCounter<1/LOYALTY> | Planeswalker$ True | NumAtt$ -2 | IsCurse$ True | Duration$ UntilYourNextTurn | TargetMin$ 0 | TargetMax$ 1 | ValidTgts$ Creature | SpellDescription$ Up to one target creature gets -2/-0 until your next turn.",
+        "name": "Pump.Duration"
+       },
+       {
+        "detail": "Event$ Moved | ValidCard$ Card.IsRemembered | Origin$ Stack | Destination$ Graveyard | ReplaceWith$ MoveExile | Description$ If that card would be put into your graveyard this turn, exile it instead.",
+        "kind": "replacement",
+        "line": "A:AB$ Effect | Cost$ SubCounter<3/LOYALTY> | Planeswalker$ True | ValidTgts$ Instant.YouCtrl,Sorcery.YouCtrl | TgtZone$ Graveyard | TgtPrompt$ Select target instant or sorcery card | RememberObjects$ Targeted | StaticAbilities$ Play | ExileOnMoved$ Graveyard | SubAbility$ DBEffect | SpellDescription$ You may cast target instant or sorcery card from your graveyard this turn. If that spell would be put into your graveyard this turn, exile it instead.",
+        "name": "Effect:Moved"
+       },
+       {
+        "detail": "Effect ExileOnMoved$ Stack",
+        "kind": "ability_param",
+        "line": "A:AB$ Effect | Cost$ SubCounter<3/LOYALTY> | Planeswalker$ True | ValidTgts$ Instant.YouCtrl,Sorcery.YouCtrl | TgtZone$ Graveyard | TgtPrompt$ Select target instant or sorcery card | RememberObjects$ Targeted | StaticAbilities$ Play | ExileOnMoved$ Graveyard | SubAbility$ DBEffect | SpellDescription$ You may cast target instant or sorcery card from your graveyard this turn. If that spell would be put into your graveyard this turn, exile it instead.",
+        "name": "Effect.ExileOnMoved"
+       }
+      ],
+      "layout": "transform",
+      "script": "cardsfolder/j/jace_vryns_prodigy_jace_telepath_unbound.txt",
+      "tokens": [],
+      "vocab": [
+       -1,
+       -1
+      ]
+     },
+     "Kroxa, Titan of Death's Hunger": {
+      "card": "Kroxa, Titan of Death's Hunger",
+      "faces": [
+       "Kroxa, Titan of Death's Hunger"
+      ],
+      "findings": [
+       {
+        "detail": "LoseLife Defined$ Player.IsRemembered",
+        "kind": "ability_param",
+        "line": "T:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ DBDiscard | TriggerDescription$ Whenever NICKNAME enters or attacks, each opponent discards a card, then each opponent who didn't discard a nonland card this way loses 3 life.",
+        "name": "LoseLife.Defined"
+       },
+       {
+        "detail": "LoseLife Defined$ Player.IsRemembered",
+        "kind": "ability_param",
+        "line": "T:Mode$ Attacks | ValidCard$ Card.Self | Execute$ DBDiscard | Secondary$ True | TriggerDescription$ Whenever NICKNAME enters or attacks, each opponent discards a card, then each opponent who didn't discard a nonland card this way loses 3 life.",
+        "name": "LoseLife.Defined"
+       },
+       {
+        "detail": "Remembered$Valid Card.nonLand+RememberedPlayerOwn",
+        "kind": "filter",
+        "line": "SVar:X:Remembered$Valid Card.nonLand+RememberedPlayerOwn",
+        "name": "RememberedPlayerOwn"
+       }
+      ],
+      "layout": "normal",
+      "script": "cardsfolder/k/kroxa_titan_of_deaths_hunger.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     },
+     "Ledger Shredder": {
+      "card": "Ledger Shredder",
+      "faces": [
+       "Ledger Shredder"
+      ],
+      "findings": [
+       {
+        "detail": "resolves as a no-op",
+        "kind": "category",
+        "line": "T:Mode$ SpellCast | ValidActivatingPlayer$ Player | ActivatorThisTurnCast$ EQ2 | TriggerZones$ Battlefield | Execute$ TrigConnive | TriggerDescription$ Whenever a player casts their second spell each turn, CARDNAME connives. (Draw a card, then discard a card. If you discarded a nonland card, put a +1/+1 counter on this creature.)",
+        "name": "Connive"
+       }
+      ],
+      "layout": "normal",
+      "script": "cardsfolder/l/ledger_shredder.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     },
+     "Lose Focus": {
+      "card": "Lose Focus",
+      "faces": [
+       "Lose Focus"
+      ],
+      "findings": [],
+      "layout": "normal",
+      "script": "cardsfolder/l/lose_focus.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     },
+     "Lutri, the Spellchaser": {
+      "card": "Lutri, the Spellchaser",
+      "faces": [
+       "Lutri, the Spellchaser"
+      ],
+      "findings": [],
+      "layout": "normal",
+      "script": "cardsfolder/l/lutri_the_spellchaser.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     },
+     "Nowhere to Run": {
+      "card": "Nowhere to Run",
+      "faces": [
+       "Nowhere to Run"
+      ],
+      "findings": [
+       {
+        "detail": "IgnoreHexproof ValidEntity$ Creature.OppCtrl",
+        "kind": "static_param",
+        "line": "S:Mode$ IgnoreHexproof | ValidEntity$ Creature.OppCtrl | Description$ Creatures your opponents control can be the targets of spells and abilities as though they didn't have hexproof. Ward abilities of those creatures don't trigger.",
+        "name": "ValidEntity"
+       },
+       {
+        "detail": "the engine applies no such static",
+        "kind": "static_mode",
+        "line": "S:Mode$ IgnoreHexproof | ValidEntity$ Creature.OppCtrl | Description$ Creatures your opponents control can be the targets of spells and abilities as though they didn't have hexproof. Ward abilities of those creatures don't trigger.",
+        "name": "IgnoreHexproof"
+       },
+       {
+        "detail": "DisableTriggers ValidTrigger$ Triggered.Ward",
+        "kind": "static_param",
+        "line": "S:Mode$ DisableTriggers | Secondary$ True | ValidTrigger$ Triggered.Ward | ValidCard$ Creature.OppCtrl+inZoneBattlefield | Description$ Creatures your opponents control can be the targets of spells and abilities as though they didn't have hexproof. Ward abilities of those creatures don't trigger.",
+        "name": "ValidTrigger"
+       },
+       {
+        "detail": "DisableTriggers ValidCard$ Creature.OppCtrl+inZoneBattlefield",
+        "kind": "static_param",
+        "line": "S:Mode$ DisableTriggers | Secondary$ True | ValidTrigger$ Triggered.Ward | ValidCard$ Creature.OppCtrl+inZoneBattlefield | Description$ Creatures your opponents control can be the targets of spells and abilities as though they didn't have hexproof. Ward abilities of those creatures don't trigger.",
+        "name": "ValidCard"
+       }
+      ],
+      "layout": "normal",
+      "script": "cardsfolder/n/nowhere_to_run.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     },
+     "Opposition Agent": {
+      "card": "Opposition Agent",
+      "faces": [
+       "Opposition Agent"
+      ],
+      "findings": [
+       {
+        "detail": "Continuous ControlOpponentsSearchingLibrary$ You",
+        "kind": "static_param",
+        "line": "S:Mode$ Continuous | Affected$ Opponent | ControlOpponentsSearchingLibrary$ You | Description$ You control your opponents while they're searching their libraries.",
+        "name": "ControlOpponentsSearchingLibrary"
+       },
+       {
+        "detail": "yields no replacement",
+        "kind": "replacement",
+        "line": "R:Event$ Moved | ValidCard$ Card.OppOwn | FoundSearchingLibrary$ True | Origin$ Library | ReplaceWith$ RepExile | ActiveZones$ Battlefield | Description$ While an opponent is searching their library, they exile each card they find. You may play those cards for as long as they remain exiled, and you may spend mana as though it were mana of any color to cast them.",
+        "name": "Moved"
+       }
+      ],
+      "layout": "normal",
+      "script": "cardsfolder/o/opposition_agent.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     },
+     "Subtlety": {
+      "card": "Subtlety",
+      "faces": [
+       "Subtlety"
+      ],
+      "findings": [
+       {
+        "detail": "ChangeZone AlternativeDecider$ TargetedOwner",
+        "kind": "ability_param",
+        "line": "T:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ TrigTuck | TriggerDescription$ When CARDNAME enters, choose up to one target creature spell or planeswalker spell. Its owner puts it on the top or bottom of their library.",
+        "name": "ChangeZone.AlternativeDecider"
+       },
+       {
+        "detail": "ChangeZone DestinationAlternative$ Library",
+        "kind": "ability_param",
+        "line": "T:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ TrigTuck | TriggerDescription$ When CARDNAME enters, choose up to one target creature spell or planeswalker spell. Its owner puts it on the top or bottom of their library.",
+        "name": "ChangeZone.DestinationAlternative"
+       },
+       {
+        "detail": "ChangeZone LibraryPositionAlternative$ -1",
+        "kind": "ability_param",
+        "line": "T:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ TrigTuck | TriggerDescription$ When CARDNAME enters, choose up to one target creature spell or planeswalker spell. Its owner puts it on the top or bottom of their library.",
+        "name": "ChangeZone.LibraryPositionAlternative"
+       }
+      ],
+      "layout": "normal",
+      "script": "cardsfolder/s/subtlety.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     },
+     "Sudden Edict": {
+      "card": "Sudden Edict",
+      "faces": [
+       "Sudden Edict"
+      ],
+      "findings": [
+       {
+        "detail": "Split second",
+        "kind": "keyword",
+        "line": "K:Split second",
+        "name": "Split second"
+       }
+      ],
+      "layout": "normal",
+      "script": "cardsfolder/s/sudden_edict.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     },
+     "The Wondrous Wasp": {
+      "card": "The Wondrous Wasp",
+      "faces": [
+       "The Wondrous Wasp"
+      ],
+      "findings": [
+       {
+        "detail": "Effect ForgetOnMoved$ Battlefield",
+        "kind": "ability_param",
+        "line": "T:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ TrigTap | TriggerDescription$ Wasp's Sting — When CARDNAME enters, tap up to one target creature. It loses all abilities for as long as CARDNAME remains on the battlefield.",
+        "name": "Effect.ForgetOnMoved"
+       },
+       {
+        "detail": "Effect Duration$ AsLongAsInPlay",
+        "kind": "ability_param",
+        "line": "T:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ TrigTap | TriggerDescription$ Wasp's Sting — When CARDNAME enters, tap up to one target creature. It loses all abilities for as long as CARDNAME remains on the battlefield.",
+        "name": "Effect.Duration"
+       }
+      ],
+      "layout": "normal",
+      "script": "cardsfolder/t/the_wondrous_wasp.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     },
+     "Thought Scour": {
+      "card": "Thought Scour",
+      "faces": [
+       "Thought Scour"
+      ],
+      "findings": [],
+      "layout": "normal",
+      "script": "cardsfolder/t/thought_scour.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     },
+     "Three Steps Ahead": {
+      "card": "Three Steps Ahead",
+      "faces": [
+       "Three Steps Ahead"
+      ],
+      "findings": [
+       {
+        "detail": "Counter ModeCost$ 1 U",
+        "kind": "ability_param",
+        "line": "A:SP$ Charm | Choices$ DBCounter,DBCopy,DBLoot | MinCharmNum$ 1 | CharmNum$ 3",
+        "name": "Counter.ModeCost"
+       },
+       {
+        "detail": "CopyPermanent ModeCost$ 3",
+        "kind": "ability_param",
+        "line": "A:SP$ Charm | Choices$ DBCounter,DBCopy,DBLoot | MinCharmNum$ 1 | CharmNum$ 3",
+        "name": "CopyPermanent.ModeCost"
+       },
+       {
+        "detail": "Draw ModeCost$ 2",
+        "kind": "ability_param",
+        "line": "A:SP$ Charm | Choices$ DBCounter,DBCopy,DBLoot | MinCharmNum$ 1 | CharmNum$ 3",
+        "name": "Draw.ModeCost"
+       },
+       {
+        "detail": "Spree",
+        "kind": "keyword",
+        "line": "K:Spree",
+        "name": "Spree"
+       }
+      ],
+      "layout": "normal",
+      "script": "cardsfolder/t/three_steps_ahead.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     },
+     "Void Mirror": {
+      "card": "Void Mirror",
+      "faces": [
+       "Void Mirror"
+      ],
+      "findings": [
+       {
+        "detail": "SpellCast NoColoredMana$ True",
+        "kind": "trigger_param",
+        "line": "T:Mode$ SpellCast | ValidCard$ Card | ValidActivatingPlayer$ Player | TriggerZones$ Battlefield | Execute$ TrigCounter | NoColoredMana$ True | TriggerDescription$ Whenever a player casts a spell, if no colored mana was spent to cast it, counter that spell.",
+        "name": "NoColoredMana"
+       }
+      ],
+      "layout": "normal",
+      "script": "cardsfolder/v/void_mirror.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     },
+     "Waterlogged Teachings": {
+      "card": "Waterlogged Teachings",
+      "faces": [
+       "Waterlogged Teachings",
+       "Inundated Archive"
+      ],
+      "findings": [
+       {
+        "detail": "ChangeType$ Instant,Card.hasKeywordFlash",
+        "kind": "filter",
+        "line": "A:SP$ ChangeZone | ChangeType$ Instant,Card.hasKeywordFlash | ChangeNum$ 1 | Origin$ Library | Destination$ Hand | Shuffle$ True | SpellDescription$ Search your library for an instant card or a card with flash, reveal it, put it into your hand, then shuffle.",
+        "name": "hasKeywordFlash"
+       }
+      ],
+      "layout": "modal",
+      "script": "cardsfolder/w/waterlogged_teachings_inundated_archive.txt",
+      "tokens": [],
+      "vocab": [
+       -1,
+       -1
+      ]
+     }
+    },
+    "no_script": []
+   },
+   "inputs": {
+    "deck": "0c445078acbeee2f0e4860b9131a8a898825102162d1419d1a13a7c0ea19c259",
+    "engine": "bf5c11e9e63dfc2c0b19ab49153f56049e248738d250dcbcd5b96ace0b1fae5c",
+    "scripts": "38f9c34e5b4af3082675ba52dbca5a94982fc56c35667456adc483e1d4562d8a",
+    "tokens": "119135989ee4df0e56ae6d0bb9d3b166b4a23740745a2376cf7d77eb995b55e2",
+    "vocab": "55bfeea727fb789a2a98deac845bfff5ca1e5e69bef426e81181b703e040f438"
+   },
+   "result": "ok",
+   "summary": "22 new card(s), 16 with findings (42 findings), 0 without a script",
+   "time": "2026-12-07T14:50:55"
+  },
+  "provision": {
+   "detail": {
+    "fetched": [
+     "Abhorrent Oculus",
+     "Consult the Star Charts",
+     "Drown in the Loch",
+     "Fell the Profane",
+     "Fire Magic",
+     "Hidetsugu Consumes All",
+     "Jace, Vryn's Prodigy",
+     "Kroxa, Titan of Death's Hunger",
+     "Ledger Shredder",
+     "Lose Focus",
+     "Lutri, the Spellchaser",
+     "Nowhere to Run",
+     "Opposition Agent",
+     "Subtlety",
+     "Sudden Edict",
+     "The Wondrous Wasp",
+     "Thought Scour",
+     "Three Steps Ahead",
+     "Void Mirror",
+     "Waterlogged Teachings"
+    ],
+    "on_forge_master": [],
+    "tokens": [],
+    "tokens_fetched": [],
+    "tokens_missing": [],
+    "unobtainable": []
+   },
+   "inputs": {
+    "deck": "0c445078acbeee2f0e4860b9131a8a898825102162d1419d1a13a7c0ea19c259",
+    "scripts": "38f9c34e5b4af3082675ba52dbca5a94982fc56c35667456adc483e1d4562d8a",
+    "vocab": "55bfeea727fb789a2a98deac845bfff5ca1e5e69bef426e81181b703e040f438"
+   },
+   "result": "ok",
+   "summary": "20 fetched, 0 not at the Forge pin (0 on master), 0 token(s) (0 fetched, 0 missing)",
+   "time": "2026-12-07T14:50:31"
+  },
+  "scrape": {
+   "detail": {
+    "deck": "0c445078acbeee2f0e4860b9131a8a898825102162d1419d1a13a7c0ea19c259"
+   },
+   "inputs": {},
+   "result": "ok",
+   "summary": "Grixis Control, 0.2% (control), 60 main + 15 side",
+   "time": "2026-12-07T14:49:59"
+  }
+ }
+}

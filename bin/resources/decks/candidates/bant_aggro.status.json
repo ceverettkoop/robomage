@@ -1,0 +1,282 @@
+{
+ "deck": "bant_aggro",
+ "location": "candidates",
+ "source": {
+  "archetype_id": 44,
+  "deck_id": 916878,
+  "deck_url": "https://mtgtop8.com/event?d=916878&f=LE",
+  "format": "LE",
+  "meta_share": 0.2,
+  "name": "Bant Aggro",
+  "rank": 45,
+  "scraped": "2026-12-07",
+  "section": "aggro",
+  "site": "mtgtop8",
+  "url": "https://mtgtop8.com/format?f=LE&meta=39",
+  "window": "Last 2 Months"
+ },
+ "stages": {
+  "capability": {
+   "detail": {
+    "clean": [
+     "Avatar of Burgeoning Echoes",
+     "Meddling Mage",
+     "Snow-Covered Forest"
+    ],
+    "mechanics": {
+     "ability_param:ChangeZone.ReturnAbility": {
+      "cards": [
+       "Lagrella, the Magpie"
+      ],
+      "findings": [
+       "ability_param:ChangeZone.ReturnAbility"
+      ],
+      "size": "S"
+     },
+     "ability_param:ChangeZone.ReturnValid": {
+      "cards": [
+       "Lagrella, the Magpie"
+      ],
+      "findings": [
+       "ability_param:ChangeZone.ReturnValid"
+      ],
+      "size": "S"
+     },
+     "ability_param:ChangeZone.TargetsWithDifferentControllers": {
+      "cards": [
+       "Lagrella, the Magpie"
+      ],
+      "findings": [
+       "ability_param:ChangeZone.TargetsWithDifferentControllers"
+      ],
+      "size": "S"
+     },
+     "svar_expr:Count$CardPower": {
+      "cards": [
+       "Ouroboroid"
+      ],
+      "findings": [
+       "svar_expr:Count$CardPower"
+      ],
+      "size": "S"
+     },
+     "svar_expr:PlayerCountPlayers$Amount": {
+      "cards": [
+       "Lagrella, the Magpie"
+      ],
+      "findings": [
+       "svar_expr:PlayerCountPlayers$Amount"
+      ],
+      "size": "S"
+     }
+    },
+    "needs": {
+     "Lagrella, the Magpie": [
+      "ability_param:ChangeZone.ReturnAbility",
+      "ability_param:ChangeZone.ReturnValid",
+      "ability_param:ChangeZone.TargetsWithDifferentControllers",
+      "svar_expr:PlayerCountPlayers$Amount"
+     ],
+     "Ouroboroid": [
+      "svar_expr:Count$CardPower"
+     ]
+    },
+    "new_cards": [
+     "Avatar of Burgeoning Echoes",
+     "Lagrella, the Magpie",
+     "Meddling Mage",
+     "Ouroboroid",
+     "Snow-Covered Forest"
+    ],
+    "size_points": 5
+   },
+   "inputs": {
+    "deck": "28a2c117bc9387df8f7b158d7dc1a8f0ebaf05677e252290f798500aeddd1efd",
+    "engine": "bf5c11e9e63dfc2c0b19ab49153f56049e248738d250dcbcd5b96ace0b1fae5c",
+    "scripts": "10eaee8efad1144bfad09ef24eb2838164e04813c8f47833d13481937cc72417",
+    "sizes": "afea8b660ea0f4ca457114c4122ab6bd6554643d2b02ce243c4211c95d6d80d7",
+    "tokens": "119135989ee4df0e56ae6d0bb9d3b166b4a23740745a2376cf7d77eb995b55e2",
+    "vocab": "55bfeea727fb789a2a98deac845bfff5ca1e5e69bef426e81181b703e040f438"
+   },
+   "result": "ok",
+   "summary": "5 new card(s): 3 clean, 2 need 5 mechanic(s) (5 points)",
+   "time": "2026-12-07T14:50:56"
+  },
+  "diff": {
+   "detail": {
+    "distinct": 37,
+    "in_vocab": 32,
+    "no_script": [],
+    "not_in_vocab": [
+     "Avatar of Burgeoning Echoes",
+     "Lagrella, the Magpie",
+     "Meddling Mage",
+     "Ouroboroid",
+     "Snow-Covered Forest"
+    ]
+   },
+   "inputs": {
+    "deck": "28a2c117bc9387df8f7b158d7dc1a8f0ebaf05677e252290f798500aeddd1efd",
+    "scripts": "10eaee8efad1144bfad09ef24eb2838164e04813c8f47833d13481937cc72417",
+    "vocab": "55bfeea727fb789a2a98deac845bfff5ca1e5e69bef426e81181b703e040f438"
+   },
+   "result": "ok",
+   "summary": "37 cards: 32 in vocab, 5 new (0 without a script)",
+   "time": "2026-12-07T14:50:55"
+  },
+  "parse": {
+   "detail": {
+    "cards": {
+     "Avatar of Burgeoning Echoes": {
+      "card": "Avatar of Burgeoning Echoes",
+      "faces": [
+       "Avatar of Burgeoning Echoes"
+      ],
+      "findings": [],
+      "layout": "normal",
+      "script": "cardsfolder/a/avatar_of_burgeoning_echoes.txt",
+      "tokens": [
+       {
+        "present": true,
+        "script": "u_empower_jace"
+       }
+      ],
+      "vocab": [
+       -1
+      ]
+     },
+     "Lagrella, the Magpie": {
+      "card": "Lagrella, the Magpie",
+      "faces": [
+       "Lagrella, the Magpie"
+      ],
+      "findings": [
+       {
+        "detail": "ChangeZone TargetsWithDifferentControllers$ True",
+        "kind": "ability_param",
+        "line": "T:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ TrigExile | TriggerDescription$ When CARDNAME enters, exile any number of other target creatures controlled by different players until NICKNAME leaves the battlefield. When an exiled card enters under your control this way, put two +1/+1 counters on it.",
+        "name": "ChangeZone.TargetsWithDifferentControllers"
+       },
+       {
+        "detail": "ChangeZone ReturnAbility$ DBReturn",
+        "kind": "ability_param",
+        "line": "T:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ TrigExile | TriggerDescription$ When CARDNAME enters, exile any number of other target creatures controlled by different players until NICKNAME leaves the battlefield. When an exiled card enters under your control this way, put two +1/+1 counters on it.",
+        "name": "ChangeZone.ReturnAbility"
+       },
+       {
+        "detail": "ChangeZone ReturnValid$ Card.IsTriggerRemembered+YouCtrl",
+        "kind": "ability_param",
+        "line": "T:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ TrigExile | TriggerDescription$ When CARDNAME enters, exile any number of other target creatures controlled by different players until NICKNAME leaves the battlefield. When an exiled card enters under your control this way, put two +1/+1 counters on it.",
+        "name": "ChangeZone.ReturnValid"
+       },
+       {
+        "detail": "MaxTgt = PlayerCountPlayers$Amount",
+        "kind": "svar_expr",
+        "line": "SVar:MaxTgt:PlayerCountPlayers$Amount",
+        "name": "PlayerCountPlayers$Amount"
+       }
+      ],
+      "layout": "normal",
+      "script": "cardsfolder/l/lagrella_the_magpie.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     },
+     "Meddling Mage": {
+      "card": "Meddling Mage",
+      "faces": [
+       "Meddling Mage"
+      ],
+      "findings": [],
+      "layout": "normal",
+      "script": "cardsfolder/m/meddling_mage.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     },
+     "Ouroboroid": {
+      "card": "Ouroboroid",
+      "faces": [
+       "Ouroboroid"
+      ],
+      "findings": [
+       {
+        "detail": "X = Count$CardPower",
+        "kind": "svar_expr",
+        "line": "SVar:X:Count$CardPower",
+        "name": "Count$CardPower"
+       }
+      ],
+      "layout": "normal",
+      "script": "cardsfolder/o/ouroboroid.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     },
+     "Snow-Covered Forest": {
+      "card": "Snow-Covered Forest",
+      "faces": [
+       "Snow-Covered Forest"
+      ],
+      "findings": [],
+      "layout": "normal",
+      "script": "cardsfolder/s/snow_covered_forest.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     }
+    },
+    "no_script": []
+   },
+   "inputs": {
+    "deck": "28a2c117bc9387df8f7b158d7dc1a8f0ebaf05677e252290f798500aeddd1efd",
+    "engine": "bf5c11e9e63dfc2c0b19ab49153f56049e248738d250dcbcd5b96ace0b1fae5c",
+    "scripts": "10eaee8efad1144bfad09ef24eb2838164e04813c8f47833d13481937cc72417",
+    "tokens": "119135989ee4df0e56ae6d0bb9d3b166b4a23740745a2376cf7d77eb995b55e2",
+    "vocab": "55bfeea727fb789a2a98deac845bfff5ca1e5e69bef426e81181b703e040f438"
+   },
+   "result": "ok",
+   "summary": "5 new card(s), 2 with findings (5 findings), 0 without a script",
+   "time": "2026-12-07T14:50:55"
+  },
+  "provision": {
+   "detail": {
+    "fetched": [
+     "Avatar of Burgeoning Echoes",
+     "Lagrella, the Magpie",
+     "Meddling Mage",
+     "Ouroboroid",
+     "Snow-Covered Forest"
+    ],
+    "on_forge_master": [],
+    "tokens": [
+     "u_empower_jace"
+    ],
+    "tokens_fetched": [],
+    "tokens_missing": [],
+    "unobtainable": []
+   },
+   "inputs": {
+    "deck": "28a2c117bc9387df8f7b158d7dc1a8f0ebaf05677e252290f798500aeddd1efd",
+    "scripts": "10eaee8efad1144bfad09ef24eb2838164e04813c8f47833d13481937cc72417",
+    "vocab": "55bfeea727fb789a2a98deac845bfff5ca1e5e69bef426e81181b703e040f438"
+   },
+   "result": "ok",
+   "summary": "5 fetched, 0 not at the Forge pin (0 on master), 1 token(s) (0 fetched, 0 missing)",
+   "time": "2026-12-07T14:50:09"
+  },
+  "scrape": {
+   "detail": {
+    "deck": "28a2c117bc9387df8f7b158d7dc1a8f0ebaf05677e252290f798500aeddd1efd"
+   },
+   "inputs": {},
+   "result": "ok",
+   "summary": "Bant Aggro, 0.2% (aggro), 60 main + 15 side",
+   "time": "2026-12-07T14:49:59"
+  }
+ }
+}

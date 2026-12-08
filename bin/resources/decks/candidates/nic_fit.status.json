@@ -1,0 +1,227 @@
+{
+ "deck": "nic_fit",
+ "location": "candidates",
+ "source": {
+  "archetype_id": 217,
+  "deck_id": 918699,
+  "deck_url": "https://mtgtop8.com/event?d=918699&f=LE",
+  "format": "LE",
+  "meta_share": 0.3,
+  "name": "Nic Fit",
+  "rank": 43,
+  "scraped": "2026-12-07",
+  "section": "control",
+  "site": "mtgtop8",
+  "url": "https://mtgtop8.com/format?f=LE&meta=39",
+  "window": "Last 2 Months"
+ },
+ "stages": {
+  "capability": {
+   "detail": {
+    "clean": [
+     "Assassin's Trophy"
+    ],
+    "mechanics": {
+     "ability_param:ChangeZone.DefinedPlayer": {
+      "cards": [
+       "Veteran Explorer"
+      ],
+      "findings": [
+       "ability_param:ChangeZone.DefinedPlayer"
+      ],
+      "size": "S"
+     },
+     "ability_param:Draw.UnlessCost": {
+      "cards": [
+       "Witherbloom Charm"
+      ],
+      "findings": [
+       "ability_param:Draw.UnlessCost"
+      ],
+      "size": "S"
+     },
+     "keyword:Spells and abilities you control can't cause you to search your library.": {
+      "cards": [
+       "Ashiok, Dream Render"
+      ],
+      "findings": [
+       "keyword:Spells and abilities you control can't cause you to search your library."
+      ],
+      "size": "M"
+     }
+    },
+    "needs": {
+     "Ashiok, Dream Render": [
+      "keyword:Spells and abilities you control can't cause you to search your library."
+     ],
+     "Veteran Explorer": [
+      "ability_param:ChangeZone.DefinedPlayer"
+     ],
+     "Witherbloom Charm": [
+      "ability_param:Draw.UnlessCost"
+     ]
+    },
+    "new_cards": [
+     "Ashiok, Dream Render",
+     "Assassin's Trophy",
+     "Veteran Explorer",
+     "Witherbloom Charm"
+    ],
+    "size_points": 5
+   },
+   "inputs": {
+    "deck": "2eafed736c3c08ffed832e0cdeb7de16a76374562360b1088c29fcf18f2060c4",
+    "engine": "bf5c11e9e63dfc2c0b19ab49153f56049e248738d250dcbcd5b96ace0b1fae5c",
+    "scripts": "33121a63bd296ca0fedb66cbc0c3d4baee51f02162a099dadaa610dccb902e1d",
+    "sizes": "afea8b660ea0f4ca457114c4122ab6bd6554643d2b02ce243c4211c95d6d80d7",
+    "tokens": "119135989ee4df0e56ae6d0bb9d3b166b4a23740745a2376cf7d77eb995b55e2",
+    "vocab": "55bfeea727fb789a2a98deac845bfff5ca1e5e69bef426e81181b703e040f438"
+   },
+   "result": "ok",
+   "summary": "4 new card(s): 1 clean, 3 need 3 mechanic(s) (5 points)",
+   "time": "2026-12-07T14:50:56"
+  },
+  "diff": {
+   "detail": {
+    "distinct": 30,
+    "in_vocab": 26,
+    "no_script": [],
+    "not_in_vocab": [
+     "Ashiok, Dream Render",
+     "Assassin's Trophy",
+     "Veteran Explorer",
+     "Witherbloom Charm"
+    ]
+   },
+   "inputs": {
+    "deck": "2eafed736c3c08ffed832e0cdeb7de16a76374562360b1088c29fcf18f2060c4",
+    "scripts": "33121a63bd296ca0fedb66cbc0c3d4baee51f02162a099dadaa610dccb902e1d",
+    "vocab": "55bfeea727fb789a2a98deac845bfff5ca1e5e69bef426e81181b703e040f438"
+   },
+   "result": "ok",
+   "summary": "30 cards: 26 in vocab, 4 new (0 without a script)",
+   "time": "2026-12-07T14:50:56"
+  },
+  "parse": {
+   "detail": {
+    "cards": {
+     "Ashiok, Dream Render": {
+      "card": "Ashiok, Dream Render",
+      "faces": [
+       "Ashiok, Dream Render"
+      ],
+      "findings": [
+       {
+        "detail": "granted: Spells and abilities you control can't cause you to search your library.",
+        "kind": "keyword",
+        "line": "S:Mode$ Continuous | Affected$ Opponent | AddKeyword$ Spells and abilities you control can't cause you to search your library. | Description$ Spells and abilities your opponents control can't cause their controller to search their library.",
+        "name": "Spells and abilities you control can't cause you to search your library."
+       }
+      ],
+      "layout": "normal",
+      "script": "cardsfolder/a/ashiok_dream_render.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     },
+     "Assassin's Trophy": {
+      "card": "Assassin's Trophy",
+      "faces": [
+       "Assassin's Trophy"
+      ],
+      "findings": [],
+      "layout": "normal",
+      "script": "cardsfolder/a/assassins_trophy.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     },
+     "Veteran Explorer": {
+      "card": "Veteran Explorer",
+      "faces": [
+       "Veteran Explorer"
+      ],
+      "findings": [
+       {
+        "detail": "ChangeZone DefinedPlayer$ Player",
+        "kind": "ability_param",
+        "line": "T:Mode$ ChangesZone | Origin$ Battlefield | Destination$ Graveyard | ValidCard$ Card.Self | Execute$ TrigChange | TriggerDescription$ When CARDNAME dies, each player may search their library for up to two basic land cards, put them onto the battlefield, then shuffle.",
+        "name": "ChangeZone.DefinedPlayer"
+       }
+      ],
+      "layout": "normal",
+      "script": "cardsfolder/v/veteran_explorer.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     },
+     "Witherbloom Charm": {
+      "card": "Witherbloom Charm",
+      "faces": [
+       "Witherbloom Charm"
+      ],
+      "findings": [
+       {
+        "detail": "UnlessCost$ Sac<1/Permanent> is not offered",
+        "kind": "ability_param",
+        "line": "A:SP$ Charm | Choices$ DBDraw,DBGainLife,DBDestroy",
+        "name": "Draw.UnlessCost"
+       }
+      ],
+      "layout": "normal",
+      "script": "cardsfolder/w/witherbloom_charm.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     }
+    },
+    "no_script": []
+   },
+   "inputs": {
+    "deck": "2eafed736c3c08ffed832e0cdeb7de16a76374562360b1088c29fcf18f2060c4",
+    "engine": "bf5c11e9e63dfc2c0b19ab49153f56049e248738d250dcbcd5b96ace0b1fae5c",
+    "scripts": "33121a63bd296ca0fedb66cbc0c3d4baee51f02162a099dadaa610dccb902e1d",
+    "tokens": "119135989ee4df0e56ae6d0bb9d3b166b4a23740745a2376cf7d77eb995b55e2",
+    "vocab": "55bfeea727fb789a2a98deac845bfff5ca1e5e69bef426e81181b703e040f438"
+   },
+   "result": "ok",
+   "summary": "4 new card(s), 3 with findings (3 findings), 0 without a script",
+   "time": "2026-12-07T14:50:56"
+  },
+  "provision": {
+   "detail": {
+    "fetched": [
+     "Ashiok, Dream Render",
+     "Assassin's Trophy",
+     "Veteran Explorer"
+    ],
+    "on_forge_master": [],
+    "tokens": [],
+    "tokens_fetched": [],
+    "tokens_missing": [],
+    "unobtainable": []
+   },
+   "inputs": {
+    "deck": "2eafed736c3c08ffed832e0cdeb7de16a76374562360b1088c29fcf18f2060c4",
+    "scripts": "33121a63bd296ca0fedb66cbc0c3d4baee51f02162a099dadaa610dccb902e1d",
+    "vocab": "55bfeea727fb789a2a98deac845bfff5ca1e5e69bef426e81181b703e040f438"
+   },
+   "result": "ok",
+   "summary": "3 fetched, 0 not at the Forge pin (0 on master), 0 token(s) (0 fetched, 0 missing)",
+   "time": "2026-12-07T14:50:43"
+  },
+  "scrape": {
+   "detail": {
+    "deck": "2eafed736c3c08ffed832e0cdeb7de16a76374562360b1088c29fcf18f2060c4"
+   },
+   "inputs": {},
+   "result": "ok",
+   "summary": "Nic Fit, 0.3% (control), 60 main + 15 side",
+   "time": "2026-12-07T14:49:59"
+  }
+ }
+}
