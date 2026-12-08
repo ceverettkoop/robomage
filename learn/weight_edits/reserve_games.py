@@ -5,7 +5,8 @@ input, both seats an `nn:` export of the plan spec, both seats' trajectories rec
         [--opponent O.ts.pt] [--per-pair 2] [--seed0 1] [--every 1] [--jobs 28] [--out DIR]
 
 **Matches**: every ordered pair of the league and held-out decks (``rmlearn.matches.resolve_decks("league,heldout")``),
-`--per-pair` matches each (with `--every K` every K-th of them, the same subset for every model), bo3, ``--max-game-decisions 4000``, game seeds `--seed0` upwards (one per match). A match is
+`--per-pair` matches each (with `--every K` every K-th of them, the same subset for every model; `--matches-like DIR`
+the matches of an earlier set, its decks by stem in today's pool), bo3, ``--max-game-decisions 4000``, game seeds `--seed0` upwards (one per match). A match is
 ``<deck A>__<deck B>__s<seed>`` under ``OUT/games/<name>``; its directory holds the episodes, the decision log
 (``match.rmlog``, with the plan steps' ``PLAN`` lines), ``out.txt``, ``err.txt`` and ``exit.txt``. A match already
 finished is not replayed.
@@ -104,10 +105,16 @@ def main():
     ap.add_argument("--every", type=int, default=1, help="every K-th match of the plan only")
     ap.add_argument("--jobs", type=int, default=28)
     ap.add_argument("--out", default=OUT)
+    ap.add_argument("--matches-like", help="an earlier set's directory: play its matches (decks and seeds from its "
+                                           "summary.json) in place of --per-pair / --seed0 / --every")
     args = ap.parse_args()
     games = os.path.join(args.out, "games", args.name)
     opponent = args.opponent or args.model
-    jobs = plan(args.per_pair, args.seed0)[::args.every]
+    if args.matches_like:
+        prior = json.load(open(os.path.join(args.matches_like, "summary.json")))["matches"]
+        jobs = [(n, r["deck_a"].split("/")[-1], r["deck_b"].split("/")[-1], r["seed"]) for n, r in prior.items()]
+    else:
+        jobs = plan(args.per_pair, args.seed0)[::args.every]
     print("%d matches into %s (%s vs %s, options %r)" % (len(jobs), games, args.model, opponent, args.options),
           flush=True)
     os.makedirs(games, exist_ok=True)
