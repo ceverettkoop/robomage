@@ -201,7 +201,8 @@ each keyed on the new inputs (rule file `learn/weight_edits/reserve.json`):
   block (§2: exact conjunctions of raw inputs, trainable, unreachable by encoder drift) of `plan-reserve-12h-2`'s
   final network, keep left at its trained −2.48: hold −6, release +6, respond +3, chosen from a grid on sampled
   self-play (`learn/weight_edits/reserve_direct.py`, `reserve_direct.json`; `runs/plan-input/seeded2.pt`). No
-  plan-step logit is changed. Record: `docs/weight_map.md` §9, "`reserve`: the rules in the direct block".
+  plan-step logit is changed. Record: `docs/weight_map.md` §9, "`reserve`: the rules in the direct block". The
+  12-hour run from it, `plan-reserve-12h-3`, kept the rules' form and halved hold and respond (§8, §9).
 - **Benches are played afresh.** `bin/release` was rebuilt on 2026-12-05; the binary that played every
   earlier run and bench was built on 2026-11-21 before 937ba530 (the "may search" effects ask first), so
   its logs do not all replay on today's engine (38 of 240 diverged) and its matches are not today's. Every
@@ -392,7 +393,23 @@ Each stage ends with `make check` green and a commit. Estimates are rough.
      - Counted plans cast at the end step or in response: sampled 16.7% → 36.2% (aim 50%, not met: 42% of plans lose
        their mana to own-turn spends keep does not stop); argmax 33.0% → 55.4%.
      - The plan step's reserve share at argmax stays 6.5%, so at argmax the rules act on 0.16 plans per game.
-     - Not yet run: the next run from `runs/plan-input/seeded2.pt`.
+   - ~~`plan-reserve-12h-3`: 5,250 learner steps from `seeded2.pt`, the league rotated (bant_control, dragon_stompy,
+     show_and_tell, storm trained; boros_aggro, doomsday, reanimator_top8, uwx_control held out).~~ Done. Record:
+     `docs/weight_map.md` §9, "`reserve`: training from the direct-block seed (`plan-reserve-12h-3`)"; tables in
+     `runs/plan-reserve-12h-3/analysis/`.
+     - Against scripted:hard (4,800 matches, 30 decks, argmax, paired): base 0.680, unseeded (`plan-reserve-12h-2`
+       final) 0.712, final 0.727: +0.047 ± 0.008 over the base, +0.016 ± 0.007 over the unseeded network. Head to
+       head against its start (`seeded2`): 0.512, +0.020 ± 0.008 over the mirror.
+     - It plans less again: 0.06 plans per game at argmax, reserve share 2.3% of plan steps (unseeded 0.19, 6.9%). On
+       the same plan steps its mean p(reserve) is 0.372 (start 0.417); the argmax share is a threshold on it.
+     - The direct-block rules kept their form (first-layer rows at cosine ≥ 0.995 to the installed patterns, unit 1
+       still reads plan_own_turn ∧ casts_reserved ∧ stack_empty) and were weakened by training: the logit they add
+       where their condition holds went hold −6 → −3.3, release +6 → +4.8, respond +3 → +1.5, keep −2.48 → −2.20 per
+       shortfall point, mostly in the first 3,500 steps.
+     - Counted plans cast at the end step or in response: argmax self-play 55.4% ± 5.2 (start) → 33.7% ± 7.1 (final;
+       unseeded 33.0% ± 4.9); sampled 36.2% ± 3.2 → 21.8% ± 2.9 (unseeded 16.7% ± 2.5).
+     - Disabling plan steps in the final network changes its win rate by +0.000 ± 0.001 (4,800 matches, paired; 94% of
+       matches played identically). The gain is not the plan input's at play time.
 
 Stages 1–5 and 7–8 answer the question; stage 6 can follow the first results.
 
@@ -440,7 +457,11 @@ Stages 1–5 and 7–8 answer the question; stage 6 can follow the first results
     training keeps would need either rules that survive trunk drift (rules on raw inputs like keep: the direct
     block, §2) or a league where
     an instant-speed reserve wins games.
-  - The second seed (`seeded2.pt`, §8) puts hold, release and respond in the direct block. Open: whether training
-    keeps them and makes reserving pay; whether keep must be stronger for the 50% aim under sampled play (42% of
-    the seeded network's sampled plans lose their mana to own-turn spends); and whether the plan step's argmax
-    share (6.5%) moves, since at argmax the rules see few plans.
+  - The second seed (`seeded2.pt`, §8) puts hold, release and respond in the direct block, and `plan-reserve-12h-3`
+    trained from it. The rules survived as rules: no encoder drift could reach them, and their first-layer rows kept
+    the installed patterns. But training weakened every one of them, by about half for hold and respond, so the
+    trained network's plans end as the unseeded network's did (counted end-step or response share 33.7% at argmax,
+    21.8% sampled). The plan step's argmax share fell from 6.5% to 2.4%. With the plan steps disabled the final
+    network plays as well as with them (§8). Every weight of the rules was within training's reach, and training
+    moved them toward zero; the reading (not tested further) is that self-play in this league does not reward
+    them.
