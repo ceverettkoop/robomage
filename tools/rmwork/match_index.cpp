@@ -216,7 +216,10 @@ bool read_match_index(Match *m, const std::string &path, uint64_t log_hash, std:
             l.text = r.str();
             l.decision = r.i32();
             const uint8_t kind = r.u8();
-            l.kind = kind == 1 ? LogLine::Kind::HEADER : kind == 2 ? LogLine::Kind::CHOICE : LogLine::Kind::EVENT;
+            l.kind = kind == 1   ? LogLine::Kind::HEADER
+                     : kind == 2 ? LogLine::Kind::CHOICE
+                     : kind == 3 ? LogLine::Kind::PLAN
+                                 : LogLine::Kind::EVENT;
             l.seat = r.i32();
             log.push_back(std::move(l));
         }

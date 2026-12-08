@@ -1,0 +1,465 @@
+{
+ "deck": "stoneblade_2612",
+ "location": "candidates",
+ "source": {
+  "archetype_id": 172,
+  "deck_id": 917860,
+  "deck_url": "https://mtgtop8.com/event?d=917860&f=LE",
+  "format": "LE",
+  "meta_share": 0.7,
+  "name": "Stoneblade",
+  "rank": 31,
+  "scraped": "2026-12-07",
+  "section": "control",
+  "site": "mtgtop8",
+  "url": "https://mtgtop8.com/format?f=LE&meta=39",
+  "window": "Last 2 Months"
+ },
+ "stages": {
+  "capability": {
+   "detail": {
+    "clean": [
+     "Dress Down"
+    ],
+    "mechanics": {
+     "Agatha's Soul Cauldron": {
+      "cards": [
+       "Narset, Parter of Veils"
+      ],
+      "findings": [
+       "static_param:ValidPlayer"
+      ],
+      "size": "L"
+     },
+     "Mana value bound from an SVar": {
+      "cards": [
+       "Counterbalance"
+      ],
+      "findings": [
+       "filter:cmcEQX"
+      ],
+      "size": "S"
+     },
+     "ability_param:DamageAll.ModeCost": {
+      "cards": [
+       "Fire Magic"
+      ],
+      "findings": [
+       "ability_param:DamageAll.ModeCost"
+      ],
+      "size": "S"
+     },
+     "keyword:Flashback": {
+      "cards": [
+       "Snapcaster Mage"
+      ],
+      "findings": [
+       "keyword:Flashback"
+      ],
+      "size": "M"
+     },
+     "keyword:Living Weapon": {
+      "cards": [
+       "Batterskull",
+       "Kaldra Compleat"
+      ],
+      "findings": [
+       "keyword:Living Weapon"
+      ],
+      "size": "M"
+     },
+     "keyword:Tiered": {
+      "cards": [
+       "Fire Magic"
+      ],
+      "findings": [
+       "keyword:Tiered"
+      ],
+      "size": "M"
+     },
+     "replacement:Untap": {
+      "cards": [
+       "Back to Basics"
+      ],
+      "findings": [
+       "replacement:Untap"
+      ],
+      "size": "M"
+     },
+     "static_mode:CantDraw": {
+      "cards": [
+       "Narset, Parter of Veils"
+      ],
+      "findings": [
+       "static_mode:CantDraw"
+      ],
+      "size": "M"
+     },
+     "static_param:DrawLimit": {
+      "cards": [
+       "Narset, Parter of Veils"
+      ],
+      "findings": [
+       "static_param:DrawLimit"
+      ],
+      "size": "S"
+     },
+     "svar_expr:Count$TopOfLibraryCMC": {
+      "cards": [
+       "Counterbalance"
+      ],
+      "findings": [
+       "svar_expr:Count$TopOfLibraryCMC"
+      ],
+      "size": "S"
+     },
+     "svar_missing:TrigChangeZone": {
+      "cards": [
+       "Kaldra Compleat"
+      ],
+      "findings": [
+       "svar_missing:TrigChangeZone"
+      ],
+      "size": "S"
+     },
+     "trigger_param:ValidTarget": {
+      "cards": [
+       "Kaldra Compleat"
+      ],
+      "findings": [
+       "trigger_param:ValidTarget"
+      ],
+      "size": "S"
+     }
+    },
+    "needs": {
+     "Back to Basics": [
+      "replacement:Untap"
+     ],
+     "Batterskull": [
+      "keyword:Living Weapon"
+     ],
+     "Counterbalance": [
+      "Mana value bound from an SVar",
+      "svar_expr:Count$TopOfLibraryCMC"
+     ],
+     "Fire Magic": [
+      "ability_param:DamageAll.ModeCost",
+      "keyword:Tiered"
+     ],
+     "Kaldra Compleat": [
+      "keyword:Living Weapon",
+      "svar_missing:TrigChangeZone",
+      "trigger_param:ValidTarget"
+     ],
+     "Narset, Parter of Veils": [
+      "Agatha's Soul Cauldron",
+      "static_mode:CantDraw",
+      "static_param:DrawLimit"
+     ],
+     "Snapcaster Mage": [
+      "keyword:Flashback"
+     ]
+    },
+    "new_cards": [
+     "Back to Basics",
+     "Batterskull",
+     "Counterbalance",
+     "Dress Down",
+     "Fire Magic",
+     "Kaldra Compleat",
+     "Narset, Parter of Veils",
+     "Snapcaster Mage"
+    ],
+    "size_points": 29
+   },
+   "inputs": {
+    "deck": "ae9ff63859514293588d4b321e5eaba863c98bc701e80865b4a3a2a5de984dab",
+    "engine": "bf5c11e9e63dfc2c0b19ab49153f56049e248738d250dcbcd5b96ace0b1fae5c",
+    "scripts": "0d04a4a3c9da28d5577636cc6036e2e56afdd8e5f515d04a4bbdfef1680c4ac4",
+    "sizes": "afea8b660ea0f4ca457114c4122ab6bd6554643d2b02ce243c4211c95d6d80d7",
+    "tokens": "119135989ee4df0e56ae6d0bb9d3b166b4a23740745a2376cf7d77eb995b55e2",
+    "vocab": "55bfeea727fb789a2a98deac845bfff5ca1e5e69bef426e81181b703e040f438"
+   },
+   "result": "ok",
+   "summary": "8 new card(s): 1 clean, 7 need 12 mechanic(s) (29 points)",
+   "time": "2026-12-07T14:50:56"
+  },
+  "diff": {
+   "detail": {
+    "distinct": 33,
+    "in_vocab": 25,
+    "no_script": [],
+    "not_in_vocab": [
+     "Back to Basics",
+     "Batterskull",
+     "Counterbalance",
+     "Dress Down",
+     "Fire Magic",
+     "Kaldra Compleat",
+     "Narset, Parter of Veils",
+     "Snapcaster Mage"
+    ]
+   },
+   "inputs": {
+    "deck": "ae9ff63859514293588d4b321e5eaba863c98bc701e80865b4a3a2a5de984dab",
+    "scripts": "0d04a4a3c9da28d5577636cc6036e2e56afdd8e5f515d04a4bbdfef1680c4ac4",
+    "vocab": "55bfeea727fb789a2a98deac845bfff5ca1e5e69bef426e81181b703e040f438"
+   },
+   "result": "ok",
+   "summary": "33 cards: 25 in vocab, 8 new (0 without a script)",
+   "time": "2026-12-07T14:50:56"
+  },
+  "parse": {
+   "detail": {
+    "cards": {
+     "Back to Basics": {
+      "card": "Back to Basics",
+      "faces": [
+       "Back to Basics"
+      ],
+      "findings": [
+       {
+        "detail": "yields no replacement",
+        "kind": "replacement",
+        "line": "R:Event$ Untap | ActiveZones$ Battlefield | ValidCard$ Land.nonBasic | ValidStepTurnToController$ You | Layer$ CantHappen | Description$ Nonbasic lands don't untap during their controllers' untap steps.",
+        "name": "Untap"
+       }
+      ],
+      "layout": "normal",
+      "script": "cardsfolder/b/back_to_basics.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     },
+     "Batterskull": {
+      "card": "Batterskull",
+      "faces": [
+       "Batterskull"
+      ],
+      "findings": [
+       {
+        "detail": "Living Weapon",
+        "kind": "keyword",
+        "line": "K:Living Weapon",
+        "name": "Living Weapon"
+       }
+      ],
+      "layout": "normal",
+      "script": "cardsfolder/b/batterskull.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     },
+     "Counterbalance": {
+      "card": "Counterbalance",
+      "faces": [
+       "Counterbalance"
+      ],
+      "findings": [
+       {
+        "detail": "ConditionPresent$ Card.cmcEQX",
+        "kind": "filter",
+        "line": "SVar:DBCounter:DB$ Counter | Defined$ TriggeredSpellAbility | ConditionPresent$ Card.cmcEQX | ConditionDefined$ TriggeredCard | ConditionCompare$ GE1",
+        "name": "cmcEQX"
+       },
+       {
+        "detail": "X = Count$TopOfLibraryCMC",
+        "kind": "svar_expr",
+        "line": "SVar:X:Count$TopOfLibraryCMC",
+        "name": "Count$TopOfLibraryCMC"
+       }
+      ],
+      "layout": "normal",
+      "script": "cardsfolder/c/counterbalance.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     },
+     "Dress Down": {
+      "card": "Dress Down",
+      "faces": [
+       "Dress Down"
+      ],
+      "findings": [],
+      "layout": "normal",
+      "script": "cardsfolder/d/dress_down.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     },
+     "Fire Magic": {
+      "card": "Fire Magic",
+      "faces": [
+       "Fire Magic"
+      ],
+      "findings": [
+       {
+        "detail": "DamageAll ModeCost$ 0",
+        "kind": "ability_param",
+        "line": "A:SP$ Charm | Choices$ DBFire,DBFira,DBFiraga",
+        "name": "DamageAll.ModeCost"
+       },
+       {
+        "detail": "DamageAll ModeCost$ 2",
+        "kind": "ability_param",
+        "line": "A:SP$ Charm | Choices$ DBFire,DBFira,DBFiraga",
+        "name": "DamageAll.ModeCost"
+       },
+       {
+        "detail": "DamageAll ModeCost$ 5",
+        "kind": "ability_param",
+        "line": "A:SP$ Charm | Choices$ DBFire,DBFira,DBFiraga",
+        "name": "DamageAll.ModeCost"
+       },
+       {
+        "detail": "Tiered",
+        "kind": "keyword",
+        "line": "K:Tiered",
+        "name": "Tiered"
+       }
+      ],
+      "layout": "normal",
+      "script": "cardsfolder/f/fire_magic.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     },
+     "Kaldra Compleat": {
+      "card": "Kaldra Compleat",
+      "faces": [
+       "Kaldra Compleat"
+      ],
+      "findings": [
+       {
+        "detail": "Execute$ names no SVar",
+        "kind": "svar_missing",
+        "line": "S:Mode$ Continuous | AffectedDefined$ Equipped | Affected$ Creature | AddPower$ 5 | AddToughness$ 5 | AddKeyword$ First Strike & Trample & Indestructible & Haste | AddTrigger$ TrigDamageDone | Description$ Equipped creature gets +5/+5 and has first strike, trample, indestructible, haste, and \"Whenever this creature deals combat damage to a creature, exile that creature.\"",
+        "name": "TrigChangeZone"
+       },
+       {
+        "detail": "DamageDone ValidTarget$ Creature",
+        "kind": "trigger_param",
+        "line": "S:Mode$ Continuous | AffectedDefined$ Equipped | Affected$ Creature | AddPower$ 5 | AddToughness$ 5 | AddKeyword$ First Strike & Trample & Indestructible & Haste | AddTrigger$ TrigDamageDone | Description$ Equipped creature gets +5/+5 and has first strike, trample, indestructible, haste, and \"Whenever this creature deals combat damage to a creature, exile that creature.\"",
+        "name": "ValidTarget"
+       },
+       {
+        "detail": "Living Weapon",
+        "kind": "keyword",
+        "line": "K:Living Weapon",
+        "name": "Living Weapon"
+       }
+      ],
+      "layout": "normal",
+      "script": "cardsfolder/k/kaldra_compleat.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     },
+     "Narset, Parter of Veils": {
+      "card": "Narset, Parter of Veils",
+      "faces": [
+       "Narset, Parter of Veils"
+      ],
+      "findings": [
+       {
+        "detail": "CantDraw ValidPlayer$ Opponent",
+        "kind": "static_param",
+        "line": "S:Mode$ CantDraw | ValidPlayer$ Opponent | DrawLimit$ 1 | Description$ Each opponent can't draw more than one card each turn.",
+        "name": "ValidPlayer"
+       },
+       {
+        "detail": "CantDraw DrawLimit$ 1",
+        "kind": "static_param",
+        "line": "S:Mode$ CantDraw | ValidPlayer$ Opponent | DrawLimit$ 1 | Description$ Each opponent can't draw more than one card each turn.",
+        "name": "DrawLimit"
+       },
+       {
+        "detail": "the engine applies no such static",
+        "kind": "static_mode",
+        "line": "S:Mode$ CantDraw | ValidPlayer$ Opponent | DrawLimit$ 1 | Description$ Each opponent can't draw more than one card each turn.",
+        "name": "CantDraw"
+       }
+      ],
+      "layout": "normal",
+      "script": "cardsfolder/n/narset_parter_of_veils.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     },
+     "Snapcaster Mage": {
+      "card": "Snapcaster Mage",
+      "faces": [
+       "Snapcaster Mage"
+      ],
+      "findings": [
+       {
+        "detail": "granted by Pump",
+        "kind": "keyword",
+        "line": "T:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ TrigFlashback | TriggerDescription$ When CARDNAME enters, target instant or sorcery card in your graveyard gains flashback until end of turn. The flashback cost is equal to its mana cost. (You may cast that card from your graveyard for its flashback cost. Then exile it.)",
+        "name": "Flashback"
+       }
+      ],
+      "layout": "normal",
+      "script": "cardsfolder/s/snapcaster_mage.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     }
+    },
+    "no_script": []
+   },
+   "inputs": {
+    "deck": "ae9ff63859514293588d4b321e5eaba863c98bc701e80865b4a3a2a5de984dab",
+    "engine": "bf5c11e9e63dfc2c0b19ab49153f56049e248738d250dcbcd5b96ace0b1fae5c",
+    "scripts": "0d04a4a3c9da28d5577636cc6036e2e56afdd8e5f515d04a4bbdfef1680c4ac4",
+    "tokens": "119135989ee4df0e56ae6d0bb9d3b166b4a23740745a2376cf7d77eb995b55e2",
+    "vocab": "55bfeea727fb789a2a98deac845bfff5ca1e5e69bef426e81181b703e040f438"
+   },
+   "result": "ok",
+   "summary": "8 new card(s), 7 with findings (15 findings), 0 without a script",
+   "time": "2026-12-07T14:50:56"
+  },
+  "provision": {
+   "detail": {
+    "fetched": [
+     "Back to Basics",
+     "Batterskull",
+     "Counterbalance",
+     "Kaldra Compleat",
+     "Narset, Parter of Veils"
+    ],
+    "on_forge_master": [],
+    "tokens": [],
+    "tokens_fetched": [],
+    "tokens_missing": [],
+    "unobtainable": []
+   },
+   "inputs": {
+    "deck": "ae9ff63859514293588d4b321e5eaba863c98bc701e80865b4a3a2a5de984dab",
+    "scripts": "0d04a4a3c9da28d5577636cc6036e2e56afdd8e5f515d04a4bbdfef1680c4ac4",
+    "vocab": "55bfeea727fb789a2a98deac845bfff5ca1e5e69bef426e81181b703e040f438"
+   },
+   "result": "ok",
+   "summary": "5 fetched, 0 not at the Forge pin (0 on master), 0 token(s) (0 fetched, 0 missing)",
+   "time": "2026-12-07T14:50:51"
+  },
+  "scrape": {
+   "detail": {
+    "deck": "ae9ff63859514293588d4b321e5eaba863c98bc701e80865b4a3a2a5de984dab"
+   },
+   "inputs": {},
+   "result": "ok",
+   "summary": "Stoneblade, 0.7% (control), 60 main + 15 side",
+   "time": "2026-12-07T14:49:59"
+  }
+ }
+}

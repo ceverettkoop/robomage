@@ -63,6 +63,6 @@ front face, which is the name decks use: `load_card` finds the combined
 - Card names that are not yet in `src/card_vocab.h` are still written to the
   deck file; `cd bin && ./debug/robomage --check-decks --check-decks-dir candidates`
   lists which ones need implementing (without `--check-decks-dir` it checks the
-  top-level, `league/` and `heldout/` decks).
+  top-level and `league/` decks).
 - If MTGTop8 changes its HTML and parsing returns nothing, the tool exits with a
   clear error rather than writing empty decks.

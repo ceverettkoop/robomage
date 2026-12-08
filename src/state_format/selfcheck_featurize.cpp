@@ -6,6 +6,7 @@
 #include "../card_vocab.h"
 #include "../featurize/featurizer.h"
 #include "../featurize/history.h"
+#include "../featurize/plan.h"
 #include "cards_file.h"
 #include "decode.h"
 #include "schema.h"
@@ -20,11 +21,13 @@ struct SeatInputs {
         featurize::CardTables tables;
         featurize::FeatureSpec spec;
         featurize::EventHistory history;  // under --feature-history: the seat's frames so far
+        featurize::PlanState plan;        // under --feature-plan: the first candidate reserved at each plan point
 };
 
 struct Counts {
         size_t decisions = 0, compared = 0, refused = 0, errors = 0;
         size_t history = 0;  // history tokens in the compared tensors (--feature-history)
+        size_t plans = 0;    // plan points, each with its plan step compared too (--feature-plan)
 };
 
 }  // namespace
@@ -36,7 +39,8 @@ static Counts counts;
 
 static int seat_index(Zone::Ownership viewer);
 static void fail(const char *check, Zone::Ownership viewer, const std::string &detail);
-static bool seat_tensors(const SeatInputs &in, const std::string &payload, featurize::Tensors *out, std::string *err);
+static bool seat_tensors(
+    const SeatInputs &in, const std::string &payload, bool plan_step, featurize::Tensors *out, std::string *err);
 static size_t history_tokens(const featurize::FeatureSpec &spec, const featurize::Tensors &t);
 static std::string first_difference(
     const featurize::FeatureSpec &spec, const featurize::Tensors &a, const featurize::Tensors &b);
@@ -50,15 +54,17 @@ static void fail(const char *check, Zone::Ownership viewer, const std::string &d
     selfcheck_state_mismatch("featurize", viewer, std::string(check) + ": " + detail);
 }
 
-// A seat frame's tensors from the actor entry point.
-static bool seat_tensors(const SeatInputs &in, const std::string &payload, featurize::Tensors *out, std::string *err) {
+// A seat frame's tensors from the actor entry point (`plan_step`: its plan step's).
+static bool seat_tensors(
+    const SeatInputs &in, const std::string &payload, bool plan_step, featurize::Tensors *out, std::string *err) {
     rmstate::DecodedFrame frame;
     const rmstate::DecodeResult res = rmstate::decode_frame(payload, in.schema, &frame);
     if (!res.ok()) {
         *err = "the frame does not decode: " + res.message;
         return false;
     }
-    return featurize::featurize_seat(in.spec, in.tables, frame, &in.history, out, err);
+    if (plan_step) return featurize::featurize_plan_step(in.spec, in.tables, frame, &in.history, in.plan, out, err);
+    return featurize::featurize_seat(in.spec, in.tables, frame, &in.history, &in.plan, out, err);
 }
 
 // The tensors' history tokens (0 for a spec without history).
@@ -104,16 +110,25 @@ void selfcheck_featurize_match_frames(Zone::Ownership viewer, const std::vector<
     in.ready = true;
 }
 
-void selfcheck_featurize_seat_frame(Zone::Ownership viewer, const std::string &frame) {
+void selfcheck_featurize_seat_frame(Zone::Ownership viewer, const std::string &frame, bool own_decision) {
     const int s = seat_index(viewer);
-    if (!selfcheck_featurize || s < 0 || !seats[s].ready || !seats[s].spec.history.on()) return;
+    if (!selfcheck_featurize || s < 0 || !seats[s].ready) return;
+    SeatInputs &in = seats[s];
+    if (!in.spec.history.on() && !in.spec.plan.on()) return;
     rmstate::DecodedFrame f;
-    const rmstate::DecodeResult res = rmstate::decode_frame(frame, seats[s].schema, &f);
+    const rmstate::DecodeResult res = rmstate::decode_frame(frame, in.schema, &f);
     if (!res.ok()) {
         fail("history", viewer, "the frame does not decode: " + res.message);
         return;
     }
-    seats[s].history.observe(seats[s].spec, f);
+    in.history.observe(in.spec, f);
+    if (!own_decision) {
+        in.plan.skip(in.spec, f);
+        return;
+    }
+    in.plan.observe(in.spec, f);
+    std::string err;
+    if (in.plan.plan_point() && !in.plan.set_plan(1, &err)) fail("plan", viewer, err);
 }
 
 void selfcheck_featurize_compare(
@@ -130,15 +145,23 @@ void selfcheck_featurize_compare(
         fail(check, viewer, "the k_* tables do not carry over: " + res.message);
         return;
     }
-    featurize::Tensors a, b;
-    if (!seat_tensors(in, frame, &a, &err) || !seat_tensors(in, with_tail, &b, &err)) {
-        fail(check, viewer, err);
-        return;
+    rmstate::DecodedFrame f;
+    const bool plan_step = in.spec.plan.on() && in.plan.plan_point() &&
+                           rmstate::decode_frame(frame, in.schema, &f).ok() &&
+                           in.plan.observed() == featurize::decision_key(in.spec, f);
+    for (int step = 0; step < (plan_step ? 2 : 1); ++step) {
+        featurize::Tensors a, b;
+        if (!seat_tensors(in, frame, step == 1, &a, &err) || !seat_tensors(in, with_tail, step == 1, &b, &err)) {
+            fail(check, viewer, err);
+            return;
+        }
+        ++counts.compared;
+        counts.history += history_tokens(in.spec, a);
+        if (step == 1) ++counts.plans;
+        const std::string diff = first_difference(in.spec, a, b);
+        if (!diff.empty())
+            fail(check, viewer, std::string(step ? "the plan step's" : "the") + " tensors differ: " + diff);
     }
-    ++counts.compared;
-    counts.history += history_tokens(in.spec, a);
-    const std::string diff = first_difference(in.spec, a, b);
-    if (!diff.empty()) fail(check, viewer, "the tensors differ: " + diff);
 }
 
 void selfcheck_featurize_omniscient(const std::string &frame) {
@@ -166,8 +189,9 @@ void selfcheck_featurize_omniscient(const std::string &frame) {
 void selfcheck_featurize_match_over() {
     if (!selfcheck_featurize) return;
     std::fflush(stdout);
-    const std::string history =
+    std::string history =
         seats[0].spec.history.on() ? " history_tokens=" + std::to_string(counts.history) : std::string();
+    if (seats[0].spec.plan.on()) history += " plan_steps=" + std::to_string(counts.plans);
     std::fprintf(stderr, "SELFCHECK-FEATURIZE: decisions=%zu compared=%zu refused=%zu%s errors=%zu\n", counts.decisions,
         counts.compared, counts.refused, history.c_str(), counts.errors);
     std::fflush(stderr);

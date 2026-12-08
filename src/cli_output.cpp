@@ -219,6 +219,13 @@ void cli_print_help(const char* program, const char* version) {
     printf("                      seat's events of this turn and the previous one, at most <n>\n");
     printf("                      (docs/featurizer.md 3.7). A different spec: a model trained\n");
     printf("                      without it is refused. Default 0 (off)\n");
+    printf("  --feature-plan      The engine's featurizers (--trajectory-out, nn:, --featurize-seats,\n");
+    printf("                      --selfcheck-featurize) use the plan input's spec: a plan token\n");
+    printf("                      while a reserve plan is in force, the menu's reserve_margin\n");
+    printf("                      (docs/featurizer.md 3.8). A different spec. An nn: seat takes\n");
+    printf("                      a plan step at each plan point (a PLAN line in the decision log,\n");
+    printf("                      its own episode step; --narrative and --trace-decisions show it);\n");
+    printf("                      a --replay under it applies the log's PLAN lines. Default off\n");
     printf("  --trajectory-out <dir>  Write every game's trajectory episode into <dir>\n");
     printf("                      (<stem>.g<n>.rmtraj, docs/trajectory_format.md): each recorded\n");
     printf("                      seat's decisions featurized, the behaviour distribution, the\n");
@@ -243,8 +250,8 @@ void cli_print_help(const char* program, const char* version) {
     printf("  --trace-decisions   Print every decision's board, pending decision and menu, as\n");
     printf("                      the CLI renders the deciding seat's RMSTATE frame, and the\n");
     printf("                      choice made (lines starting \"| \" in the game log)\n");
-    printf("  --check-decks       Play no game: check that every card of the top-level,\n");
-    printf("                      league/ and heldout/ decks loads and is in the card\n");
+    printf("  --check-decks       Play no game: check that every card of the top-level and\n");
+    printf("                      league/ (the pool) decks loads and is in the card\n");
     printf("                      vocabulary; one line per missing card, exit status 1 when\n");
     printf("                      any is missing\n");
     printf("  --check-decks-dir <dir>  With --check-decks: check this directory (relative to\n");

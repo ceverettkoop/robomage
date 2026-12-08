@@ -214,8 +214,8 @@ AnnounceStatus run_announce(Ability &ab, AnnounceRT &rt, TargetAsker &asker, std
             // CR 700.2a/b: one mode pick per pass; the just-picked mode's targets are chosen
             // (MODE_TARGETS, CR 601.2c) before the next pick.
             // "Choose one or more" (MinCharmNum$): past its fewest modes the choice may end.
-            const int to_pick = charm_max_picks(*ab.def);
-            const int min_picks = charm_min_picks(*ab.def);
+            const int to_pick = charm_max_picks(ab, controller);
+            const int min_picks = charm_min_picks(ab, controller);
             std::vector<LegalAction> menu;
             std::vector<size_t> mode_indices;
             if (rt.mode_picks < to_pick && (rt.mode_picks == 0 || !mode_gate || (*mode_gate)(rt.mode_picks))) {

@@ -8,7 +8,9 @@ Not yet reviewed: the death_and_taxes, lands_top8, ur_tempo and maverick section
 row against maverick.
 
 The tier reads the machine-readable copy `python/sideboard_guides.json` (draw lands, every table
-row and the held-out matchups, card names as the league deck files spell them);
+row and the held-out matchups, card names as the pool's deck files `decks/league/` spell them). The
+guides are keyed by deck stem whatever a deck's designation (training or held out,
+`decks/designation.json`): the held-out *matchups* here are the guides' own and unrelated to it;
 `python/pycheck.py` (the gate's `smoke` tier) checks it against the tables here and the deck files.
 
 ## How the guides are applied

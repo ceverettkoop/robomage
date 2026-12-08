@@ -11,6 +11,7 @@
 #include "../../src/state_format/decode.h"
 #include "files.h"
 #include "loader.h"
+#include "model_spec.h"
 #include "paths.h"
 #include "start_data.h"
 
@@ -90,6 +91,7 @@ bool play_config_from(const NewGameSettings &g, PlayConfig *out, std::string *wh
     out->deck = g.deck;
     out->opponent = static_cast<Opponent>(o);
     out->model = out->opponent == Opponent::MODEL ? g.model : out->opponent == Opponent::SERVER ? g.server : "";
+    out->plan_input = out->opponent == Opponent::MODEL && model_spec(g.model) == ModelSpec::PLAN;
     out->opponent_deck = g.opponent_deck;
     out->bo3 = g.bo3;
     out->seed = g.seed;
@@ -142,6 +144,7 @@ std::vector<std::string> agent_arguments(const SeatAgent *a, const SeatAgent *b,
         out.insert(out.end(), teachers.begin(), teachers.end());
         out.insert(out.end(), {"--teacher-mix", "1"});
     }
+    if ((a && a->plan_input) || (b && b->plan_input)) out.push_back("--feature-plan");
     return out;
 }
 
@@ -163,6 +166,7 @@ std::vector<std::string> play_arguments(
     SeatAgent opp;
     opp.kind = c.opponent;
     opp.model = c.model;
+    opp.plan_input = c.plan_input;
     const std::vector<std::string> agents =
         agent_arguments(c.seat == 1 ? &opp : nullptr, c.seat == 0 ? &opp : nullptr, c.seed, repo, python);
     a.insert(a.end(), agents.begin(), agents.end());

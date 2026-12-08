@@ -126,7 +126,7 @@ all: provision program rmknow rmfeat robomage_check text-table
 # offline. `make NO_PROVISION=1` skips it.
 PROVISION_STAMP := bin/resources/.provisioned
 PROVISION_INPUTS := src/card_vocab.h tools/forge_fetch/FORGE_PIN tools/forge_fetch/provision_decks.py \
-                    $(wildcard bin/resources/decks/*.dk $(addprefix bin/resources/decks/,$(addsuffix /*.dk,league heldout candidates)))
+                    $(wildcard bin/resources/decks/*.dk $(addprefix bin/resources/decks/,$(addsuffix /*.dk,league candidates)))
 ifeq ($(NO_PROVISION),)
 provision: $(PROVISION_STAMP)
 else

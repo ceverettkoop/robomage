@@ -5,6 +5,7 @@
 #include <cstdio>
 
 #include "implot.h"
+#include "plans.h"
 #include "theme.h"
 #include "tool_widgets.h"
 #include "widgets.h"
@@ -271,6 +272,18 @@ void ValueGraphView::draw_values(ToolData &data, ReplaySession &s, const std::ve
                              ? "No evaluations: Analysis \xE2\x86\x92 Re-evaluate, or load the match's episodes"
                              : "The episodes carry no evaluations: Analysis \xE2\x86\x92 Re-evaluate",
             n / 2, 0.5);
+    // The plan steps the viewer sees (plans.h), on the axis: a triangle in the seat's colour, filled for a reserve.
+    for (const PlanStepInfo &st : m.plans.steps) {
+        if (s.view() != VIEW_OMNI && s.view() != st.seat) continue;
+        const float px = ImPlot::PlotToPixels(static_cast<double>(st.decision), 0).x, h = 7;
+        const ImU32 c = st.seat == 1 ? tok().S_B : tok().S_A;
+        const ImVec2 a(px, y1 - h - 1), b(px - h * 0.6f, y1 - 1), q(px + h * 0.6f, y1 - 1);
+        if (st.row > 0) {
+            dl->AddTriangleFilled(a, b, q, c);
+        } else {
+            dl->AddTriangle(a, b, q, c, 1.2f);
+        }
+    }
     // The cursor.
     const float cx = ImPlot::PlotToPixels(static_cast<double>(s.cursor()), 0).x;
     dashed_polyline(dl, {ImVec2(cx, y0), ImVec2(cx, y1)}, tok().TEXT, 1.0f, 1);
@@ -286,6 +299,9 @@ void ValueGraphView::draw_values(ToolData &data, ReplaySession &s, const std::ve
                 for (const auto &p : points(data, g.seat, g.policy))
                     if (p.first == static_cast<size_t>(i))
                         ImGui::Text("%s  %s", g.label.c_str(), signed_text(p.second).c_str());
+            const DecisionPlanView pv = decision_plan_view(m, static_cast<size_t>(i), s.view());
+            if (pv.step && pv.step->row >= 0 && static_cast<size_t>(pv.step->row) < pv.step_rows.size())
+                ImGui::Text("Plan step: %s", pv.step_rows[static_cast<size_t>(pv.step->row)].c_str());
             ImGui::EndTooltip();
         }
     }

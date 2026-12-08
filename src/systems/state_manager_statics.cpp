@@ -40,6 +40,7 @@
 #include "../queries/prepared.h"
 #include "../queries/types.h"
 #include "../queries/static_conditions.h"
+#include "../str_util.h"
 #include "../queries/zones.h"
 #include "../input_logger.h"
 #include "../mana_system.h"
@@ -1604,7 +1605,8 @@ static const AbilityDef *keyword_triggered_ability(const std::string &keyword) {
         ab.trigger_on = Events::CREATURE_ATTACKED;
         ab.trigger_only_self = true;
         ab.category = "Mobilize";
-        ab.amount = static_cast<size_t>(std::stoi(keyword.substr(9)));
+        int n = 0;
+        if (parse_int_literal(keyword.substr(9), n)) ab.amount = static_cast<size_t>(n);
     }
     return ab;
     });

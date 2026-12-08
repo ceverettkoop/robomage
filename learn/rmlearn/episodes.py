@@ -5,6 +5,7 @@ into the network contract's padded tensors (docs/featurizer.md §6).
     ep.attrs["result_a"], ep.steps, ep.omniscient
     x = expand([(ep, 0), (ep, 5), (other, 2)])              # {name: ndarray} padded [B, ...] inputs
     x = expand(items, viewer="omni")                        # the omniscient featurization's
+    sizes = step_sizes(items)                               # {"n", "r"}: token, relation counts, unexpanded
     t = targets(items, n_cards, depth)                      # the auxiliary heads' targets
 
 **In memory an episode is its file**: the bytes are read once and every array is a read-only view
@@ -18,7 +19,10 @@ come from many episodes: one slice per array and step, then one scatter per tens
 exactly ``batch.pad`` of the same decisions (each dimension padded to the batch's largest N, R, A
 rounded up to a multiple of 8, at least 8; pads 0, ``tok_card`` / ``tok_ability`` -1, masks 0),
 with ``tok_num`` the stored f16 values widened to f32. ``act_tok`` is rebuilt from the episode's
-``menu_type``: the menu-type tokens in order.
+``menu_type``: the menu-type tokens in order (in a version 4 file, docs/trajectory_format.md, a
+plan step's are its ``plan_option_type`` tokens; a step holds tokens of one of the two types).
+A version 4 episode (the plan input) also has the per-step ``plan_step`` (1 a plan step) and
+``plan_card`` (the reserved card's token, -1 none); a version 3 one reads as all 0 / -1.
 
 Nothing here names a token type: the widths (``F``, ``C``, ``K``, ``Q``), the per-type slot widths
 (``type_widths``) and the menu's type come from each file, so the reader follows the spec the
@@ -35,6 +39,7 @@ from . import rmtb
 
 KIND = "episode"
 VERSION = 3
+PLAN_VERSION = 4  # the plan input: plan steps (plan_step, plan_card, plan_option_type)
 PAD_MULTIPLE = 8
 INPUTS = ["tok_type", "tok_num", "tok_cat", "tok_card", "tok_ability", "tok_mask", "rel", "rel_mask", "act_tok",
           "act_mask"]
@@ -130,8 +135,9 @@ class Episode:
         attrs = meta.get("attrs", {})
         if meta.get("kind") != KIND:
             raise ValueError("not an episode file (kind %r)" % meta.get("kind"))
-        if attrs.get("episode_version") != VERSION:
-            raise ValueError("episode version %r, expected %d" % (attrs.get("episode_version"), VERSION))
+        if attrs.get("episode_version") not in (VERSION, PLAN_VERSION):
+            raise ValueError("episode version %r, expected %d or %d" % (attrs.get("episode_version"), VERSION,
+                                                                        PLAN_VERSION))
         self.path = path
         self.name = os.path.basename(path) if path else None
         self.nbytes = len(data)
@@ -139,6 +145,8 @@ class Episode:
         self.spec_hash = meta.get("spec_hash")
         self.dims = tuple(int(attrs[k]) for k in ("F", "C", "K", "Q"))
         self.menu_type = int(attrs["menu_type"])
+        self.plan = attrs["episode_version"] == PLAN_VERSION
+        self.option_type = int(attrs["plan_option_type"]) if self.plan else -1
         self.omniscient = bool(attrs["omniscient"])
         self.widths = np.ascontiguousarray(_need(arrays, "type_widths"), dtype=np.int64)
         if self.widths.ndim != 2 or self.widths.shape[1] != 4:
@@ -152,11 +160,18 @@ class Episode:
             if len(v) != D:
                 raise ValueError("episode: the per-decision arrays differ in length")
             setattr(self, k, v)
+        if self.plan:
+            self.plan_step, self.plan_card = _need(arrays, "plan_step"), _need(arrays, "plan_card")
+            if len(self.plan_step) != D or len(self.plan_card) != D:
+                raise ValueError("episode: the per-decision arrays differ in length")
+        else:
+            self.plan_step, self.plan_card = np.zeros(D, np.uint8), np.full(D, -1, np.int32)
         self.mu = _need(arrays, "mu")
         self.menu_off = _offsets(arrays, "menu_offsets", D, len(self.mu))
         self.seat_feat = Featurization(arrays, "", D, self.widths, self.dims)
         step_of = np.repeat(np.arange(D), np.diff(self.seat_feat.tok_off))
-        menu = np.bincount(step_of[self.seat_feat.tok_type == self.menu_type], minlength=D)
+        is_act = (self.seat_feat.tok_type == self.menu_type) | (self.seat_feat.tok_type == self.option_type)
+        menu = np.bincount(step_of[is_act], minlength=D)
         if not np.array_equal(menu, np.diff(self.menu_off)):
             raise ValueError("episode: a decision's menu tokens are not its menu_offsets rows")
         self.evals = None
@@ -224,8 +239,22 @@ def _check_same_spec(items):
     e0 = items[0][0]
     for ep, _ in items:
         if ep is not e0 and (ep.dims != e0.dims or ep.menu_type != e0.menu_type or
+                             (ep.option_type != e0.option_type and ep.option_type >= 0 and e0.option_type >= 0) or
                              not np.array_equal(ep.widths, e0.widths)):
             raise ValueError("expand: the steps' episodes are of different specs")
+
+
+def step_sizes(items, viewer="seat"):
+    """The token and relation counts ({"n", "r"} → [B] i64) of the steps ``items`` ([(Episode, step)])
+    in ``viewer``'s featurization, without expanding them: ``expand``'s ``sizes["n"]`` and ``["r"]``."""
+    b = len(items)
+    n = np.empty(b, np.int64)
+    r = np.empty(b, np.int64)
+    for j, (ep, d) in enumerate(items):
+        f = _feat(ep, viewer)
+        n[j] = f.tok_off[d + 1] - f.tok_off[d]
+        r[j] = f.rel_off[d + 1] - f.rel_off[d]
+    return {"n": n, "r": r}
 
 
 def expand(items, viewer="seat", min_dims=None):
@@ -237,16 +266,16 @@ def expand(items, viewer="seat", min_dims=None):
     e0 = items[0][0]
     F, C, K, Q = e0.dims
     widths, menu_type = e0.widths, e0.menu_type
+    option_type = max(ep.option_type for ep, _ in items)
     b = len(items)
     types, nums_i, nums_v, cats, cards, abs_, rels = [], [], [], [], [], [], []
-    n = np.empty(b, np.int64)
-    r = np.empty(b, np.int64)
+    sizes = step_sizes(items, viewer)
+    n, r = sizes["n"], sizes["r"]
     k_num = np.empty(b, np.int64)
     for j, (ep, d) in enumerate(items):
         f = _feat(ep, viewer)
         t0, t1 = f.tok_off[d], f.tok_off[d + 1]
         types.append(f.tok_type[t0:t1])
-        n[j] = t1 - t0
         a0, a1 = f.num_off[d], f.num_off[d + 1]
         nums_i.append(f.num_index[a0:a1])
         nums_v.append(f.num_value[a0:a1])
@@ -254,12 +283,10 @@ def expand(items, viewer="seat", min_dims=None):
         cats.append(f.cat[f.cat_off[d]:f.cat_off[d + 1]])
         cards.append(f.card[f.card_off[d]:f.card_off[d + 1]])
         abs_.append(f.ability[f.ab_off[d]:f.ab_off[d + 1]])
-        r0, r1 = f.rel_off[d], f.rel_off[d + 1]
-        rels.append(f.rel[r0:r1])
-        r[j] = r1 - r0
+        rels.append(f.rel[f.rel_off[d]:f.rel_off[d + 1]])
     md = min_dims or {}
     tt = np.concatenate(types).astype(np.int64)
-    is_menu = tt == menu_type
+    is_menu = (tt == menu_type) | (tt == option_type)
     tok_b = np.repeat(np.arange(b), n)
     tok_pos = np.arange(len(tt)) - np.repeat(_starts(n)[:-1], n)
     a = np.bincount(tok_b[is_menu], minlength=b).astype(np.int64)

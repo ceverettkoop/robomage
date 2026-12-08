@@ -1,0 +1,568 @@
+{
+ "deck": "high_tide",
+ "location": "candidates",
+ "source": {
+  "archetype_id": 130,
+  "deck_id": 917015,
+  "deck_url": "https://mtgtop8.com/event?d=917015&f=LE",
+  "format": "LE",
+  "meta_share": 0.2,
+  "name": "High Tide",
+  "rank": 50,
+  "scraped": "2026-12-07",
+  "section": "combo",
+  "site": "mtgtop8",
+  "url": "https://mtgtop8.com/format?f=LE&meta=39",
+  "window": "Last 2 Months"
+ },
+ "stages": {
+  "capability": {
+   "detail": {
+    "clean": [
+     "Brain Freeze",
+     "Cunning Wish",
+     "Dress Down",
+     "Sapphire Medallion"
+    ],
+    "mechanics": {
+     "Mana value bound from an SVar": {
+      "cards": [
+       "Repeal"
+      ],
+      "findings": [
+       "filter:cmcEQX"
+      ],
+      "size": "S"
+     },
+     "ability_param:ChangeZone.Defined": {
+      "cards": [
+       "Mind's Desire"
+      ],
+      "findings": [
+       "ability_param:ChangeZone.Defined"
+      ],
+      "size": "S"
+     },
+     "ability_param:ChooseType.Type": {
+      "cards": [
+       "Turnabout"
+      ],
+      "findings": [
+       "ability_param:ChooseType.Type"
+      ],
+      "size": "S"
+     },
+     "ability_param:ChooseType.ValidTypes": {
+      "cards": [
+       "Turnabout"
+      ],
+      "findings": [
+       "ability_param:ChooseType.ValidTypes"
+      ],
+      "size": "S"
+     },
+     "ability_param:TapOrUntapAll.ValidMessage": {
+      "cards": [
+       "Turnabout"
+      ],
+      "findings": [
+       "ability_param:TapOrUntapAll.ValidMessage"
+      ],
+      "size": "S"
+     },
+     "ability_param:Untap.UntapType": {
+      "cards": [
+       "Cloud of Faeries",
+       "Snap",
+       "Time Spiral"
+      ],
+      "findings": [
+       "ability_param:Untap.UntapType"
+      ],
+      "size": "S"
+     },
+     "ability_param:Untap.UntapUpTo": {
+      "cards": [
+       "Cloud of Faeries",
+       "Snap",
+       "Time Spiral"
+      ],
+      "findings": [
+       "ability_param:Untap.UntapUpTo"
+      ],
+      "size": "S"
+     },
+     "category:ChooseType": {
+      "cards": [
+       "Turnabout"
+      ],
+      "findings": [
+       "category:ChooseType"
+      ],
+      "size": "M"
+     },
+     "category:TapOrUntapAll": {
+      "cards": [
+       "Turnabout"
+      ],
+      "findings": [
+       "category:TapOrUntapAll"
+      ],
+      "size": "M"
+     },
+     "keyword:Flashback": {
+      "cards": [
+       "Snapcaster Mage"
+      ],
+      "findings": [
+       "keyword:Flashback"
+      ],
+      "size": "M"
+     },
+     "keyword:Split second": {
+      "cards": [
+       "Wipe Away"
+      ],
+      "findings": [
+       "keyword:Split second"
+      ],
+      "size": "M"
+     },
+     "trigger_form:TapsForMana.ValidCard": {
+      "cards": [
+       "High Tide"
+      ],
+      "findings": [
+       "trigger_form:TapsForMana.ValidCard"
+      ],
+      "size": "S"
+     }
+    },
+    "needs": {
+     "Cloud of Faeries": [
+      "ability_param:Untap.UntapType",
+      "ability_param:Untap.UntapUpTo"
+     ],
+     "High Tide": [
+      "trigger_form:TapsForMana.ValidCard"
+     ],
+     "Mind's Desire": [
+      "ability_param:ChangeZone.Defined"
+     ],
+     "Repeal": [
+      "Mana value bound from an SVar"
+     ],
+     "Snap": [
+      "ability_param:Untap.UntapType",
+      "ability_param:Untap.UntapUpTo"
+     ],
+     "Snapcaster Mage": [
+      "keyword:Flashback"
+     ],
+     "Time Spiral": [
+      "ability_param:Untap.UntapType",
+      "ability_param:Untap.UntapUpTo"
+     ],
+     "Turnabout": [
+      "ability_param:ChooseType.Type",
+      "ability_param:ChooseType.ValidTypes",
+      "ability_param:TapOrUntapAll.ValidMessage",
+      "category:ChooseType",
+      "category:TapOrUntapAll"
+     ],
+     "Wipe Away": [
+      "keyword:Split second"
+     ]
+    },
+    "new_cards": [
+     "Brain Freeze",
+     "Cloud of Faeries",
+     "Cunning Wish",
+     "Dress Down",
+     "High Tide",
+     "Mind's Desire",
+     "Repeal",
+     "Sapphire Medallion",
+     "Snap",
+     "Snapcaster Mage",
+     "Time Spiral",
+     "Turnabout",
+     "Wipe Away"
+    ],
+    "size_points": 20
+   },
+   "inputs": {
+    "deck": "ae572927cff1ad51a2519d099ab9147127d4bee972e2f82b5a61efe8966b1a41",
+    "engine": "bf5c11e9e63dfc2c0b19ab49153f56049e248738d250dcbcd5b96ace0b1fae5c",
+    "scripts": "7eebbf0c20463845051c8f53911170d10a2de956ee1047d6868b95b16f207096",
+    "sizes": "afea8b660ea0f4ca457114c4122ab6bd6554643d2b02ce243c4211c95d6d80d7",
+    "tokens": "119135989ee4df0e56ae6d0bb9d3b166b4a23740745a2376cf7d77eb995b55e2",
+    "vocab": "55bfeea727fb789a2a98deac845bfff5ca1e5e69bef426e81181b703e040f438"
+   },
+   "result": "ok",
+   "summary": "13 new card(s): 4 clean, 9 need 12 mechanic(s) (20 points)",
+   "time": "2026-12-07T14:50:56"
+  },
+  "diff": {
+   "detail": {
+    "distinct": 29,
+    "in_vocab": 16,
+    "no_script": [],
+    "not_in_vocab": [
+     "Brain Freeze",
+     "Cloud of Faeries",
+     "Cunning Wish",
+     "Dress Down",
+     "High Tide",
+     "Mind's Desire",
+     "Repeal",
+     "Sapphire Medallion",
+     "Snap",
+     "Snapcaster Mage",
+     "Time Spiral",
+     "Turnabout",
+     "Wipe Away"
+    ]
+   },
+   "inputs": {
+    "deck": "ae572927cff1ad51a2519d099ab9147127d4bee972e2f82b5a61efe8966b1a41",
+    "scripts": "7eebbf0c20463845051c8f53911170d10a2de956ee1047d6868b95b16f207096",
+    "vocab": "55bfeea727fb789a2a98deac845bfff5ca1e5e69bef426e81181b703e040f438"
+   },
+   "result": "ok",
+   "summary": "29 cards: 16 in vocab, 13 new (0 without a script)",
+   "time": "2026-12-07T14:50:55"
+  },
+  "parse": {
+   "detail": {
+    "cards": {
+     "Brain Freeze": {
+      "card": "Brain Freeze",
+      "faces": [
+       "Brain Freeze"
+      ],
+      "findings": [],
+      "layout": "normal",
+      "script": "cardsfolder/b/brain_freeze.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     },
+     "Cloud of Faeries": {
+      "card": "Cloud of Faeries",
+      "faces": [
+       "Cloud of Faeries"
+      ],
+      "findings": [
+       {
+        "detail": "Untap UntapUpTo$ True",
+        "kind": "ability_param",
+        "line": "T:Mode$ ChangesZone | ValidCard$ Card.Self | Origin$ Any | Destination$ Battlefield | Execute$ TrigUntap | TriggerDescription$ When CARDNAME enters, untap up to two lands.",
+        "name": "Untap.UntapUpTo"
+       },
+       {
+        "detail": "Untap UntapType$ Land",
+        "kind": "ability_param",
+        "line": "T:Mode$ ChangesZone | ValidCard$ Card.Self | Origin$ Any | Destination$ Battlefield | Execute$ TrigUntap | TriggerDescription$ When CARDNAME enters, untap up to two lands.",
+        "name": "Untap.UntapType"
+       }
+      ],
+      "layout": "normal",
+      "script": "cardsfolder/c/cloud_of_faeries.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     },
+     "Cunning Wish": {
+      "card": "Cunning Wish",
+      "faces": [
+       "Cunning Wish"
+      ],
+      "findings": [],
+      "layout": "normal",
+      "script": "cardsfolder/c/cunning_wish.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     },
+     "Dress Down": {
+      "card": "Dress Down",
+      "faces": [
+       "Dress Down"
+      ],
+      "findings": [],
+      "layout": "normal",
+      "script": "cardsfolder/d/dress_down.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     },
+     "High Tide": {
+      "card": "High Tide",
+      "faces": [
+       "High Tide"
+      ],
+      "findings": [
+       {
+        "detail": "ValidCard$ Island",
+        "kind": "trigger_form",
+        "line": "A:SP$ Effect | Triggers$ IslandTrigger | SpellDescription$ Until end of turn, whenever a player taps an Island for mana, that player adds an additional {U}.",
+        "name": "TapsForMana.ValidCard"
+       }
+      ],
+      "layout": "normal",
+      "script": "cardsfolder/h/high_tide.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     },
+     "Mind's Desire": {
+      "card": "Mind's Desire",
+      "faces": [
+       "Mind's Desire"
+      ],
+      "findings": [
+       {
+        "detail": "ChangeZone Defined$ TopOfLibrary",
+        "kind": "ability_param",
+        "line": "A:SP$ Shuffle | SubAbility$ DBExile | AILogic$ Always | SpellDescription$ Shuffle your library. Then exile the top card of your library. Until end of turn, you may play that card without paying its mana cost.",
+        "name": "ChangeZone.Defined"
+       }
+      ],
+      "layout": "normal",
+      "script": "cardsfolder/m/minds_desire.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     },
+     "Repeal": {
+      "card": "Repeal",
+      "faces": [
+       "Repeal"
+      ],
+      "findings": [
+       {
+        "detail": "ValidTgts$ Permanent.nonLand+cmcEQX",
+        "kind": "filter",
+        "line": "A:SP$ ChangeZone | Origin$ Battlefield | Destination$ Hand | TgtPrompt$ Choose target nonland permanent | ValidTgts$ Permanent.nonLand+cmcEQX | SubAbility$ DBDraw | SpellDescription$ Return target nonland permanent with mana value X to its owner's hand. Draw a card.",
+        "name": "cmcEQX"
+       }
+      ],
+      "layout": "normal",
+      "script": "cardsfolder/r/repeal.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     },
+     "Sapphire Medallion": {
+      "card": "Sapphire Medallion",
+      "faces": [
+       "Sapphire Medallion"
+      ],
+      "findings": [],
+      "layout": "normal",
+      "script": "cardsfolder/s/sapphire_medallion.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     },
+     "Snap": {
+      "card": "Snap",
+      "faces": [
+       "Snap"
+      ],
+      "findings": [
+       {
+        "detail": "Untap UntapUpTo$ True",
+        "kind": "ability_param",
+        "line": "A:SP$ ChangeZone | ValidTgts$ Creature | Origin$ Battlefield | Destination$ Hand | SpellDescription$ Return target creature to its owner's hand. Untap up to two lands. | SubAbility$ DBUntap",
+        "name": "Untap.UntapUpTo"
+       },
+       {
+        "detail": "Untap UntapType$ Land",
+        "kind": "ability_param",
+        "line": "A:SP$ ChangeZone | ValidTgts$ Creature | Origin$ Battlefield | Destination$ Hand | SpellDescription$ Return target creature to its owner's hand. Untap up to two lands. | SubAbility$ DBUntap",
+        "name": "Untap.UntapType"
+       }
+      ],
+      "layout": "normal",
+      "script": "cardsfolder/s/snap.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     },
+     "Snapcaster Mage": {
+      "card": "Snapcaster Mage",
+      "faces": [
+       "Snapcaster Mage"
+      ],
+      "findings": [
+       {
+        "detail": "granted by Pump",
+        "kind": "keyword",
+        "line": "T:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ TrigFlashback | TriggerDescription$ When CARDNAME enters, target instant or sorcery card in your graveyard gains flashback until end of turn. The flashback cost is equal to its mana cost. (You may cast that card from your graveyard for its flashback cost. Then exile it.)",
+        "name": "Flashback"
+       }
+      ],
+      "layout": "normal",
+      "script": "cardsfolder/s/snapcaster_mage.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     },
+     "Time Spiral": {
+      "card": "Time Spiral",
+      "faces": [
+       "Time Spiral"
+      ],
+      "findings": [
+       {
+        "detail": "Untap UntapUpTo$ True",
+        "kind": "ability_param",
+        "line": "A:SP$ ChangeZoneAll | ChangeType$ Card | Origin$ Hand,Graveyard | Destination$ Library | Shuffle$ True | SubAbility$ DBDraw | UseAllOriginZones$ True | AILogic$ Timetwister | SpellDescription$ Each player shuffles their hand and graveyard into their library, then draws seven cards. Exile CARDNAME. You untap up to six lands.",
+        "name": "Untap.UntapUpTo"
+       },
+       {
+        "detail": "Untap UntapType$ Land",
+        "kind": "ability_param",
+        "line": "A:SP$ ChangeZoneAll | ChangeType$ Card | Origin$ Hand,Graveyard | Destination$ Library | Shuffle$ True | SubAbility$ DBDraw | UseAllOriginZones$ True | AILogic$ Timetwister | SpellDescription$ Each player shuffles their hand and graveyard into their library, then draws seven cards. Exile CARDNAME. You untap up to six lands.",
+        "name": "Untap.UntapType"
+       }
+      ],
+      "layout": "normal",
+      "script": "cardsfolder/t/time_spiral.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     },
+     "Turnabout": {
+      "card": "Turnabout",
+      "faces": [
+       "Turnabout"
+      ],
+      "findings": [
+       {
+        "detail": "resolves as a no-op",
+        "kind": "category",
+        "line": "A:SP$ ChooseType | Type$ Card | ValidTypes$ Artifact,Creature,Land | SubAbility$ DBTapOrUntapAll | SpellDescription$ Choose artifact, creature, or land. Tap all untapped permanents of the chosen type target player controls, or untap all tapped permanents of that type that player controls.",
+        "name": "ChooseType"
+       },
+       {
+        "detail": "ChooseType Type$ Card",
+        "kind": "ability_param",
+        "line": "A:SP$ ChooseType | Type$ Card | ValidTypes$ Artifact,Creature,Land | SubAbility$ DBTapOrUntapAll | SpellDescription$ Choose artifact, creature, or land. Tap all untapped permanents of the chosen type target player controls, or untap all tapped permanents of that type that player controls.",
+        "name": "ChooseType.Type"
+       },
+       {
+        "detail": "ChooseType ValidTypes$ Artifact,Creature,Land",
+        "kind": "ability_param",
+        "line": "A:SP$ ChooseType | Type$ Card | ValidTypes$ Artifact,Creature,Land | SubAbility$ DBTapOrUntapAll | SpellDescription$ Choose artifact, creature, or land. Tap all untapped permanents of the chosen type target player controls, or untap all tapped permanents of that type that player controls.",
+        "name": "ChooseType.ValidTypes"
+       },
+       {
+        "detail": "resolves as a no-op",
+        "kind": "category",
+        "line": "A:SP$ ChooseType | Type$ Card | ValidTypes$ Artifact,Creature,Land | SubAbility$ DBTapOrUntapAll | SpellDescription$ Choose artifact, creature, or land. Tap all untapped permanents of the chosen type target player controls, or untap all tapped permanents of that type that player controls.",
+        "name": "TapOrUntapAll"
+       },
+       {
+        "detail": "TapOrUntapAll ValidMessage$ permanents of the chosen type target player controls",
+        "kind": "ability_param",
+        "line": "A:SP$ ChooseType | Type$ Card | ValidTypes$ Artifact,Creature,Land | SubAbility$ DBTapOrUntapAll | SpellDescription$ Choose artifact, creature, or land. Tap all untapped permanents of the chosen type target player controls, or untap all tapped permanents of that type that player controls.",
+        "name": "TapOrUntapAll.ValidMessage"
+       }
+      ],
+      "layout": "normal",
+      "script": "cardsfolder/t/turnabout.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     },
+     "Wipe Away": {
+      "card": "Wipe Away",
+      "faces": [
+       "Wipe Away"
+      ],
+      "findings": [
+       {
+        "detail": "Split second",
+        "kind": "keyword",
+        "line": "K:Split second",
+        "name": "Split second"
+       }
+      ],
+      "layout": "normal",
+      "script": "cardsfolder/w/wipe_away.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     }
+    },
+    "no_script": []
+   },
+   "inputs": {
+    "deck": "ae572927cff1ad51a2519d099ab9147127d4bee972e2f82b5a61efe8966b1a41",
+    "engine": "bf5c11e9e63dfc2c0b19ab49153f56049e248738d250dcbcd5b96ace0b1fae5c",
+    "scripts": "7eebbf0c20463845051c8f53911170d10a2de956ee1047d6868b95b16f207096",
+    "tokens": "119135989ee4df0e56ae6d0bb9d3b166b4a23740745a2376cf7d77eb995b55e2",
+    "vocab": "55bfeea727fb789a2a98deac845bfff5ca1e5e69bef426e81181b703e040f438"
+   },
+   "result": "ok",
+   "summary": "13 new card(s), 9 with findings (16 findings), 0 without a script",
+   "time": "2026-12-07T14:50:55"
+  },
+  "provision": {
+   "detail": {
+    "fetched": [
+     "Brain Freeze",
+     "Cloud of Faeries",
+     "Cunning Wish",
+     "High Tide",
+     "Mind's Desire",
+     "Repeal",
+     "Sapphire Medallion",
+     "Snap",
+     "Snapcaster Mage",
+     "Time Spiral",
+     "Turnabout",
+     "Wipe Away"
+    ],
+    "on_forge_master": [],
+    "tokens": [],
+    "tokens_fetched": [],
+    "tokens_missing": [],
+    "unobtainable": []
+   },
+   "inputs": {
+    "deck": "ae572927cff1ad51a2519d099ab9147127d4bee972e2f82b5a61efe8966b1a41",
+    "scripts": "7eebbf0c20463845051c8f53911170d10a2de956ee1047d6868b95b16f207096",
+    "vocab": "55bfeea727fb789a2a98deac845bfff5ca1e5e69bef426e81181b703e040f438"
+   },
+   "result": "ok",
+   "summary": "12 fetched, 0 not at the Forge pin (0 on master), 0 token(s) (0 fetched, 0 missing)",
+   "time": "2026-12-07T14:50:33"
+  },
+  "scrape": {
+   "detail": {
+    "deck": "ae572927cff1ad51a2519d099ab9147127d4bee972e2f82b5a61efe8966b1a41"
+   },
+   "inputs": {},
+   "result": "ok",
+   "summary": "High Tide, 0.2% (combo), 61 main + 15 side",
+   "time": "2026-12-07T14:49:59"
+  }
+ }
+}

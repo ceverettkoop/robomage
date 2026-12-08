@@ -56,7 +56,8 @@ def make_eval_schedule(model_spec, out_dir, opponents, pairs=DEFAULT_PAIRS, fmt=
 
 
 def run_eval(model, out_dir, opponents=("scripted", "explore", "random"), matches=48, actors=12, nn_options="argmax",
-             pairs=DEFAULT_PAIRS, seed=11, engine=None, bin_dir=BIN_DIR, log=print, feature_history=0):
+             pairs=DEFAULT_PAIRS, seed=11, engine=None, bin_dir=BIN_DIR, log=print, feature_history=0,
+             feature_plan=False):
     """Plays `matches` matches per opponent (spread over the opponents' entries by weight) over
     `actors` processes; summarize()'s dict."""
     out_dir = os.path.abspath(out_dir)
@@ -78,6 +79,8 @@ def run_eval(model, out_dir, opponents=("scripted", "explore", "random"), matche
                 "--actor-seed", str(seed), "--actor-matches", str(per[k])]
         if feature_history > 0:
             argv += ["--feature-history", str(feature_history)]
+        if feature_plan:
+            argv.append("--feature-plan")
         err = open(os.path.join(out_dir, "a%d.stderr.txt" % k), "w")
         procs.append((subprocess.Popen(argv, cwd=bin_dir, stdout=subprocess.DEVNULL, stderr=err, env=CPU_ENV), err))
     failed = 0
@@ -144,11 +147,13 @@ def main():
     ap.add_argument("--engine", help="robomage_nn (default bin/release/robomage_nn)")
     ap.add_argument("--pairs", help="deck pairs, e.g. ur_tempo-burn,uw_control-wrb_energy (default: four league pairs)")
     ap.add_argument("--feature-history", type=int, default=0, help="the policy's recent-event history cap")
+    ap.add_argument("--feature-plan", action="store_true", help="the policy's plan input (the engine's --feature-plan)")
     a = ap.parse_args()
     from .matches import parse_pairs
     pairs = parse_pairs(a.pairs) if a.pairs else DEFAULT_PAIRS
     run_eval(a.model, a.out, tuple(a.opponents.split(",")), a.matches, a.actors, a.nn_options, pairs=pairs,
-             seed=a.seed, engine=a.engine, feature_history=a.feature_history)
+             seed=a.seed, engine=a.engine, feature_history=a.feature_history,
+             feature_plan=a.feature_plan)
 
 
 if __name__ == "__main__":

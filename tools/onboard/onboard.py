@@ -16,7 +16,9 @@ Stages, in order (a stage never runs past an earlier one that is not ok):
                    --card NAME (repeatable) appends named cards ahead of their decks instead
      8 text        make text-table (the new cards' oracle-text rows; network, libtorch)
      9 checks      make check, then the fuzz campaign robomage_check --tier fuzz --matchups <deck>:*
-    10 designate   git mv the deck to decks/league/ (--to league) or decks/heldout/ (--to heldout)
+    10 designate   a candidate git mv'd into the pool decks/league/, then its designation written to the
+                   manifest decks/designation.json: in the training league (--to league) or held out
+                   (--to heldout); a pool deck's designation flips the same way (--force)
     11 baseline    scripted:hard piloting the deck (rm_driver.py), the run's zero-shot rmtrain bench --decks
 
 `all` runs stages 2-6 (the automatic ones: read-only but for provision's fetches) for every deck;
@@ -26,8 +28,9 @@ skipped while its inputs are unchanged and its result ok (--force reruns it). St
 themselves when a later stage needs them and their inputs changed; stages 7-10 need only an ok.
 `report` prints every status file as one table; `check` reruns stages 2, 4 and 5 for every
 candidate without writing anything or touching the network and reports any committed status file
-whose result is out of date, and fails on a card with an id from FIRST_PLAN_CARD_ID up that no
-scenario names (the gate's vocab tier runs it). Standard library only.
+whose result is out of date, fails on a card with an id from FIRST_PLAN_CARD_ID up that no
+scenario names, and on a designation manifest naming a deck not in the pool (the gate's vocab tier
+runs it). Standard library only.
 """
 
 import argparse
@@ -50,7 +53,12 @@ TOKENS = os.path.join(RESOURCES, "tokenscripts")
 VOCAB_H = os.path.join(REPO, "src", "card_vocab.h")
 SCENARIOS = os.path.join(REPO, "tests", "scenarios")
 TEXT_TABLE = os.path.join(RESOURCES, "embeddings", "oracle_text.rmtb")
-DECK_DIRS = ("candidates", "league", "heldout")
+# Where a deck file is: an onboarding candidate, or the pool of playable decks (league/, whatever the
+# deck's designation).
+DECK_DIRS = ("candidates", "league")
+POOL_DIR = os.path.join(DECKS, "league")
+# The designation manifest: the pool's held-out stems; every other pool deck is in the training league.
+DESIGNATION = os.path.join(DECKS, "designation.json")
 STATUS_DIR = os.path.join(DECKS, "candidates")
 REPORT_MD = os.path.join(STATUS_DIR, "REPORT.md")
 SIZES_JSON = os.path.join(os.path.dirname(os.path.abspath(__file__)), "mechanic_sizes.json")
@@ -159,6 +167,42 @@ def deck_path(stem):
         if os.path.exists(p):
             return d, p
     return None, None
+
+
+def read_designation():
+    """The designation manifest's held-out stems (a sorted list)."""
+    with open(DESIGNATION, encoding="utf-8") as f:
+        return sorted(json.load(f)["heldout"])
+
+
+def write_designation(held):
+    with open(DESIGNATION, "w", encoding="utf-8") as f:
+        json.dump({"heldout": sorted(set(held))}, f, indent=1)
+        f.write("\n")
+
+
+def designation(stem):
+    """A deck's designation: "candidates" (not in the pool), "heldout" or "league"."""
+    loc, _ = deck_path(stem)
+    if loc != "league":
+        return loc
+    return "heldout" if stem in read_designation() else "league"
+
+
+def designation_problems():
+    """What is wrong with the designation manifest: missing or malformed, a stem not in the pool, one
+    named twice."""
+    try:
+        with open(DESIGNATION, encoding="utf-8") as f:
+            held = json.load(f)["heldout"]
+        if not isinstance(held, list) or not all(isinstance(s, str) for s in held):
+            raise ValueError("heldout is not a list of deck stems")
+    except (OSError, ValueError, KeyError, TypeError) as err:
+        return ["%s: %s" % (os.path.relpath(DESIGNATION, REPO), err)]
+    out = ["designation.json names %s, not a deck of decks/league/" % s for s in held
+           if not os.path.exists(os.path.join(POOL_DIR, s + ".dk"))]
+    out += ["designation.json names %s twice" % s for s in sorted(set(held)) if held.count(s) > 1]
+    return out
 
 
 def deck_entries(path):
@@ -492,27 +536,31 @@ class Pipeline:
         to = self.args.to
         if to not in ("league", "heldout"):
             return "fail", "designate needs --to league or --to heldout", {}
-        loc, path = deck_path(status["deck"])
-        if loc == to:
-            return "ok", "already in %s/" % to, {"to": to}
-        dest = os.path.join(DECKS, to, status["deck"] + ".dk")
-        for d in ("league", "heldout"):
-            if os.path.exists(os.path.join(DECKS, d, status["deck"] + ".dk")):
-                return "fail", "a deck %s/%s.dk exists" % (d, status["deck"]), {}
-        os.makedirs(os.path.dirname(dest), exist_ok=True)
-        r = subprocess.run(["git", "mv", path, dest], cwd=REPO)
-        if r.returncode != 0:
-            return "fail", "git mv exited %d" % r.returncode, {}
-        status["location"] = to
-        return "ok", "moved to %s/" % to, {"to": to, "from": loc}
+        stem = status["deck"]
+        was = designation(stem)
+        if was == to:
+            return "ok", "already %s" % to, {"to": to}
+        loc, path = deck_path(stem)
+        if loc == "candidates":
+            dest = os.path.join(POOL_DIR, stem + ".dk")
+            if os.path.exists(dest):
+                return "fail", "a deck league/%s.dk exists" % stem, {}
+            r = subprocess.run(["git", "mv", path, dest], cwd=REPO)
+            if r.returncode != 0:
+                return "fail", "git mv exited %d" % r.returncode, {}
+            status["location"] = "league"
+        held = [s for s in read_designation() if s != stem] + ([stem] if to == "heldout" else [])
+        if self.write:
+            write_designation(held)
+        return "ok", "%s -> %s (designation.json)" % (was, to), {"to": to, "from": was}
 
     # 11 baseline
     def stage_baseline(self, status):
-        loc, _ = deck_path(status["deck"])
-        spec = "%s/%s" % (loc, status["deck"])
+        spec = "league/%s" % status["deck"]
         pilot = {}
-        for fn in sorted(os.listdir(os.path.join(DECKS, "league"))):
-            if not fn.endswith(".dk") or fn[:-3] == status["deck"]:
+        held = read_designation()
+        for fn in sorted(os.listdir(POOL_DIR)):
+            if not fn.endswith(".dk") or fn[:-3] == status["deck"] or fn[:-3] in held:
                 continue
             opp = "league/" + fn[:-3]
             r = subprocess.run([sys.executable, DRIVER, "--player-a", "scripted", "--player-b", "scripted",
@@ -749,8 +797,8 @@ def vocab_cards(args):
 
 def scrape(args):
     """Runs the scraper (or imports a scraper output directory with --from) and adds each deck to
-    decks/candidates/ with its status file. A stem that names a deck in league/ or heldout/ which
-    is not this candidate's gets the suffix "_top8"; a designated candidate is left as it is."""
+    decks/candidates/ with its status file. A stem that names a pool deck (league/) which is not this
+    candidate's gets the suffix "_top8"; a designated candidate is left as it is."""
     work = args.from_dir
     tmp = None
     if not work:
@@ -770,12 +818,10 @@ def scrape(args):
         stem = d["stem"]
         st = load_status(stem) if os.path.exists(status_path(stem)) else None
         if st is None:
-            for other in ("league", "heldout"):
-                if os.path.exists(os.path.join(DECKS, other, stem + ".dk")):
-                    stem = stem + "_top8"
-                    break
+            if os.path.exists(os.path.join(POOL_DIR, stem + ".dk")):
+                stem = stem + "_top8"
             st = load_status(stem)
-        if st.get("location") in ("league", "heldout"):
+        if st.get("location") == "league":
             print("  %-24s scrape     skip designated (%s/)" % (stem, st["location"]))
             continue
         src = os.path.join(work, d["stem"] + ".dk")
@@ -985,11 +1031,15 @@ def check(args):
     """Reruns diff, parse and capability for every candidate in memory (no file written, no
     network) and compares the results with the committed status files: a tool failure is an
     error (exit 1), a status file whose recorded result differs is reported as stale. Then the
-    scenario rule (check_scenarios), whose every missing card is an error."""
+    scenario rule (check_scenarios), whose every missing card is an error, and the designation
+    manifest (designation_problems), whose every problem is an error."""
     pipe = Pipeline(args)
     pipe.write = False
     pipe.online = False
     errors, stale, n = check_scenarios(), [], 0
+    for problem in designation_problems():
+        print("onboard check: ERROR " + problem)
+        errors += 1
     for stem in all_stems():
         if not os.path.exists(status_path(stem)):
             continue

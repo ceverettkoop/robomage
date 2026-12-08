@@ -6,6 +6,7 @@
 
 #include "folds.h"
 #include "history.h"
+#include "plan.h"
 
 static bool check_frame(const featurize::FeatureSpec &spec, const rmstate::DecodedFrame &state, std::string *err);
 static int64_t row_token(
@@ -24,9 +25,18 @@ static void take_history(const featurize::FeatureSpec &spec, const featurize::Hi
     featurize::FoldedRows *folded);
 static void fill_history_slots(
     const featurize::FeatureSpec &spec, const featurize::HistorySelection &hist, int64_t base, featurize::Tensors *out);
+static void take_plan(const featurize::FeatureSpec &spec, const featurize::PlanState *plan, bool plan_step,
+    bool want_sources, featurize::FoldedRows *folded);
+static void fill_plan(const featurize::FeatureSpec &spec, const rmstate::DecodedFrame &state, size_t type,
+    const featurize::PlanState &plan, int64_t base, const std::vector<std::pair<uint64_t, int64_t>> &owners,
+    featurize::Tensors *out);
+static void fill_margins(const featurize::FeatureSpec &spec, const featurize::CardTables &tables,
+    const rmstate::DecodedFrame &state, const featurize::PlanState &plan, int64_t base, featurize::Tensors *out);
 static bool featurize_frame(const featurize::FeatureSpec &spec, const featurize::CardTables &tables,
-    const rmstate::DecodedFrame &state, const featurize::EventHistory *history, featurize::Tensors *out,
-    std::vector<featurize::TokenSource> *sources, std::string *err);
+    const rmstate::DecodedFrame &state, const featurize::EventHistory *history, const featurize::PlanState *plan,
+    bool plan_step, featurize::Tensors *out, std::vector<featurize::TokenSource> *sources, std::string *err);
+static bool seat_frame(const featurize::FeatureSpec &spec, const rmstate::DecodedFrame &state,
+    const featurize::EventHistory *history, const featurize::PlanState *plan, std::string *err);
 static void read_decision(
     const featurize::FeatureSpec &spec, const rmstate::DecodedTable *header, featurize::Tensors *out);
 template <typename T>
@@ -206,9 +216,74 @@ static void fill_history_slots(const featurize::FeatureSpec &spec, const featuri
     }
 }
 
+// The plan types' token counts: the plan token while a plan is in force (not at a plan step); at
+// a plan step the plan_option rows (none, then the candidates) in place of the menu's.
+static void take_plan(const featurize::FeatureSpec &spec, const featurize::PlanState *plan, bool plan_step,
+    bool want_sources, featurize::FoldedRows *folded) {
+    const featurize::PlanInput &p = spec.plan;
+    const size_t pt = static_cast<size_t>(p.plan_type), ot = static_cast<size_t>(p.option_type);
+    folded->count[pt] = !plan_step && plan->in_force() ? 1 : 0;
+    folded->count[ot] = plan_step ? plan->candidates().size() + 1 : 0;
+    if (plan_step) {
+        const size_t m = static_cast<size_t>(spec.menu_type);
+        folded->rows[m].clear();
+        folded->count[m] = 0;
+        folded->sources[m].clear();
+    }
+    if (want_sources)
+        for (const size_t t : {pt, ot})
+            for (size_t k = 0; k < folded->count[t]; ++k)
+                folded->sources[t].push_back({static_cast<int32_t>(t), -1, static_cast<int64_t>(k), 0});
+}
+
+// A plan type's tokens: the plan's age, own turn, kind and relation to the reserved card's object;
+// the plan step's rows' kinds (none for row 0, RESERVE for a candidate) and relations to the
+// candidates' objects.
+static void fill_plan(const featurize::FeatureSpec &spec, const rmstate::DecodedFrame &state, size_t type,
+    const featurize::PlanState &plan, int64_t base, const std::vector<std::pair<uint64_t, int64_t>> &owners,
+    featurize::Tensors *out) {
+    const featurize::PlanInput &p = spec.plan;
+    const int64_t reserve = 1 + p.reserve_index;
+    if (static_cast<int32_t>(type) == p.plan_type) {
+        if (!plan.in_force()) return;
+        const size_t tok = static_cast<size_t>(base);
+        float *num = &out->tok_num[tok * spec.F];
+        const featurize::DecisionKey now = featurize::decision_key(spec, state);
+        const int64_t age = std::max<int64_t>(now.decision - plan.made_at().decision, 0);
+        num[p.age_slot] = static_cast<float>(std::log1p(static_cast<double>(age)));
+        const rmstate::DecodedTable *turn = state.table(p.turn_table);
+        num[p.own_turn_slot] =
+            turn && !turn->rows.empty() && turn->rows[0][static_cast<size_t>(p.turn_active_rel)].bits == 1 ? 1.0f
+                                                                                                           : 0.0f;
+        out->tok_cat[tok * spec.C + p.kind_col] = p.kind_offset + reserve;
+        const int64_t dst = owner_of(owners, plan.handle());
+        if (dst >= 0) out->rel.insert(out->rel.end(), {base, dst, p.card_relation});
+        return;
+    }
+    const std::vector<featurize::PlanCandidate> &cands = plan.candidates();
+    out->tok_cat[static_cast<size_t>(base) * spec.C + p.option_kind_col] = p.option_kind_offset;
+    for (size_t k = 0; k < cands.size(); ++k) {
+        const int64_t tok = base + 1 + static_cast<int64_t>(k);
+        out->tok_cat[static_cast<size_t>(tok) * spec.C + p.option_kind_col] = p.option_kind_offset + reserve;
+        const int64_t dst = owner_of(owners, cands[k].handle);
+        if (dst >= 0) out->rel.insert(out->rel.end(), {tok, dst, p.option_relation});
+    }
+}
+
+// The menu tokens' reserve_margin (sign·log1p of the clipped margin) under a plan in force.
+static void fill_margins(const featurize::FeatureSpec &spec, const featurize::CardTables &tables,
+    const rmstate::DecodedFrame &state, const featurize::PlanState &plan, int64_t base, featurize::Tensors *out) {
+    const std::vector<int32_t> margins = featurize::reserve_margins(spec, tables, state, plan);
+    for (size_t i = 0; i < margins.size(); ++i) {
+        const double m = static_cast<double>(margins[i]);
+        out->tok_num[(static_cast<size_t>(base) + i) * spec.F + spec.plan.margin_slot] =
+            static_cast<float>(m < 0 ? -std::log1p(-m) : std::log1p(m));
+    }
+}
+
 static bool featurize_frame(const featurize::FeatureSpec &spec, const featurize::CardTables &tables,
-    const rmstate::DecodedFrame &state, const featurize::EventHistory *history, featurize::Tensors *out,
-    std::vector<featurize::TokenSource> *sources, std::string *err) {
+    const rmstate::DecodedFrame &state, const featurize::EventHistory *history, const featurize::PlanState *plan,
+    bool plan_step, featurize::Tensors *out, std::vector<featurize::TokenSource> *sources, std::string *err) {
     if (!check_frame(spec, state, err)) return false;
     const size_t n_types = spec.types.size();
     std::vector<const rmstate::DecodedTable *> tabs(n_types, nullptr);
@@ -223,6 +298,8 @@ static bool featurize_frame(const featurize::FeatureSpec &spec, const featurize:
         featurize::select_history(spec, *history, state, &hist);
         take_history(spec, hist, sources != nullptr, &folded);
     }
+    const bool planned = spec.plan.on() && plan;
+    if (planned) take_plan(spec, plan, plan_step, sources != nullptr, &folded);
     std::vector<int64_t> base(n_types + 1, 0);
     for (size_t i = 0; i < n_types; ++i) base[i + 1] = base[i] + static_cast<int64_t>(folded.count[i]);
     const size_t n = static_cast<size_t>(base[n_types]);
@@ -253,6 +330,10 @@ static bool featurize_frame(const featurize::FeatureSpec &spec, const featurize:
         const featurize::TokenType &type = spec.types[i];
         for (size_t k = 0; k < folded.count[i]; ++k)
             out->tok_type[static_cast<size_t>(base[i]) + k] = static_cast<int64_t>(i);
+        if (type.kind == featurize::TypeKind::PLAN) {
+            if (planned && folded.count[i] > 0) fill_plan(spec, state, i, *plan, base[i], owners, out);
+            continue;
+        }
         if (type.synthetic()) {
             fill_synthetic(spec, i, folded, base[i], out);
             continue;
@@ -265,16 +346,38 @@ static bool featurize_frame(const featurize::FeatureSpec &spec, const featurize:
         }
     }
     if (spec.history.on()) fill_history_slots(spec, hist, base[static_cast<size_t>(spec.history.event_type)], out);
+    if (planned && !plan_step && plan->in_force())
+        fill_margins(spec, tables, state, *plan, base[static_cast<size_t>(spec.menu_type)], out);
     if (sources) {
         sources->clear();
         for (size_t i = 0; i < n_types; ++i)
             sources->insert(sources->end(), folded.sources[i].begin(), folded.sources[i].end());
     }
-    const size_t m = static_cast<size_t>(spec.menu_type);
+    const size_t m = static_cast<size_t>(planned && plan_step ? spec.plan.option_type : spec.menu_type);
     const size_t a = folded.count[m];
     out->act_tok.resize(a);
     for (size_t i = 0; i < a; ++i) out->act_tok[i] = base[m] + static_cast<int64_t>(i);
     out->act_mask.assign(a, 1);
+    return true;
+}
+
+// The actor entry point's refusals: another viewer's frame, a history or plan spec without the
+// seat's state.
+static bool seat_frame(const featurize::FeatureSpec &spec, const rmstate::DecodedFrame &state,
+    const featurize::EventHistory *history, const featurize::PlanState *plan, std::string *err) {
+    if (state.header.viewer != static_cast<uint8_t>(rmstate::Viewer::A) &&
+        state.header.viewer != static_cast<uint8_t>(rmstate::Viewer::B)) {
+        *err = "the actor entry point takes a seat's frame, not viewer " + std::to_string(state.header.viewer);
+        return false;
+    }
+    if (spec.history.on() && !history) {
+        *err = "the spec has recent-event history tokens: featurize_seat needs the seat's event history";
+        return false;
+    }
+    if (spec.plan.on() && !plan) {
+        *err = "the spec has the plan input: featurize_seat needs the seat's plan state";
+        return false;
+    }
     return true;
 }
 
@@ -308,36 +411,62 @@ namespace featurize {
 
 bool featurize_seat(const FeatureSpec &spec, const CardTables &tables, const rmstate::DecodedFrame &state, Tensors *out,
     std::string *err) {
-    return featurize_seat(spec, tables, state, nullptr, out, err);
+    return featurize_seat(spec, tables, state, nullptr, nullptr, out, err);
 }
 
 bool featurize_seat(const FeatureSpec &spec, const CardTables &tables, const rmstate::DecodedFrame &state,
     const EventHistory *history, Tensors *out, std::string *err) {
-    if (state.header.viewer != static_cast<uint8_t>(rmstate::Viewer::A) &&
-        state.header.viewer != static_cast<uint8_t>(rmstate::Viewer::B)) {
-        *err = "the actor entry point takes a seat's frame, not viewer " + std::to_string(state.header.viewer);
+    return featurize_seat(spec, tables, state, history, nullptr, out, err);
+}
+
+bool featurize_seat(const FeatureSpec &spec, const CardTables &tables, const rmstate::DecodedFrame &state,
+    const EventHistory *history, const PlanState *plan, Tensors *out, std::string *err) {
+    if (!seat_frame(spec, state, history, plan, err)) return false;
+    return featurize_frame(spec, tables, state, history, plan, false, out, nullptr, err);
+}
+
+bool featurize_plan_step(const FeatureSpec &spec, const CardTables &tables, const rmstate::DecodedFrame &state,
+    const EventHistory *history, const PlanState &plan, Tensors *out, std::string *err) {
+    if (!spec.plan.on()) {
+        *err = "a plan step needs a spec with the plan input";
         return false;
     }
-    if (spec.history.on() && !history) {
-        *err = "the spec has recent-event history tokens: featurize_seat needs the seat's event history";
+    if (!seat_frame(spec, state, history, &plan, err)) return false;
+    if (!plan.plan_point() || plan.observed() != decision_key(spec, state)) {
+        *err = "the frame is not the plan state's plan point (observe it first)";
         return false;
     }
-    return featurize_frame(spec, tables, state, history, out, nullptr, err);
+    return featurize_frame(spec, tables, state, history, &plan, true, out, nullptr, err);
 }
 
 bool featurize_viewer(const FeatureSpec &spec, const CardTables &tables, const rmstate::DecodedFrame &state,
     Tensors *out, std::string *err) {
-    return featurize_frame(spec, tables, state, nullptr, out, nullptr, err);
+    return featurize_frame(spec, tables, state, nullptr, nullptr, false, out, nullptr, err);
 }
 
 bool featurize_viewer(const FeatureSpec &spec, const CardTables &tables, const rmstate::DecodedFrame &state,
     const EventHistory *history, Tensors *out, std::string *err) {
-    return featurize_frame(spec, tables, state, history, out, nullptr, err);
+    return featurize_frame(spec, tables, state, history, nullptr, false, out, nullptr, err);
+}
+
+bool featurize_viewer(const FeatureSpec &spec, const CardTables &tables, const rmstate::DecodedFrame &state,
+    const EventHistory *history, const PlanState *plan, Tensors *out, std::string *err) {
+    return featurize_frame(spec, tables, state, history, plan, false, out, nullptr, err);
 }
 
 bool featurize_traced(const FeatureSpec &spec, const CardTables &tables, const rmstate::DecodedFrame &state,
     const EventHistory *history, Tensors *out, std::vector<TokenSource> *sources, std::string *err) {
-    return featurize_frame(spec, tables, state, history, out, sources, err);
+    return featurize_frame(spec, tables, state, history, nullptr, false, out, sources, err);
+}
+
+bool featurize_traced(const FeatureSpec &spec, const CardTables &tables, const rmstate::DecodedFrame &state,
+    const EventHistory *history, const PlanState *plan, bool plan_step, Tensors *out, std::vector<TokenSource> *sources,
+    std::string *err) {
+    if (plan_step && (!spec.plan.on() || !plan)) {
+        *err = "a plan step needs a spec with the plan input and the seat's plan state";
+        return false;
+    }
+    return featurize_frame(spec, tables, state, history, plan, plan_step, out, sources, err);
 }
 
 bool same_tensors(const Tensors &a, const Tensors &b) {

@@ -1,0 +1,65 @@
+{
+ "name": "reserve_direct",
+ "what": "The plan input's second seed (docs/plan_input_plan.md \u00a76, \u00a78): plan-reserve-12h-2's final network with the hold, release and respond rules written into the pointer head's direct block (model.install_rule: units 1-3, exact conjunctions of the raw inputs), keep left at its trained strength.",
+ "source": "runs/plan-reserve-12h-2/ckpt/rnad-final.pt",
+ "tables": "runs/plan-reserve-12h-2/tables",
+ "out": "runs/plan-input/seed2",
+ "seeded": "runs/plan-input/seeded2.pt",
+ "grid": {
+  "h1r1p05": {
+   "hold": -1.0,
+   "release": 1.0,
+   "respond": 0.5
+  },
+  "h2r2p1": {
+   "hold": -2.0,
+   "release": 2.0,
+   "respond": 1.0
+  },
+  "h4r4p2": {
+   "hold": -4.0,
+   "release": 4.0,
+   "respond": 2.0
+  },
+  "h2r4p1": {
+   "hold": -2.0,
+   "release": 4.0,
+   "respond": 1.0
+  },
+  "h4r2p1": {
+   "hold": -4.0,
+   "release": 2.0,
+   "respond": 1.0
+  },
+  "h2r2p2": {
+   "hold": -2.0,
+   "release": 2.0,
+   "respond": 2.0
+  },
+  "h6r6p3": {
+   "hold": -6.0,
+   "release": 6.0,
+   "respond": 3.0
+  },
+  "h8r8p4": {
+   "hold": -8.0,
+   "release": 8.0,
+   "respond": 4.0
+  },
+  "h4r8p2": {
+   "hold": -4.0,
+   "release": 8.0,
+   "respond": 2.0
+  },
+  "h4r4p4": {
+   "hold": -4.0,
+   "release": 4.0,
+   "respond": 4.0
+  }
+ },
+ "chosen": "h6r6p3",
+ "limits": {
+  "win_rate_delta": -0.01,
+  "counted_share_aim": 0.5
+ }
+}

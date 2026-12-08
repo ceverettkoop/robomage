@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <map>
 #include <set>
 #include <utility>
@@ -76,6 +77,9 @@ static bool build_ability_rows(const rmstate::Schema &schema, const rmstate::Dec
     featurize::Registry *reg, featurize::CardTables *out, std::string *err);
 static bool build_part_rows(const rmstate::Schema &schema, const rmstate::DecodedFrame &cards, featurize::Registry *reg,
     featurize::CardTables *out, std::string *err);
+static int32_t cost_mana(const std::string &cost);
+static void build_ability_mana(
+    const rmstate::Schema &schema, const rmstate::DecodedFrame &cards, featurize::CardTables *out);
 static bool read_array(
     const featurize::RmtbFile &f, const char *name, size_t rank, featurize::RmtbArray const **out, std::string *err);
 static bool read_features(const featurize::RmtbFile &f, std::vector<std::string> *columns, std::vector<float> *values,
@@ -419,6 +423,47 @@ static bool read_ints(
     return true;
 }
 
+// The mana a card_ability cost text names (a keyword's cost up to its first ':'): a number token its
+// generic amount, X / Y / Z 0, another token of mana symbols (W U B R G C S, hybrid and Phyrexian
+// forms with '/', 'P' or a digit) 1; any other token (T, Q, Sac<…>, PayLife<…>, …) nothing.
+static int32_t cost_mana(const std::string &cost) {
+    const std::string text = cost.substr(0, cost.find(':'));
+    int32_t mana = 0;
+    size_t i = 0;
+    while (i < text.size()) {
+        while (i < text.size() && text[i] == ' ') ++i;
+        size_t j = i;
+        while (j < text.size() && text[j] != ' ') ++j;
+        const std::string tok = text.substr(i, j - i);
+        i = j;
+        if (tok.empty() || tok == "X" || tok == "Y" || tok == "Z") continue;
+        if (tok.find_first_not_of("0123456789") == std::string::npos) {
+            mana += static_cast<int32_t>(std::min<unsigned long>(std::strtoul(tok.c_str(), nullptr, 10), 99));
+        } else if (tok.find_first_not_of("WUBRGCSP/0123456789") == std::string::npos &&
+                   tok.find_first_of("WUBRGCS") != std::string::npos) {
+            ++mana;
+        }
+    }
+    return mana;
+}
+
+// Per ability row of `out` the mana of its card_ability row's cost (cost_mana; -1 without one).
+static void build_ability_mana(
+    const rmstate::Schema &schema, const rmstate::DecodedFrame &cards, featurize::CardTables *out) {
+    out->ability_mana.assign(out->ability_rows(), -1);
+    const rmstate::TableDef *def = featurize::table_named(schema, "card_ability");
+    if (!def) return;
+    const int c_card = featurize::column_index(*def, "card"), c_index = featurize::column_index(*def, "index"),
+              c_cost = featurize::column_index(*def, "cost");
+    if (c_card < 0 || c_index < 0 || c_cost < 0) return;
+    for (const std::vector<rmstate::Value> &row : rows_of(cards, def)) {
+        const int64_t r =
+            out->ability_row(row[static_cast<size_t>(c_card)].bits, row[static_cast<size_t>(c_index)].bits);
+        if (r >= 0 && static_cast<size_t>(r) < out->ability_mana.size())
+            out->ability_mana[static_cast<size_t>(r)] = cost_mana(row[static_cast<size_t>(c_cost)].text);
+    }
+}
+
 namespace featurize {
 
 int64_t CardTables::ability_row(uint64_t card, uint64_t index) const {
@@ -444,6 +489,7 @@ bool printed_row_less(const std::vector<rmstate::Value> &a, const std::vector<rm
 void build_printed_rows(const rmstate::Schema &schema, const rmstate::DecodedFrame &cards, CardTables *out) {
     out->present.assign(out->card_rows, 0);
     out->printed.clear();
+    build_ability_mana(schema, cards, out);
     const rmstate::TableDef *card = table_named(schema, "card");
     if (!card || out->card_rows < 1) return;
     const std::map<std::pair<uint64_t, uint64_t>, uint64_t> face_of =

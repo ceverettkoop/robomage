@@ -12,6 +12,7 @@
 #include "episodes.h"
 #include "files.h"
 #include "match_index.h"
+#include "plans.h"
 #include "replay_cache.h"
 #include "subprocess.h"
 
@@ -175,6 +176,7 @@ void Loader::run() {
         } else {
             set_phase("Joining episodes", -1);
             join_episodes(m.get(), &out);
+            if (!m->log.plans.empty() || m->plans.present) build_plans(m.get(), &out);
             out.status = LoadOutcome::Status::OK;
             out.match = std::move(m);
         }
@@ -196,7 +198,8 @@ bool Loader::replay(const std::string &log_bytes, Match *m, LoadOutcome *out) {
         return false;
     }
     m->engine = id.path;
-    const CacheEntry entry = cache_entry(req_.cache_root, replay_cache_key(log_bytes, id));
+    const std::vector<std::string> extra = replay_arguments(m->log);
+    const CacheEntry entry = cache_entry(req_.cache_root, replay_cache_key(log_bytes, id, extra));
     m->dump_path = entry.dump;
     m->narrative_path = entry.narrative;
     m->stderr_path = entry.stderr_path;
@@ -213,8 +216,8 @@ bool Loader::replay(const std::string &log_bytes, Match *m, LoadOutcome *out) {
         return false;
     }
     const CacheEntry work = cache_entry(req_.cache_root, base_name(tmp));
-    const std::vector<std::string> argv = {
-        id.path, "--replay", req_.log_path, "--rmstate-dump", work.dump, "--narrative"};
+    std::vector<std::string> argv = {id.path, "--replay", req_.log_path, "--rmstate-dump", work.dump, "--narrative"};
+    argv.insert(argv.end(), extra.begin(), extra.end());
     ChildProcess child;
     std::string err;
     if (!child.start(argv, req_.workdir, work.narrative, work.stderr_path, &err)) {
@@ -294,6 +297,25 @@ bool Loader::index(const std::string &log_bytes, Match *m, LoadOutcome *out, std
     return ok;
 }
 
+// The match's plans (plans.h) from the featurizer's inputs with the plan input, the engine's; when they
+// cannot be built the match opens without them and a note says why.
+void Loader::build_plans(Match *m, LoadOutcome *out) {
+    set_phase("Reading the plans", -1);
+    m->plans.present = true;
+    featurize::Featurization features;
+    std::string err;
+    const std::string cards = parent_dir(req_.cache_root) + "/plans/cards-" + std::to_string(static_cast<long>(getpid())) + ".rmst";
+    if (!load_plan_features(m->engine, req_.workdir, cards, &features, &err) ||
+        !build_match_plans(m, features, &err)) {
+        m->plans.error = err;
+        out->notes.push_back("the plans were not read: " + err);
+        return;
+    }
+    out->notes.push_back(std::to_string(m->plans.steps.size()) + " plan steps, " +
+                         std::to_string(m->plans.plans.size()) + " plans made");
+    for (const std::string &p : m->plans.problems) out->notes.push_back("plans: " + p);
+}
+
 // The log's own episodes, then those opened with it. A problem with an episode opened with the log
 // is reported (the match still opens); one found by name is a note.
 void Loader::join_episodes(Match *m, LoadOutcome *out) {
@@ -321,7 +343,8 @@ void Loader::join_episodes(Match *m, LoadOutcome *out) {
             continue;
         }
         out->notes.push_back(base_name(f) + ": " + std::to_string(report.joined) + " of " +
-                             std::to_string(report.steps) + " decisions joined");
+                             std::to_string(report.steps - report.plan_steps) + " decisions joined" +
+                             (report.plan_steps ? " (" + std::to_string(report.plan_steps) + " plan steps)" : ""));
         if (!report.problems.empty() && explicit_one) {
             out->title = "Episode partly joined";
             out->message = "Some decisions of " + base_name(f) + " have no matching decision in the replay.";

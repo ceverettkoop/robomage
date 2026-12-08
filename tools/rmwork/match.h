@@ -13,6 +13,7 @@
 
 #include "../../src/agents/seat_frames.h"
 #include "../../src/featurize/episode.h"
+#include "../../src/featurize/plan.h"
 #include "rmlog.h"
 
 // ── A recorded match: its decisions, every viewer's frames, the logs ────────────────────────────
@@ -71,6 +72,75 @@ struct EpisodeStepInfo {
         std::vector<featurize::PolicyEvalRecord> policies;
 };
 
+// ── The plan input's plans (docs/featurizer.md §3.8; built by plans.h) ──
+
+// A plan step of a trajectory episode (plan_step 1), before it is merged into the match's plans.
+struct EpisodePlanStep {
+        std::string file;  // the episode it came from
+        int seat = 0;      // 0 A, 1 B
+        int game = 0;
+        bool sideboarding = false;
+        int64_t decision = 0;
+        int64_t chosen = 0;  // its row: 0 no plan, k the k-th candidate
+        bool has_mu = false;
+        std::vector<float> mu;  // over its rows
+        int64_t policy_version = -1;
+        std::vector<featurize::PolicyEvalRecord> policies;
+};
+
+// A seat's plan step, taken before decision `decision` of the match (the decision of its key).
+struct PlanStepInfo {
+        int seat = 0;
+        size_t decision = 0;
+        int64_t row = 0;    // chosen: 0 no plan, k the k-th candidate
+        int64_t card = -1;  // the chosen candidate's vocab id, -1 for row 0
+        // The plan step's candidates as the seat's frame gives them (handles of the seat's view); row
+        // k is candidates[k - 1].
+        std::vector<featurize::PlanCandidate> candidates;
+        bool from_log = false;      // the decision log's PLAN annotation names it
+        int episode_step = -1;      // index into MatchPlans::episode_steps, -1 none
+        int plan = -1;              // the plan it made (index into MatchPlans::plans), -1 for row 0
+};
+
+// A plan a seat made: in force from the decision of its plan step until the first frame of the
+// seat's own decisions that shows it ended (featurize::PlanState, plans.h).
+struct PlanInfo {
+        int seat = 0;
+        int step = -1;  // its plan step (MatchPlans::steps)
+        size_t made_at = 0;
+        int64_t card = -1;
+        uint32_t mana_value = 0;
+        long ended_at = -1;  // the decision whose frame showed it ended; -1 when it lasted to the match's last frame
+        featurize::PlanOutcome outcome = featurize::PlanOutcome::NONE;  // DROPPED for a plan the match's end ended
+        featurize::PlanEnd end = featurize::PlanEnd::NONE;              // NONE for one the game's end ended
+};
+
+// What a decision has of the plans.
+struct DecisionPlans {
+        int step = -1;                       // the plan step taken before it (MatchPlans::steps), -1 none
+        std::array<int, 2> in_force{{-1, -1}};  // per seat the plan in force at it (MatchPlans::plans), -1 none
+        // Per viewer (A, B, omniscient) the handle of a reserved card in a hand of that viewer's frame:
+        // the seat's own frame and the omniscient one; never the opponent's view. 0 none.
+        std::array<std::array<uint64_t, 2>, VIEW_COUNT> reserved{};
+        // The deciding seat's menu rows' reserve margins under its plan in force (featurize::reserve_margins,
+        // clipped), and the mana each row would spend; empty without a plan in force.
+        std::vector<int32_t> margins;
+        std::vector<uint32_t> spend;
+};
+
+struct MatchPlans {
+        bool present = false;  // the log has PLAN annotations or an episode has plan steps
+        bool built = false;    // the plans below were derived from the frames (plans.h)
+        std::string error;     // why they were not (the featurizer's inputs not loading, …)
+        std::vector<EpisodePlanStep> episode_steps;  // the joined episodes' plan steps
+        std::vector<PlanStepInfo> steps;             // in decision order
+        std::vector<PlanInfo> plans;                 // in the order made
+        std::vector<DecisionPlans> at;               // per decision (empty unless built)
+        std::vector<std::string> problems;           // an annotation and an episode's plan step disagreeing, …
+        // Decision `i`'s plans, nullptr when none were built.
+        const DecisionPlans *of(size_t i) const { return i < at.size() ? &at[i] : nullptr; }
+};
+
 struct DecisionInfo {
         // The state format's decision key (header.game 0-based, header.sideboarding, header.decision).
         int game = 0;
@@ -102,9 +172,10 @@ struct LogLine {
         enum class Kind {
             EVENT,
             HEADER,  // a turn or game header
-            CHOICE   // the omniscient log's chosen-row line
+            CHOICE,  // the omniscient log's chosen-row line
+            PLAN     // a plan made or ended (plans.h)
         } kind = Kind::EVENT;
-        int seat = -1;  // a CHOICE line's deciding seat (0 A, 1 B)
+        int seat = -1;  // a CHOICE line's deciding seat, a PLAN line's planning seat (0 A, 1 B)
 };
 
 struct MatchResult {
@@ -148,6 +219,7 @@ class Match {
         // Counts the changes to the episode steps' evaluations made after the match was built (a
         // re-evaluation merged or removed, reevaluation.h), so what reads them reads them again.
         unsigned evaluations_changed = 0;
+        MatchPlans plans;                   // the plan input's plans (plans.h)
         std::array<std::string, 2> agents;  // per seat the agent its episodes name (`agent_a` / `agent_b`), "" none
         bool live = false;                  // Play's match: one seat's frames, still growing (append_live_frame)
         int live_seat = -1;                 // its seat

@@ -28,8 +28,9 @@ The **R-NaD learner** (`learn/`, PyTorch) trains a policy from those episodes.
 **Decks.** The playable decks are under `bin/resources/decks/`:
 
 - the top-level decks;
-- `league/`: the 26 training decks;
-- `heldout/`: four decks never trained on.
+- `league/`: the pool of 30 playable decks, whatever their designation;
+- `designation.json`: the designation manifest, naming the pool's held-out decks (four, never
+  trained on); the other 26 are the training league. A rotation edits this file alone.
 
 Every card in them is implemented. `candidates/` holds onboarding status files, and `tests/` holds
 the mechanic fixture decks. Cards outside `src/card_vocab.h` are considered unimplemented, and rules
@@ -65,7 +66,7 @@ make check            # the test gate (below)
 **Card scripts.** The engine reads Forge card scripts from `bin/resources/cardsfolder/` and
 `bin/resources/tokenscripts/` at run time. They are not tracked in git: they are fetched from the
 Card-Forge GitHub repository, pinned to the commit in `tools/forge_fetch/FORGE_PIN`, by
-`tools/forge_fetch/provision_decks.py` (every vocab card, every top-level / `league/` / `heldout/` /
+`tools/forge_fetch/provision_decks.py` (every vocab card, every top-level / `league/` /
 `candidates/` deck card, and the tokens they make). `make` runs it for you: on a fresh clone, and
 again whenever the vocab (`src/card_vocab.h`), the pin, the script or one of those decks changes.
 It records each run in the stamp `bin/resources/.provisioned`, so an up-to-date tree builds without
@@ -201,7 +202,8 @@ JSON line per frame. `python3 python/rmstate.py dump FILE` prints them.
   end-of-run benchmark, and adding decks to a run.
 
 New decks enter through the onboarding pipeline (`tools/onboard/`, its README): scrape, parse
-report, engine work, vocab, fuzz, then designation to `league/` or `heldout/`.
+report, engine work, vocab, fuzz, then the deck into the pool `league/` and its designation (training or held out) into
+`designation.json`.
 
 ## The test gate
 

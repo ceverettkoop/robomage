@@ -556,8 +556,9 @@ bool actor_setup(const Options &opt, Report &rep, const char *tier, ActorSetup *
 // same argmax bo3 match as the TorchScript one, the refusals, the three exports' agreement on the
 // match's decisions, then the remote evaluation checks (actor_remote_checks), the actor's hot
 // reload of an in-process model (actor_reload_check), the continuous smoke run (actor_smoke_check),
-// the actor's sideboard exploration (actor_sb_explore_check) and the recent-event history case
-// (check_history); first the checkpoint migration's acceptance (check_open_vocab).
+// the actor's sideboard exploration (actor_sb_explore_check), the recent-event history case
+// (check_history) and the plan input case (actor_plan_check); first the checkpoint migration's
+// acceptance (check_open_vocab).
 void tier_actor(const Options &opt, Report &rep) {
     projection_checks(rep);
     ActorSetup a;
@@ -626,6 +627,7 @@ void tier_actor(const Options &opt, Report &rep) {
     actor_smoke_check(opt, rep, a);
     actor_sb_explore_check(opt, rep, a);
     check_history(opt, rep, a);
+    actor_plan_check(opt, rep, a);
 }
 
 }  // namespace rmcheck

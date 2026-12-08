@@ -43,6 +43,7 @@ import threading
 import time
 import traceback
 
+from .. import plans as PL
 from . import config as C
 from . import evaluation as EVAL
 from . import latest as LT
@@ -118,6 +119,7 @@ class Orchestrator:
         self.live_versions = []         # recent (time, version) of live exports, for the status
         self.actors_waiting = None      # what the actors wait for before they start (the status says)
         self.sb_cov = SBX.Coverage()    # structured sideboard exploration's counts (state.json's sb_explore)
+        self.plans = PL.PlanWindow()    # the plan input: the recent seat-games' plans (status.json's plans)
         self.sb_snap = None             # what the B4 schedule's entries carry (sb_tick)
         self.sb_decks = None            # (league stems, their deck files' card keys): the coverage cells
 
@@ -251,10 +253,12 @@ class Orchestrator:
 
     def ingest_results(self):
         """The training actors' new results lines: the counters, the sideboarding phases' counts
-        (structured exploration's coverage), and the draws as findings."""
+        (structured exploration's coverage), the plans of the recent seat-games (the plan input) and
+        the draws as findings."""
         for line in self.tail.poll():
             self.counters.add(line)
             self.sb_cov.add(line)
+            self.plans.add(line)
             self.note_finding(line, "train", os.path.join(self.run.actors, "a%s.results.jsonl" % line.get("actor")))
 
     def note_finding(self, line, source, results_file=None):
@@ -1396,7 +1400,7 @@ class Orchestrator:
                             self.eval_job, EVAL.ExploitJob) else None},
                "exports": {"running": self.export_job[1] if self.export_proc else None,
                            "queue": [x[1] for x in self.export_queue], "done": len(st["exports"])},
-               "live": self.live_status(), "sb_explore": self.sb_status(),
+               "live": self.live_status(), "sb_explore": self.sb_status(), "plans": self.plans.summary(),
                "checkpoint": st["checkpoint"], "transitions": st["transitions"][-6:], "findings": st.get("findings"),
                "crash_loop": st.get("crash_loop"),
                "config": {k: C.get_key(self.cfg, k) for k in sorted(C.LIVE)}, "sockets": {

@@ -1,0 +1,191 @@
+{
+ "deck": "death_s_shadow",
+ "location": "candidates",
+ "source": {
+  "archetype_id": 772,
+  "deck_id": 917319,
+  "deck_url": "https://mtgtop8.com/event?d=917319&f=LE",
+  "format": "LE",
+  "meta_share": 0.2,
+  "name": "Death's Shadow",
+  "rank": 46,
+  "scraped": "2026-12-07",
+  "section": "aggro",
+  "site": "mtgtop8",
+  "url": "https://mtgtop8.com/format?f=LE&meta=39",
+  "window": "Last 2 Months"
+ },
+ "stages": {
+  "capability": {
+   "detail": {
+    "clean": [
+     "Blood Crypt",
+     "Death's Shadow"
+    ],
+    "mechanics": {
+     "ability_param:Charm.AdditionalDescription": {
+      "cards": [
+       "Molten Collapse"
+      ],
+      "findings": [
+       "ability_param:Charm.AdditionalDescription"
+      ],
+      "size": "S"
+     },
+     "svar_expr:Count$YouDescendedThisTurn": {
+      "cards": [
+       "Molten Collapse"
+      ],
+      "findings": [
+       "svar_expr:Count$YouDescendedThisTurn"
+      ],
+      "size": "S"
+     }
+    },
+    "needs": {
+     "Molten Collapse": [
+      "ability_param:Charm.AdditionalDescription",
+      "svar_expr:Count$YouDescendedThisTurn"
+     ]
+    },
+    "new_cards": [
+     "Blood Crypt",
+     "Death's Shadow",
+     "Molten Collapse"
+    ],
+    "size_points": 2
+   },
+   "inputs": {
+    "deck": "45b119358e837653cb2d2f021eea47e9e9c34bb8ca4d1302d62d0bd594869434",
+    "engine": "e3ee245a1f82746f00b5c3070ae05fad22c3e3d7a43a90efeb24ab516856eb90",
+    "scripts": "1c6dc7ff99b55eff915113bdc4d65916c35794c599d2019d1b6aee6415d5f921",
+    "sizes": "afea8b660ea0f4ca457114c4122ab6bd6554643d2b02ce243c4211c95d6d80d7",
+    "tokens": "119135989ee4df0e56ae6d0bb9d3b166b4a23740745a2376cf7d77eb995b55e2",
+    "vocab": "55bfeea727fb789a2a98deac845bfff5ca1e5e69bef426e81181b703e040f438"
+   },
+   "result": "ok",
+   "summary": "3 new card(s): 2 clean, 1 need 2 mechanic(s) (2 points)",
+   "time": "2026-12-07T15:17:23"
+  },
+  "diff": {
+   "detail": {
+    "distinct": 28,
+    "in_vocab": 25,
+    "no_script": [],
+    "not_in_vocab": [
+     "Blood Crypt",
+     "Death's Shadow",
+     "Molten Collapse"
+    ]
+   },
+   "inputs": {
+    "deck": "45b119358e837653cb2d2f021eea47e9e9c34bb8ca4d1302d62d0bd594869434",
+    "scripts": "1c6dc7ff99b55eff915113bdc4d65916c35794c599d2019d1b6aee6415d5f921",
+    "vocab": "55bfeea727fb789a2a98deac845bfff5ca1e5e69bef426e81181b703e040f438"
+   },
+   "result": "ok",
+   "summary": "28 cards: 25 in vocab, 3 new (0 without a script)",
+   "time": "2026-12-07T15:17:23"
+  },
+  "parse": {
+   "detail": {
+    "cards": {
+     "Blood Crypt": {
+      "card": "Blood Crypt",
+      "faces": [
+       "Blood Crypt"
+      ],
+      "findings": [],
+      "layout": "normal",
+      "script": "cardsfolder/b/blood_crypt.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     },
+     "Death's Shadow": {
+      "card": "Death's Shadow",
+      "faces": [
+       "Death's Shadow"
+      ],
+      "findings": [],
+      "layout": "normal",
+      "script": "cardsfolder/d/deaths_shadow.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     },
+     "Molten Collapse": {
+      "card": "Molten Collapse",
+      "faces": [
+       "Molten Collapse"
+      ],
+      "findings": [
+       {
+        "detail": "Charm AdditionalDescription$ . If you descended this turn, you may choose both instead. (You descended if a permanent card was put into your graveyard from anywhere.)",
+        "kind": "ability_param",
+        "line": "A:SP$ Charm | MinCharmNum$ 1 | CharmNum$ Count$Compare Y GE1.2.1 | Choices$ DBDestroy,DBDestroyNonCreature | AdditionalDescription$ . If you descended this turn, you may choose both instead. (You descended if a permanent card was put into your graveyard from anywhere.)",
+        "name": "Charm.AdditionalDescription"
+       },
+       {
+        "detail": "Y = Count$YouDescendedThisTurn",
+        "kind": "svar_expr",
+        "line": "SVar:Y:Count$YouDescendedThisTurn",
+        "name": "Count$YouDescendedThisTurn"
+       }
+      ],
+      "layout": "normal",
+      "script": "cardsfolder/m/molten_collapse.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     }
+    },
+    "no_script": []
+   },
+   "inputs": {
+    "deck": "45b119358e837653cb2d2f021eea47e9e9c34bb8ca4d1302d62d0bd594869434",
+    "engine": "e3ee245a1f82746f00b5c3070ae05fad22c3e3d7a43a90efeb24ab516856eb90",
+    "scripts": "1c6dc7ff99b55eff915113bdc4d65916c35794c599d2019d1b6aee6415d5f921",
+    "tokens": "119135989ee4df0e56ae6d0bb9d3b166b4a23740745a2376cf7d77eb995b55e2",
+    "vocab": "55bfeea727fb789a2a98deac845bfff5ca1e5e69bef426e81181b703e040f438"
+   },
+   "result": "ok",
+   "summary": "3 new card(s), 1 with findings (2 findings), 0 without a script",
+   "time": "2026-12-07T15:17:23"
+  },
+  "provision": {
+   "detail": {
+    "fetched": [
+     "Blood Crypt",
+     "Death's Shadow",
+     "Molten Collapse"
+    ],
+    "on_forge_master": [],
+    "tokens": [],
+    "tokens_fetched": [],
+    "tokens_missing": [],
+    "unobtainable": []
+   },
+   "inputs": {
+    "deck": "45b119358e837653cb2d2f021eea47e9e9c34bb8ca4d1302d62d0bd594869434",
+    "scripts": "1c6dc7ff99b55eff915113bdc4d65916c35794c599d2019d1b6aee6415d5f921",
+    "vocab": "55bfeea727fb789a2a98deac845bfff5ca1e5e69bef426e81181b703e040f438"
+   },
+   "result": "ok",
+   "summary": "3 fetched, 0 not at the Forge pin (0 on master), 0 token(s) (0 fetched, 0 missing)",
+   "time": "2026-12-07T14:50:18"
+  },
+  "scrape": {
+   "detail": {
+    "deck": "45b119358e837653cb2d2f021eea47e9e9c34bb8ca4d1302d62d0bd594869434"
+   },
+   "inputs": {},
+   "result": "ok",
+   "summary": "Death's Shadow, 0.2% (aggro), 60 main + 15 side",
+   "time": "2026-12-07T14:49:59"
+  }
+ }
+}

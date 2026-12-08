@@ -25,12 +25,18 @@ the torch generators' states.
 2. Per regularisation policy, each step's log π: the actor recorded it (``batch.evals[p]`` for p in
    ``reg_policy_ids``, matched by *version*, so a step recorded under π_m,reg at id 1 is still used
    after a boundary moves that policy to π_m−1,reg); else recomputed here from the frozen network
-   (``stale_reg="recompute"``) or the whole game dropped (``"drop"``); both counted.
+   (``stale_reg="recompute"``) or the whole game dropped (``"drop"``); both counted. From α = 1 on
+   π_m−1,reg's weight 1 − α is 0 and only π_m,reg is read (``_reg_slots``): π_m−1,reg is neither
+   recomputed nor mixed in. The frozen networks' forwards (no gradient, ``_frozen_forwards``) run in
+   one pass over the whole step, before the chunks: the step's rows trained on, sorted by token count
+   across the step and grouped by ``forward_tokens`` and ``attention_budget``, each group expanded
+   once (``row_inputs``) for the target network's value (the v-trace bootstrap) and each
+   regularisation network's log π on the group's rows that need it.
 3. The chunks, last to first: the current network's forward with gradient on the chunk's valid
    steps (logits, value; in forwards bounded by ``forward_tokens`` and ``attention_budget``, each
    checkpointed when together they pass ``checkpoint_tokens`` or ``attention_budget``, so a chunk
-   of long decisions holds one forward's activations at a time), the target network's value (no
-   gradient); the reward transform
+   of long decisions holds one forward's activations at a time), the target network's value and the
+   regularisation log π from step 2's pass; the reward transform
    ``log π − (α·log π_m,reg + (1 − α)·log π_m−1,reg)``; per player v-trace carried across chunks;
    the critic loss and NeuRD normalised over the whole batch's steps; backward.
 4. Adam (b1 0, b2 0.999, ε 1e-8, eps_root 0), scaled by −lr, each update clipped to
@@ -64,25 +70,43 @@ inputs feed the critic, whose value (the target network's, for v-trace; the curr
 the critic loss) replaces the seat value head's; the seat value head is still regressed to the same
 v-trace targets (``critic_trains_value_head``) so the exported policy's value stays meaningful.
 
+**Pointer links** (``ModelConfig.pointer_links``) are part of the network's shape: ``from_bc_checkpoint``
+with ``model_cfg`` turning them on starts from the widened network (``model.widen_pointer_links``), and
+the target and regularisation networks, ``state_dict`` / ``from_state_dict`` and the saved fixed
+points carry the flag with the network. The **plan input** (``ModelConfig.plan_input``) is carried the
+same way (``model.widen_plan_input``).
+
+**Plan steps** (the plan input, docs/plan_input_plan.md §6) are steps like any other: their μ, legal
+rows and chosen row are the plan step's, their reward 0, and the next step of the same seat is the
+decision they precede, so v-trace bootstraps through them, NeuRD and the value loss train them, the
+regularisation policies, their smoothing (``reg_eps``; a plan step is never a sideboarding step) and
+the fine-tuning projection apply to them as to a decision. ``decisions`` (the metrics and totals)
+counts them. When a batch holds any, the metrics have a ``plan`` block: ``steps``, ``reserve_share``
+(the share of them choosing a card, row > 0), ``entropy`` (π's mean entropy at them) and ``loss_nerd``
+(their part of ``loss_nerd``).
+
 **Steps without μ** cannot be trained on (v-trace's importance ratios divide by μ(a)):
 ``trainable_episodes`` raises or drops them, and ``step`` raises if one reaches it.
 
 **The batch** is ``replay.TrajectoryBatch`` (full games time-major, ``[T, G]``, T a multiple of
 ``chunk_len``); ``step`` reads only its ``valid``, ``seat``, ``legal``, ``mu``, ``has_mu``,
-``chosen``, ``reward``, ``sideboarding``, ``policy_version``, ``evals[p]`` (``present``, ``version``,
-``log_pi``), ``G``, ``T``, ``A``, ``chunk_len``, ``chunks``, ``omniscient`` and
-``chunk_inputs(c, viewer)``. ``trainable_episodes`` keeps the games R-NaD can train on (counts per
-reason): an ``end_reason`` in ``drop_end_reasons`` (default ``cap``, ``quit``: a truncated game's
-0 / 0 is not its value) is dropped, a step without μ raises (``missing_mu="error"``; self-play steps
-all carry one) or drops the game (``"drop"``), and a step whose reply is no menu row (a concession
-sentinel; the batch's ``chosen`` −1) drops it.
+``chosen``, ``reward``, ``sideboarding``, ``plan_step`` (optional), ``policy_version``, ``evals[p]`` (``present``, ``version``,
+``log_pi``), ``G``, ``T``, ``A``, ``chunk_len``, ``chunks``, ``omniscient``, ``flat``,
+``chunk_inputs(c, viewer)``, ``row_sizes(viewer)`` and ``row_inputs(rows, viewer)``.
+``trainable_episodes`` keeps the games R-NaD can train on (counts per reason): an ``end_reason`` in
+``drop_end_reasons`` (default ``cap``, ``quit``: a truncated game's 0 / 0 is not its value) is
+dropped, a step without μ raises (``missing_mu="error"``; self-play steps all carry one) or drops
+the game (``"drop"``), and a step whose reply is no menu row (a concession sentinel; the batch's
+``chosen`` −1) drops it.
 
 **Differences from the reference** (and rnad.py's list, which this module inherits):
 
 1. *Regularisation log π from the trajectory.* The reference recomputes ``log_pi_prev`` and
    ``log_pi_prev_`` with the frozen networks every step; here the inference server's evaluations,
    recorded by the actor, are used when their versions match (step 2), and only the rest are
-   recomputed. Equal up to float (and the server's precision).
+   recomputed (π_m−1,reg's only while α < 1). Equal up to float (and the server's precision). The
+   recomputing forwards and the target network's are grouped over the whole step's rows, not per
+   chunk, so their padding differs from the current network's (equal up to float).
 2. *Irregular seats and variable games.* Batches are full games padded to the longest (T rounded
    up to ``chunk_len``) and scanned chunk by chunk (rnad.py difference 2); the seat sequence is
    whatever the engine asked, which the reference's per-step ``player_id`` already allows.
@@ -111,8 +135,8 @@ from . import rnad as R
 from . import spec as S
 from .replay import spec_accepted
 from .batch import INPUTS, attention_cells, forward_groups, padded
-from .model import (ModelConfig, RMNet, appended_positions, checkpoint_state, inherit_values, load_checkpoint,
-                    smoothed_log_policy)
+from .model import (DIRECT_PARAMS, KEEP_WEIGHT, ModelConfig, RMNet, appended_positions, checkpoint_state,
+                    inherit_values, load_checkpoint, smoothed_log_policy, widen_plan_input, widen_pointer_links)
 
 
 @dataclass
@@ -140,15 +164,16 @@ class RNaDConfig:
     finetune_threshold: float = 0.03
     finetune_discretization: int = 16
     # Time steps per chunk (the backward unit; memory ~ chunk_len × games); the forwards inside a
-    # chunk take rows of similar token counts, at most `forward_tokens` padded tokens and
-    # `attention_budget` attention cells (rows × padded tokens², per head and layer) each. A chunk
+    # chunk (and the frozen networks' forwards, over the whole step's rows) take rows of similar token
+    # counts, at most `forward_tokens` padded tokens and `attention_budget` attention cells (rows ×
+    # padded tokens², per head and layer) each. A chunk
     # whose forwards hold more than `checkpoint_tokens` padded tokens or `attention_budget` cells
     # together checkpoints each forward: its activations are recomputed in the backward, one forward
     # at a time (the same gradients, one more forward).
     chunk_len: int = 32
     forward_tokens: int = 65536
     attention_budget: int = 1 << 26
-    checkpoint_tokens: int = 1 << 17
+    checkpoint_tokens: int = 200000
     # π_0,reg's smoothing (B3) and the served ids of the regularisation policies.
     reg_eps: float = 0.1
     reg_eps_sideboarding: float = 0.25
@@ -322,7 +347,10 @@ class RNaDLearner:
         """B3: the network = the behaviour-cloned policy (and its value head); π_0,reg = π_−1,reg =
         that policy smoothed (``reg_eps``, ``reg_eps_sideboarding``). `model_cfg` overrides the
         checkpoint's config fields that do not change the parameters' shapes (e.g. id_dropout); a
-        critic absent from the checkpoint starts from its initialisation."""
+        critic absent from the checkpoint starts from its initialisation; ``pointer_links`` on over a
+        checkpoint without it widens the pointer head with zero link columns (model.widen_pointer_links:
+        the same function to start from), off over a checkpoint with it is refused; ``plan_input`` the
+        same (model.widen_plan_input: the plan input's positions zero, its key bias closed)."""
         model = load_checkpoint(path, tables) if model_cfg is None else _load_with_config(path, tables, model_cfg)
         return cls(model, cfg, device)
 
@@ -334,6 +362,7 @@ class RNaDLearner:
         S.require_compatible(sd["hashes"], tables, "learner state")
         model = RMNet(ModelConfig.from_dict(sd["model_config"]), tables)
         learner = cls(model, RNaDConfig.from_dict(sd["config"]), device)
+        sd = _direct_block_added(sd, model)
         learner.load_state_dict(_inherited_learner_state(sd, appended_positions(sd["hashes"], tables), model))
         return learner
 
@@ -446,19 +475,21 @@ class RNaDLearner:
             out["critic_value_raw"] = c.value.fc2(Fn.gelu(c.value.fc1(g))).squeeze(-1)
         return out
 
-    def _reg_log_pi(self, batch, k, legal, valid):
-        """Regularisation policy k's recorded log π [T, G, A] and where it is known [T, G]."""
+    def _reg_log_pi(self, batch, k, valid):
+        """Regularisation policy k's recorded log π [T, G, A] (on the device) and where it is known
+        among the `valid` steps ([T, G] numpy)."""
         reg = self.regs[k]
-        T, G, A = legal.shape
+        T, G, A = batch.T, batch.G, batch.A
         lp = torch.zeros(T, G, A, device=self.device)
-        known = torch.zeros(T, G, dtype=torch.bool, device=self.device)
+        known = np.zeros((T, G), np.bool_)
         for pid in self.cfg.reg_policy_ids:
             ev = batch.evals.get(pid) if hasattr(batch, "evals") else None
             if ev is None:
                 continue
-            hit = torch.from_numpy(ev["present"] & (ev["version"] == reg.version)).to(self.device) & ~known
+            hit = ev["present"] & (ev["version"] == reg.version) & ~known
             if hit.any():
-                lp = torch.where(hit.unsqueeze(-1), torch.from_numpy(ev["log_pi"]).to(self.device), lp)
+                hit_t = torch.from_numpy(hit).to(self.device)
+                lp = torch.where(hit_t.unsqueeze(-1), torch.from_numpy(ev["log_pi"]).to(self.device), lp)
                 known |= hit
         return lp, known & valid
 
@@ -539,6 +570,10 @@ class RNaDLearner:
                    "reg_recorded": recorded, "reg_recomputed": recomputed, "games_dropped_stale": dropped_games,
                    "policy_lag": float(self.learner_steps - pv.mean()) if len(pv) and (pv >= 0).all() else -1.0,
                    "seconds": time.time() - t_start}
+        if sums["plan_steps"] > 0:
+            n_plan = sums["plan_steps"]
+            metrics["plan"] = {"steps": int(n_plan), "reserve_share": sums["plan_reserves"] / n_plan,
+                               "entropy": sums["plan_entropy"] / n_plan, "loss_nerd": sums["plan_loss_nerd"]}
         if value_after is not None:
             metrics["value_mse_after"] = value_after
             metrics["value_mse_gap"] = metrics["value_mse_first_sight"] - value_after
@@ -552,7 +587,8 @@ class RNaDLearner:
         """The reference's loss on `batch` with mixing weight `alpha`, back-propagated chunk by chunk
         into the parameters' ``.grad`` (scaled by the loss scale; cleared first). Returns ``sums``
         (per-batch sums of the losses and diagnostics, tensors), ``decisions``, ``reg_recorded``,
-        ``reg_recomputed``, ``games_dropped_stale`` and ``valid`` (the steps trained on, [T, G])."""
+        ``reg_recomputed`` (over the slots ``_reg_slots(alpha)`` reads), ``games_dropped_stale`` and
+        ``valid`` (the steps trained on, [T, G])."""
         cfg = self.cfg
         dev = self.device
         T, G, A, L = batch.T, batch.G, batch.A, batch.chunk_len
@@ -567,6 +603,7 @@ class RNaDLearner:
         chosen = nt(batch.chosen)
         reward = nt(batch.reward)
         sideboarding = nt(batch.sideboarding)
+        plan_step = nt(getattr(batch, "plan_step", np.zeros(batch.valid.shape, np.bool_)))
         outcome = _deciding_seat_result(reward, seat)
         if bool(((chosen < 0) & valid).any()):
             raise ValueError("R-NaD step: a valid step without a chosen menu row")
@@ -580,24 +617,27 @@ class RNaDLearner:
         actions_oh = Fn.one_hot(chosen, A).float()
         if bool((((actions_oh * mu).sum(-1) <= 0) & valid).any()):
             raise ValueError("R-NaD step: a chosen row with μ = 0")
-        # Regularisation policies: recorded where the version matches, else recompute or drop.
+        # Regularisation policies: recorded where the version matches, else recompute or drop (the
+        # masks in numpy, so the frozen forwards' row selection needs no device synchronisation).
+        valid_np = np.asarray(batch.valid, np.bool_)
         reg_lp, reg_known = [], []
         for k in range(2):
-            lp, known = self._reg_log_pi(batch, k, legal, valid)
+            lp, known = self._reg_log_pi(batch, k, valid_np)
             reg_lp.append(lp)
             reg_known.append(known)
-        missing = valid & ~(reg_known[0] & reg_known[1])
+        missing = valid_np & ~(reg_known[0] & reg_known[1])
         dropped_games = 0
-        if cfg.stale_reg == "drop" and bool(missing.any()):
+        if cfg.stale_reg == "drop" and missing.any():
             keep = ~missing.any(0)
             dropped_games = int((~keep).sum())
-            valid = valid & keep.unsqueeze(0)
-            missing = missing & keep.unsqueeze(0)
-        recomputed = int(sum(int((valid & ~reg_known[k]).sum()) for k in range(2))) \
-            if cfg.stale_reg == "recompute" else 0
-        recorded = int(sum(int((valid & reg_known[k]).sum()) for k in range(2)))
+            valid_np = valid_np & keep[None, :]
+        valid = nt(valid_np)
+        slots = _reg_slots(alpha)
+        need = {k: valid_np & ~reg_known[k] for k in slots} if cfg.stale_reg == "recompute" else {}
+        recomputed = int(sum(int(m.sum()) for m in need.values()))
+        recorded = int(sum(int((valid_np & reg_known[k]).sum()) for k in range(2)))
         n_player = [(valid & (seat == p)).sum().float() for p in range(2)]
-        n_valid = int(valid.sum())
+        n_valid = int(valid_np.sum())
         critic = self.model.critic is not None
         if critic and not getattr(batch, "omniscient", False):
             raise ValueError("R-NaD step: the omniscient critic needs a batch with the omniscient inputs")
@@ -607,10 +647,17 @@ class RNaDLearner:
         ids = batch.card_ids(critic)
         self.model.cards.mark_seen(ids)
         self.target.cards.mark_seen(ids)
+        # The frozen networks' forwards, over the whole step's rows at once: the target's value (the
+        # v-trace bootstrap) and the regularisation log π not recorded.
+        vt_all = self._frozen_forwards(batch, valid_np, need, seat, critic, reg_lp)
+        if len(slots) == 2 and 1 in need and self.regs[1] is self.regs[0]:
+            # π_0,reg in both slots: the rows slot 0 recomputed are slot 1's too.
+            reg_lp[1] = torch.where(nt(need[1]).unsqueeze(-1), reg_lp[0], reg_lp[1])
         carry = [None, None]
         sums = {k: torch.zeros((), device=dev) for k in ("loss_v", "loss_nerd", "loss_value_head", "kl_reg",
                                                          "entropy", "adv_abs", "v_target", "ratio",
-                                                         "value_se")}
+                                                         "value_se", "plan_steps", "plan_reserves",
+                                                         "plan_entropy", "plan_loss_nerd")}
         for p in self.params:
             p.grad = None
         scale = self.loss_scale
@@ -621,13 +668,13 @@ class RNaDLearner:
             idx = torch.from_numpy(np.asarray(flat, np.int64) - t0 * G).to(dev)
             logits = torch.zeros(L * G, A, device=dev)
             v = torch.zeros(L * G, device=dev)
-            vt = torch.zeros(L * G, device=dev)
+            vt = vt_all[t0 * G:t1 * G]
             v_head = None
-            lps = [reg_lp[k][sl].clone() for k in range(2)]
+            lps = [reg_lp[k][sl] for k in slots]
             if x is not None:
                 xo = batch.chunk_inputs(c, viewer="omni")[0] if critic else None
                 seat_chunk = seat[sl].reshape(-1)
-                parts = {"logits": [], "v": [], "vt": [], "v_head": [], "value": [], "rows": []}
+                parts = {"logits": [], "v": [], "v_head": [], "value": [], "rows": []}
                 groups = list(_row_groups(x, xo, cfg.forward_tokens, cfg.attention_budget))
                 ckpt = _checkpointed(groups, cfg)
                 for rows, xg, xog in groups:
@@ -640,40 +687,31 @@ class RNaDLearner:
                             out = checkpoint(self._forward, self.model, inputs, omni, seat_rows, use_reentrant=False)
                         else:
                             out = self._forward(self.model, inputs, omni, seat_rows)
-                        with torch.no_grad():
-                            tout = self._forward(self.target, inputs, omni, seat_rows)
                     parts["rows"].append(rows_t)
                     parts["logits"].append(out["logits"].float())
                     parts["v"].append(self._value(self.model, out, critic).float())
-                    parts["vt"].append(self._value(self.target, tout, critic).float().detach())
                     parts["value"].append(out["value"].float().detach())
                     if critic and cfg.critic_trains_value_head:
                         parts["v_head"].append(self._value(self.model, out, False).float())
-                    if cfg.stale_reg == "recompute":
-                        self._recompute_reg(lps, inputs, rows_t, valid[sl], reg_known, sl, L * G, A)
                 rows_all = torch.cat(parts["rows"])
                 logits = logits.index_copy(0, rows_all, torch.cat(parts["logits"]))
                 v = v.index_copy(0, rows_all, torch.cat(parts["v"]))
-                vt = vt.index_copy(0, rows_all, torch.cat(parts["vt"]))
                 if parts["v_head"]:
                     v_head = torch.zeros(L * G, device=dev).index_copy(0, rows_all, torch.cat(parts["v_head"]))
                 with torch.no_grad():
                     se = (torch.cat(parts["value"]) - outcome[sl].reshape(-1)[rows_all]) ** 2
                     sums["value_se"] += (se * valid[sl].reshape(-1)[rows_all].float()).sum()
-                if cfg.stale_reg == "recompute" and self.regs[1] is self.regs[0]:
-                    # π_0,reg in both slots: the rows slot 0 recomputed are slot 1's too.
-                    lps[1] = torch.where((valid[sl] & ~reg_known[1][sl]).unsqueeze(-1), lps[0], lps[1])
             logits = logits.view(L, G, A)
             v = v.view(L, G, 1)
             vt = vt.view(L, G, 1)
             lg, val_c, seat_c = legal[sl], valid[sl], seat[sl]
             logits = torch.where(lg, logits, torch.zeros_like(logits))
-            lps = [self._smooth(self.regs[k], lps[k], lg, sideboarding[sl]) for k in range(2)]
+            lps = [self._smooth(self.regs[k], lps[k], lg, sideboarding[sl]) for k in slots]
             pi = R.legal_policy(logits, lg)
             log_pi = R.legal_log_policy(logits, lg)
             pi_d = pi.detach()
             policy_pprocessed = self.finetune.post_process_policy(pi_d, lg) if finetune_on else pi_d
-            log_policy_reg = (log_pi - (alpha * lps[0] + (1 - alpha) * lps[1])).detach()
+            log_policy_reg = (log_pi - _reg_mix(alpha, lps)).detach()
             v_targets, has_played, q = [], [], []
             for p in range(2):
                 vt_p, hp_p, q_p, carry[p] = R.v_trace(
@@ -698,7 +736,7 @@ class RNaDLearner:
                 vf = val_c.float()
                 sums["loss_v"] += loss_v.detach()
                 sums["loss_nerd"] += loss_nerd.detach()
-                kl = (pi_d * (log_pi.detach() - (alpha * lps[0] + (1 - alpha) * lps[1]))).sum(-1)
+                kl = (pi_d * (log_pi.detach() - _reg_mix(alpha, lps))).sum(-1)
                 sums["kl_reg"] += (kl * vf).sum()
                 sums["entropy"] += (-(pi_d * log_pi.detach()).sum(-1) * vf).sum()
                 own = [torch.where(seat_c == p, 1.0, 0.0) * vf for p in range(2)]
@@ -706,6 +744,15 @@ class RNaDLearner:
                 sums["adv_abs"] += adv.sum()
                 sums["v_target"] += sum((v_targets[p].squeeze(-1) * own[p]).sum() for p in range(2))
                 sums["ratio"] += (((actions_oh[sl] * pi_d).sum(-1) / (actions_oh[sl] * mu[sl]).sum(-1)) * vf).sum()
+                plan_c = val_c & plan_step[sl]
+                if bool(plan_c.any()):
+                    pf = plan_c.float()
+                    sums["plan_steps"] += pf.sum()
+                    sums["plan_reserves"] += ((chosen[sl] > 0).float() * pf).sum()
+                    sums["plan_entropy"] += (-(pi_d * log_pi.detach()).sum(-1) * pf).sum()
+                    sums["plan_loss_nerd"] += R.get_loss_nerd(
+                        [logits.detach()] * 2, [pi_d] * 2, q, plan_c, seat_c, lg, [is_vector] * 2,
+                        clip=cfg.nerd_clip, threshold=cfg.nerd_beta, normalization=n_player)
         return {"sums": sums, "decisions": n_valid, "reg_recorded": recorded, "reg_recomputed": recomputed,
                 "games_dropped_stale": dropped_games, "valid": valid}
 
@@ -739,32 +786,69 @@ class RNaDLearner:
                     se += ((v - out_c[rows_t]) ** 2 * val_c[rows_t]).sum()
         return float(se) / max(int(valid.sum()), 1)
 
-    def _recompute_reg(self, lps, inputs, rows_t, valid_c, reg_known, sl, n_flat, A):
-        """Fills the regularisation policies' raw log π at the forwarded rows `rows_t` (flat chunk
-        positions) where it was not recorded (slot 1 skipped while it shares slot 0's network)."""
-        for k in range(2):
-            if k == 1 and self.regs[1] is self.regs[0]:
-                break
-            need = (valid_c & ~reg_known[k][sl]).reshape(-1)[rows_t]
-            n_need = int(need.sum())
-            if not n_need:
-                continue
-            if n_need == len(need):         # nothing recorded (local actors): the group's inputs as they are
-                sel, sub = None, inputs
-            else:
-                sel = torch.nonzero(need).squeeze(-1)
-                sub = [t.index_select(0, sel) for t in inputs]
-            with torch.no_grad(), self._autocast():
-                rl = self.regs[k].model(*sub, aux=False)["logits"].float()
-            rl = torch.log_softmax(rl.masked_fill(~sub[9], -float("inf")), -1)
-            flat_lp = lps[k].reshape(n_flat, A)
-            flat_lp[rows_t if sel is None else rows_t[sel]] = torch.where(sub[9], rl, torch.zeros_like(rl))
+    @torch.no_grad()
+    def _frozen_forwards(self, batch, valid, need, seat, critic, reg_lp):
+        """The frozen networks' no-grad forwards over the step's rows trained on (`valid`, [T, G] numpy),
+        independent of the chunks: the rows sorted by token count across the whole step and cut into
+        forwards by ``forward_tokens`` and ``attention_budget`` (``_size_groups``), each group expanded
+        on its own (``batch.row_inputs``) and moved to the device once. Per group the target network's
+        value (the omniscient critic's with `critic`), and each regularisation slot k in `need` ({k:
+        [T, G] numpy, the rows whose log π was not recorded}; slot 1 skipped while it shares slot 0's
+        network) forwarded on its rows of the group, its raw log π written into `reg_lp[k]` [T, G, A]
+        (0 at illegal rows). Returns the target's value per flat step t·G + g ([T·G]; 0 at steps not
+        trained on)."""
+        cfg = self.cfg
+        dev = self.device
+        T, G, A = batch.T, batch.G, batch.A
+        vt = torch.zeros(T * G, device=dev)
+        flat = np.asarray(batch.flat, np.int64)
+        rows = np.nonzero(valid.reshape(-1)[flat])[0]
+        if not len(rows):
+            return vt
+        n = batch.row_sizes()["n"][rows]
+        no = batch.row_sizes("omni")["n"][rows] if critic else None
+        fwd = [(k, need[k].reshape(-1)) for k in sorted(need) if not (k == 1 and self.regs[1] is self.regs[0])]
+        for g in _size_groups(n, no, cfg.forward_tokens, cfg.attention_budget):
+            items = rows[g]
+            flat_g = flat[items]
+            inputs = self._inputs(batch.row_inputs(items))
+            flat_t = torch.from_numpy(flat_g).to(dev)
+            omni = self._inputs(batch.row_inputs(items, viewer="omni"))[:8] if critic else None
+            with self._autocast():
+                tout = self._forward(self.target, inputs, omni, seat.reshape(-1)[flat_t])
+            vt[flat_t] = self._value(self.target, tout, critic).float()
+            for k, need_k in fwd:
+                sel = need_k[flat_g]
+                if not sel.any():
+                    continue
+                if sel.all():               # nothing recorded (local actors): the group's inputs as they are
+                    sub, at = inputs, flat_t
+                else:
+                    pick = torch.from_numpy(np.nonzero(sel)[0]).to(dev)
+                    sub, at = [t.index_select(0, pick) for t in inputs], flat_t[pick]
+                with self._autocast():
+                    rl = self.regs[k].model(*sub, aux=False)["logits"].float()
+                rl = torch.log_softmax(rl.masked_fill(~sub[9], -float("inf")), -1)
+                reg_lp[k].view(T * G, A)[at] = torch.where(sub[9], rl, torch.zeros_like(rl))
+        return vt
 
     def _iteration_boundary(self):
         """π_m−1,reg ← π_m,reg; π_m,reg ← the target network (unsmoothed), version = the learner step."""
         new = RegPolicy(_frozen(self.target), self.learner_steps, 0.0, 0.0)
         self.regs = [new, self.regs[0]]
         self.reg_updates += 1
+
+
+def _reg_slots(alpha):
+    """The regularisation slots the reward transform reads at mixing weight `alpha`: slot 0
+    (π_m,reg) alone from α = 1 on, where slot 1's (π_m−1,reg's) weight 1 − α is 0."""
+    return (0,) if alpha >= 1.0 else (0, 1)
+
+
+def _reg_mix(alpha, lps):
+    """α·log π_m,reg + (1 − α)·log π_m−1,reg from `lps`, the log π of ``_reg_slots(alpha)``; from
+    α = 1 on, slot 0's log π itself."""
+    return lps[0] if alpha >= 1.0 else alpha * lps[0] + (1 - alpha) * lps[1]
 
 
 def _deciding_seat_result(reward, seat):
@@ -822,19 +906,26 @@ def _trim(x, rows, n, r):
     return out
 
 
+def _size_groups(n, no, max_tokens, max_attention=0):
+    """Rows of token counts `n` (and omniscient counts `no`, or None; a row's size is the larger)
+    sorted by size and cut into forwards (``batch.forward_groups``): grouped while rows × padded
+    tokens stays within `max_tokens` and rows × padded tokens² within `max_attention` (0: no limit).
+    A list of row index arrays."""
+    key = np.maximum(n, no) if no is not None else n
+    order = np.argsort(key, kind="stable")
+    return forward_groups(key, order, max_tokens=max_tokens, max_attention=max_attention)
+
+
 def _row_groups(x, xo, max_tokens, max_attention=0):
     """A chunk's padded inputs (and the omniscient ones, or None) split into forwards of rows of
-    similar token counts: rows sorted by token count, grouped while rows × padded tokens stays within
-    `max_tokens` and rows × padded tokens² within `max_attention` (0: no limit), each group padded
-    only to its own largest decision (attention is quadratic in the padded length, and a chunk's
-    decisions vary several-fold). Yields (rows, inputs, omni inputs)."""
+    similar token counts (``_size_groups``), each group padded only to its own largest decision
+    (attention is quadratic in the padded length, and a chunk's decisions vary several-fold).
+    Yields (rows, inputs, omni inputs)."""
     n = x["tok_mask"].sum(1)
     r = x["rel_mask"].sum(1)
     no = xo["tok_mask"].sum(1) if xo is not None else n
     ro = xo["rel_mask"].sum(1) if xo is not None else r
-    key = np.maximum(n, no)
-    order = np.argsort(key, kind="stable")
-    for rows in forward_groups(key, order, max_tokens=max_tokens, max_attention=max_attention):
+    for rows in _size_groups(n, no if xo is not None else None, max_tokens, max_attention):
         xg = _trim(x, rows, padded(int(n[rows].max())), padded(int(r[rows].max())))
         xog = _trim(xo, rows, padded(int(no[rows].max())), padded(int(ro[rows].max()))) if xo is not None else None
         yield rows, xg, xog
@@ -870,11 +961,34 @@ def _inherited_learner_state(sd, positions, model):
                 regs=regs, adam=adam)
 
 
+def _direct_block_added(sd, model):
+    """A learner ``state_dict()`` of a plan-input network without the pointer head's direct block, for
+    `model` (which has it): Adam's moments get zero entries for the block's parameters at their place in
+    `model`'s parameter order, in place of the moment of a keep strength (``pointer.keep_weight``) when
+    the state holds one (the networks' own states take the block fresh, the keep rule installed at that
+    strength, when loaded: model.PointerHead). Other states as they are."""
+    names = [k for k, _ in model.named_parameters()]
+    if DIRECT_PARAMS[0] not in names or DIRECT_PARAMS[0] in sd["model"]:
+        return sd
+    keep = KEEP_WEIGHT in sd["model"]
+    if len(sd["adam"]["m"]) != len(names) - len(DIRECT_PARAMS) + (1 if keep else 0):
+        return sd
+    i = names.index(DIRECT_PARAMS[0])
+    params = dict(model.named_parameters())
+    zeros = [torch.zeros(params[k].shape) for k in DIRECT_PARAMS]
+
+    def added(xs):
+        return list(xs[:i]) + [z.clone() for z in zeros] + list(xs[i + (1 if keep else 0):])
+    return dict(sd, adam=dict(sd["adam"], m=added(sd["adam"]["m"]), v=added(sd["adam"]["v"])))
+
+
 def _load_with_config(path, tables, model_cfg):
     data = torch.load(path, map_location="cpu", weights_only=True)
     sd = checkpoint_state(data["hashes"], data["state_dict"], tables, path)
     cfg = ModelConfig.from_dict({**data["config"], **(model_cfg if isinstance(model_cfg, dict) else
                                                       model_cfg.to_dict())})
+    sd = widen_pointer_links(sd, data["config"], cfg, path)
+    sd = widen_plan_input(sd, data["config"], cfg, tables.spec, path)
     model = RMNet(cfg, tables)
     missing, unexpected = model.load_state_dict(sd, strict=False)
     bad = [k for k in missing if not k.startswith("critic.")] + list(unexpected)

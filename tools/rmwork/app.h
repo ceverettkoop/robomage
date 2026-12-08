@@ -170,8 +170,9 @@ class App {
         std::string load_phase(double *fraction) const;
         ReplaySession &replay() { return replay_; }
         const ReplaySession &replay() const { return replay_; }
-        // The decision (0-based) and viewer the next finished load shows (-1: the first, the current).
-        void set_load_target(int decision, int view);
+        // The decision (0-based) and viewer the next finished load shows (-1: the first, the current);
+        // `plan_step` (0-based, -1 none) shows the decision of that plan step of the match (plans.h) instead.
+        void set_load_target(int decision, int view, int plan_step = -1);
         // The engine binary used for replays instead of the setting's (for the command line and the
         // data self-test); "" goes back to the setting.
         void set_engine_override(const std::string &path) { engine_override_ = path; }
@@ -417,7 +418,7 @@ class App {
         FilePicker picker_;
         RunBrowser run_browser_;
         std::string engine_override_;
-        int target_decision_ = -1, target_view_ = -1;
+        int target_decision_ = -1, target_view_ = -1, target_plan_step_ = -1;
         bool open_game_combo_ = false;
         double load_started_ = 0;
         std::vector<std::string> load_notes_;

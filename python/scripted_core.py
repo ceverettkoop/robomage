@@ -488,6 +488,18 @@ def _untap_worthy(v) -> set:
             if p.tapped and p.creature and p.card is not None and p.card != _APHETTO_ALCHEMIST}
 
 
+def _alchemist_target(v) -> int | None:
+    """At Aphetto Alchemist's target menu, the row of one of our tapped creatures worth untapping
+    (``_untap_worthy``); None at any other menu or with none offered."""
+    if v.pending != _APHETTO_ALCHEMIST:
+        return None
+    worthy = _untap_worthy(v)
+    for i in range(v.n):
+        if v.cats[i] == _CAT_TARGET and v.ctrl(i) == 1 and v.card(i) in worthy:
+            return i
+    return None
+
+
 def _worth_turning_up(v, i) -> bool:
     """Whether the turn-up row `i` is worth taking with spare mana. A morph only gains by it. A
     cloak gives up its ward {2}, so only for more power than the 2 it has."""
@@ -1560,11 +1572,9 @@ def _greedy_action(v,
             return i
 
     # 4a. Aphetto Alchemist untaps what is ours and worth it (see the activation rule).
-    if v.pending == _APHETTO_ALCHEMIST:
-        worthy = _untap_worthy(v)
-        for i, c in enumerate(cats):
-            if c == _CAT_TARGET and v.ctrl(i) == 1 and v.card(i) in worthy:
-                return i
+    pick = _alchemist_target(v)
+    if pick is not None:
+        return pick
 
     # 4. Select target — prefer non-self-controlled targets (ctrl 0 = an
     #    opponent's permanent/spell, -1 = a player target, also non-self).
@@ -3318,6 +3328,8 @@ class ScriptedCore:
         # activated for lethal, see _activation_holds) goes face.
         if any(c == _CAT_TARGET for c in cats):
             pick = _own_benefit_target_pick(v)
+            if pick is None:
+                pick = _alchemist_target(v)
             if pick is not None:
                 return pick
             if pending == _GOBLIN_BOMBARDMENT:

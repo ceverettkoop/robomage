@@ -29,6 +29,7 @@
 #include "selftest_attribution.h"
 #include "selftest_images.h"
 #include "selftest_index.h"
+#include "selftest_plans.h"
 #include "selftest_play.h"
 #include "selftest_policy_compare.h"
 #include "selftest_reevaluation.h"
@@ -275,7 +276,7 @@ static void check_seat_logs(Tally *t, const rmwork::Match &m, const std::string 
             last = l.decision;
             const bool turn_header = l.kind == LogLine::Kind::HEADER && l.text.compare(0, 5, "Turn ") == 0 &&
                                      l.text.find_first_not_of("0123456789", 5) == std::string::npos;
-            if (!turn_header) got.emplace_back(l.decision, l.text);
+            if (!turn_header && l.kind != LogLine::Kind::PLAN) got.emplace_back(l.decision, l.text);
         }
         check(t, !got.empty(), who + " is empty");
         check(t, got == expected,
@@ -1014,6 +1015,12 @@ int run_selftest_data(const std::string &engine) {
             check_run_directory(&t, env, bo3);
             check_picker(&t, app, env, bo3);
         }
+        PlanTestEnv plan_env;
+        plan_env.engine = env.engine;
+        plan_env.workdir = env.workdir;
+        plan_env.tmp = env.tmp + "/plans";
+        check_plans_data([&t](bool ok, const std::string &what) { check(&t, ok, what); }, app,
+            [&app](int n) { run_frames(app, n); }, plan_env, bo1);
         check_errors(&t, app, env);
         check_stopped_run(&t, app, env, &cov, &tools);
         check_table_coverage(&t, cov);

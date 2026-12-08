@@ -192,6 +192,7 @@ class Worker:
         torch.manual_seed(c["run"]["seed"])
         if resume:
             model = M.load_checkpoint(resume, self.tables)
+            require_run_model(model.cfg, c, resume)
             model.cfg.id_dropout = float(c["model"]["id_dropout"])
         else:
             model = M.RMNet(M.ModelConfig.from_dict(c["model"]), self.tables)
@@ -264,11 +265,13 @@ class Worker:
                                           "finetune_discretization", "stale_reg", "forward_tokens", "attention_budget",
                                           "checkpoint_tokens", "value_after_every")})
             saved_window = data.get("window")
+            require_run_model(learner.model.cfg, c, resume)
             learner.model.cfg.id_dropout = float(c["model"]["id_dropout"])
         else:
-            # The run's critic settings and id-dropout: a start_from checkpoint's config would otherwise
-            # decide them.
-            run_cfg = {k: c["model"][k] for k in ("omniscient_critic", "critic_layers", "id_dropout")}
+            # The run's critic settings, id-dropout, pointer links and plan input: a start_from checkpoint's
+            # config would otherwise decide them (pointer links or the plan input on over a checkpoint
+            # without them widen it).
+            run_cfg = {k: c["model"][k] for k in RUN_MODEL_KEYS}
             learner = RNaDLearner.from_bc_checkpoint(bc_checkpoint, self.tables, self.rnad_config(), device=self.device,
                                                      model_cfg=run_cfg)
         self.link = ServerLink(self.server, push_every=int(c["rnad"]["push_every"]))
@@ -350,14 +353,20 @@ class Worker:
         m = self.learner.step(batch)
         m["step_seconds"] = time.time() - t0
         m["boundary"] = float(m["boundary"])
+        plan = m.pop("plan", None)
+        if plan:
+            m.update({"plan_steps": plan["steps"], "plan_reserves": plan["reserve_share"] * plan["steps"],
+                      "plan_entropy_sum": plan["entropy"] * plan["steps"], "plan_loss_nerd": plan["loss_nerd"]})
         self._aggregate(m, ("learner_steps", "reg_updates", "alpha", "loss_scale", "finetune"),
                         ("decisions", "games", "seconds", "step_seconds", "skipped", "boundary", "reg_recorded",
-                         "reg_recomputed", "games_dropped_stale"))
+                         "reg_recomputed", "games_dropped_stale", "plan_steps", "plan_reserves",
+                         "plan_entropy_sum"))
         if self.agg["n"] >= r["report_every"] or m["boundary"]:
             out = self._flush(m["learner_steps"])
             out["decisions_per_s"] = out["decisions"] / max(out["step_seconds"], 1e-9)
             out["wait_fraction"] = max(0.0, 1.0 - out["step_seconds"] / max(out["wall_seconds"], 1e-9))
             out.update(lag_percentiles(self.lags))
+            plan_block(out)
             self.lags = []
             out["games_dropped"] = dict(self.dropped)
             out["window"] = self.window.stats()
@@ -682,6 +691,33 @@ def prune(directory, keep):
                 os.unlink(os.path.join(directory, f + ext))
             except FileNotFoundError:
                 pass
+
+
+# The run's model settings that apply to the network R-NaD is seeded from (rnad_init's BC checkpoint
+# or run.start_from), over that checkpoint's own config.
+def plan_block(out):
+    """The flushed metrics' plan counters folded into one ``plan`` block (a run with the plan input):
+    ``steps`` (plan steps trained on), ``reserve_share``, ``entropy`` (π's mean at plan steps) and
+    ``loss_nerd`` (the plan steps' part of loss_nerd, the mean over the steps that had plan steps)."""
+    n = out.pop("plan_steps", 0)
+    reserves, ent = out.pop("plan_reserves", 0.0), out.pop("plan_entropy_sum", 0.0)
+    nerd = out.pop("plan_loss_nerd", None)
+    if n:
+        out["plan"] = {"steps": int(n), "reserve_share": reserves / n, "entropy": ent / n, "loss_nerd": nerd}
+
+
+RUN_MODEL_KEYS = ("omniscient_critic", "critic_layers", "id_dropout", "pointer_links", "plan_input")
+
+
+def require_run_model(model_cfg, cfg, what):
+    """ValueError when a resumed network's ``pointer_links`` or ``plan_input`` (`model_cfg`, its
+    ModelConfig) is not the run's (`cfg`): part of the network's shape, never changed on a resume."""
+    for key in ("pointer_links", "plan_input"):
+        held, run = bool(getattr(model_cfg, key)), bool(cfg["model"].get(key, False))
+        if held != run:
+            raise ValueError("%s: its network has model.%s %s, the run %s; a resume keeps the network's shape "
+                             "(start a new run with run.start_from for the other)"
+                             % (what, key, json.dumps(held), json.dumps(run)))
 
 
 def episode_files(dirs):

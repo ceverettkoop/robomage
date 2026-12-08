@@ -76,6 +76,15 @@
 // token to the object that holds the handle now (followed through the later events' moves), and
 // hist_card.event to its event's token. The spec document gains a `history` key.
 //
+// The plan input (FeatureOptions::plan; off by default, and then the spec and every tensor are
+// those of a spec built without it; docs/featurizer.md §3.8): two PLAN types whose tokens come from
+// the seat's PlanState (plan.h) rather than the frame: `plan`, one token while a plan is in force
+// (numeric age and own_turn, categorical kind of the enum plan_kind, a relation plan.card to the
+// reserved card's object), and `plan_option`, the plan step's menu (categorical kind: none for row
+// 0, RESERVE for a candidate; a relation plan_option.card to the candidate's object); and the
+// numeric slot reserve_margin of the menu type (a derived column, listed among the overrides). The
+// spec document gains a `plan` key.
+//
 // spec_json() writes the document with its keys in a fixed order; spec_hash is FNV-1a 64 of its
 // bytes, layout_hash the registry's (registry.h): equal for every spec of one layout, whatever was
 // appended to it.
@@ -87,6 +96,8 @@ const int SPEC_VERSION = 4;
 const uint32_t HASH_BUCKETS = 256;
 // The library depth of the learner targets (targets.h).
 const uint32_t LIBRARY_DEPTH = 10;
+// The plan input's reserve_margin is clipped to [-RESERVE_MARGIN_CLIP, RESERVE_MARGIN_CLIP] (plan.h).
+const int32_t RESERVE_MARGIN_CLIP = 3;
 
 struct NumSlot {
         std::string name, column;
@@ -121,7 +132,8 @@ enum class TypeKind : uint8_t {
     FILTERED,
     DELTA,
     LEDGER,
-    HISTORY
+    HISTORY,
+    PLAN
 };
 
 const char *type_kind_name(TypeKind k);
@@ -226,7 +238,7 @@ struct TokenType {
         // tok_card column.
         int64_t rel_offset = 0;
         uint32_t rel_values = 0, rel_col = 0, card_col = 0;
-        bool synthetic() const { return kind == TypeKind::LEDGER; }
+        bool synthetic() const { return kind == TypeKind::LEDGER || kind == TypeKind::PLAN; }
 };
 
 struct Override {
@@ -237,6 +249,7 @@ struct Override {
 struct FeatureOptions {
         uint32_t history_events = 0;           // the recent-event tokens' cap (0: no history types)
         uint32_t history_cards_per_event = 8;  // each event's card tokens' cap
+        bool plan = false;                     // the plan input's types and menu slot (plan.h)
 };
 
 // The history types' plan (header comment); `events` 0 when the spec has none.
@@ -252,6 +265,39 @@ struct HistoryPlan {
         uint32_t offset_slot = 0, age_slot = 0, more_slot = 0;
         std::vector<std::string> dropped;  // "<table>.<column>"
         bool on() const { return events > 0; }
+};
+
+// The plan input's plan (header comment; plan.h): its types, slots and relations, and the frame
+// columns PlanState and the featurizer read (-1: the column is not in the schema). `enabled` false
+// when the spec has none.
+struct PlanInput {
+        bool enabled = false;
+        int32_t plan_type = -1, option_type = -1;          // the token types
+        int32_t card_relation = -1, option_relation = -1;  // plan.card, plan_option.card
+        uint32_t age_slot = 0, own_turn_slot = 0;          // plan's numeric columns
+        uint32_t kind_col = 0, option_kind_col = 0;        // plan's and plan_option's kind (tok_cat columns)
+        int64_t kind_offset = 0, option_kind_offset = 0;   // their none ids
+        int64_t reserve_index = 0;                         // RESERVE's registry index in plan_kind
+        uint32_t margin_slot = 0;                          // menu's reserve_margin column
+        std::vector<std::string> kinds;                    // plan_kind's values
+        // The frame's tables and columns.
+        uint16_t turn_table = 0, player_table = 0, object_table = 0, keyword_table = 0, stack_table = 0,
+                 pending_table = 0, menu_table = 0, event_table = 0, card_table = 0;
+        int turn_turn = -1, turn_step = -1, turn_active_rel = -1, turn_priority_rel = -1, turn_window = -1;
+        int player_rel = -1, player_potential = -1, player_land_drops = -1;
+        int obj_handle = -1, obj_zone = -1, obj_owner_rel = -1, obj_card = -1, obj_types = -1, obj_mana_value = -1;
+        int kw_obj = -1, kw_kw = -1;
+        int menu_category = -1, menu_source = -1, menu_ab_card = -1, menu_ab_index = -1;
+        int event_kind = -1, card_before = -1, card_after = -1;
+        rmstate::Storage obj_card_storage = rmstate::Storage::U16, ab_card_storage = rmstate::Storage::U16,
+                         ab_index_storage = rmstate::Storage::U16;
+        // Engine values of the enums read: FIRST_MAIN, END_STEP, HAND, the categories PASS_PRIORITY,
+        // CAST_SPELL and ACTIVATE_ABILITY, the keyword Flash, the event GAME_START; the card_type
+        // bits of Instant and Land.
+        uint64_t step_first_main = UINT64_MAX, step_end = UINT64_MAX, zone_hand = UINT64_MAX, cat_pass = UINT64_MAX,
+                 cat_cast = UINT64_MAX, cat_activate = UINT64_MAX, kw_flash = UINT64_MAX, game_start_kind = UINT64_MAX;
+        uint64_t instant_bit = UINT64_MAX, land_bit = UINT64_MAX;
+        bool on() const { return enabled; }
 };
 
 struct FeatureSpec {
@@ -278,6 +324,7 @@ struct FeatureSpec {
         std::vector<Fold> folds;
         LedgerPlan ledger;
         HistoryPlan history;
+        PlanInput plan;
         // The object table's token type and the columns a delta reads (-1: none).
         int32_t object_type = -1;
         int object_handle = -1, object_card = -1, object_transformed = -1;

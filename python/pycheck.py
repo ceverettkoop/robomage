@@ -931,6 +931,9 @@ def _episode_fails(want):
         if got != exp:
             fails.append(f"traj: {name}: step {d}: {got[:7]} differs from the C++ reader's {exp[:7]} (or its mu, "
                          "evaluations)")
+        if "plan_step" in w and (s.plan_step, s.plan_card) != (w["plan_step"], w["plan_card"]):
+            fails.append(f"traj: {name}: step {d}: plan_step / plan_card {(s.plan_step, s.plan_card)} differ from the "
+                         f"C++ reader's {(w['plan_step'], w['plan_card'])}")
         if _decision_slices(tensors, rmtraj.TENSORS, d) != {k: s.tensors[k] for k in rmtraj.TENSORS}:
             fails.append(f"traj: {name}: step {d}: the tensors differ from the C++ reader's")
         if omni is not None:

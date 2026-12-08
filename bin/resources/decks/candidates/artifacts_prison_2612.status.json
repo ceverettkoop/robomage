@@ -1,0 +1,144 @@
+{
+ "deck": "artifacts_prison_2612",
+ "location": "candidates",
+ "source": {
+  "archetype_id": 81,
+  "deck_id": 920905,
+  "deck_url": "https://mtgtop8.com/event?d=920905&f=LE",
+  "format": "LE",
+  "meta_share": 0.7,
+  "name": "Artifacts Prison",
+  "rank": 30,
+  "scraped": "2026-12-07",
+  "section": "control",
+  "site": "mtgtop8",
+  "url": "https://mtgtop8.com/format?f=LE&meta=39",
+  "window": "Last 2 Months"
+ },
+ "stages": {
+  "capability": {
+   "detail": {
+    "clean": [
+     "Karn, Argent Defender"
+    ],
+    "mechanics": {
+     "Cards past FORGE_PIN": {
+      "cards": [
+       "The Holodeck"
+      ],
+      "findings": [
+       "script:The Holodeck"
+      ],
+      "size": "M"
+     }
+    },
+    "needs": {
+     "The Holodeck": [
+      "Cards past FORGE_PIN"
+     ]
+    },
+    "new_cards": [
+     "Karn, Argent Defender",
+     "The Holodeck"
+    ],
+    "size_points": 3
+   },
+   "inputs": {
+    "deck": "9c53d7e4489c0bef1f0c3a25b1f23467c49a207001d45ce0a6e6321a508a7321",
+    "engine": "bf5c11e9e63dfc2c0b19ab49153f56049e248738d250dcbcd5b96ace0b1fae5c",
+    "scripts": "e2d84fda88a69ee0d1793ba534f23e144707a9fbcb16144502b3144cbd5f7ef5",
+    "sizes": "afea8b660ea0f4ca457114c4122ab6bd6554643d2b02ce243c4211c95d6d80d7",
+    "tokens": "119135989ee4df0e56ae6d0bb9d3b166b4a23740745a2376cf7d77eb995b55e2",
+    "vocab": "55bfeea727fb789a2a98deac845bfff5ca1e5e69bef426e81181b703e040f438"
+   },
+   "result": "ok",
+   "summary": "2 new card(s): 1 clean, 1 need 1 mechanic(s) (3 points)",
+   "time": "2026-12-07T14:50:56"
+  },
+  "diff": {
+   "detail": {
+    "distinct": 31,
+    "in_vocab": 29,
+    "no_script": [
+     "The Holodeck"
+    ],
+    "not_in_vocab": [
+     "Karn, Argent Defender"
+    ]
+   },
+   "inputs": {
+    "deck": "9c53d7e4489c0bef1f0c3a25b1f23467c49a207001d45ce0a6e6321a508a7321",
+    "scripts": "e2d84fda88a69ee0d1793ba534f23e144707a9fbcb16144502b3144cbd5f7ef5",
+    "vocab": "55bfeea727fb789a2a98deac845bfff5ca1e5e69bef426e81181b703e040f438"
+   },
+   "result": "ok",
+   "summary": "31 cards: 29 in vocab, 2 new (1 without a script)",
+   "time": "2026-12-07T14:50:55"
+  },
+  "parse": {
+   "detail": {
+    "cards": {
+     "Karn, Argent Defender": {
+      "card": "Karn, Argent Defender",
+      "faces": [
+       "Karn, Argent Defender"
+      ],
+      "findings": [],
+      "layout": "normal",
+      "script": "cardsfolder/k/karn_argent_defender.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     }
+    },
+    "no_script": [
+     "The Holodeck"
+    ]
+   },
+   "inputs": {
+    "deck": "9c53d7e4489c0bef1f0c3a25b1f23467c49a207001d45ce0a6e6321a508a7321",
+    "engine": "bf5c11e9e63dfc2c0b19ab49153f56049e248738d250dcbcd5b96ace0b1fae5c",
+    "scripts": "e2d84fda88a69ee0d1793ba534f23e144707a9fbcb16144502b3144cbd5f7ef5",
+    "tokens": "119135989ee4df0e56ae6d0bb9d3b166b4a23740745a2376cf7d77eb995b55e2",
+    "vocab": "55bfeea727fb789a2a98deac845bfff5ca1e5e69bef426e81181b703e040f438"
+   },
+   "result": "ok",
+   "summary": "1 new card(s), 0 with findings (0 findings), 1 without a script",
+   "time": "2026-12-07T14:50:55"
+  },
+  "provision": {
+   "detail": {
+    "fetched": [
+     "Karn, Argent Defender"
+    ],
+    "on_forge_master": [
+     "The Holodeck"
+    ],
+    "tokens": [],
+    "tokens_fetched": [],
+    "tokens_missing": [],
+    "unobtainable": [
+     "The Holodeck"
+    ]
+   },
+   "inputs": {
+    "deck": "9c53d7e4489c0bef1f0c3a25b1f23467c49a207001d45ce0a6e6321a508a7321",
+    "scripts": "e2d84fda88a69ee0d1793ba534f23e144707a9fbcb16144502b3144cbd5f7ef5",
+    "vocab": "55bfeea727fb789a2a98deac845bfff5ca1e5e69bef426e81181b703e040f438"
+   },
+   "result": "ok",
+   "summary": "1 fetched, 1 not at the Forge pin (1 on master), 0 token(s) (0 fetched, 0 missing)",
+   "time": "2026-12-07T14:50:08"
+  },
+  "scrape": {
+   "detail": {
+    "deck": "9c53d7e4489c0bef1f0c3a25b1f23467c49a207001d45ce0a6e6321a508a7321"
+   },
+   "inputs": {},
+   "result": "ok",
+   "summary": "Artifacts Prison, 0.7% (control), 61 main + 15 side",
+   "time": "2026-12-07T14:49:59"
+  }
+ }
+}

@@ -4,6 +4,7 @@
 #include <cmath>
 #include <cstdio>
 
+#include "plan_view.h"
 #include "theme.h"
 #include "tool_widgets.h"
 #include "widgets.h"
@@ -17,6 +18,7 @@ static std::string pending_cost_text(const rmwork::DecisionFrame &f);
 static std::string game_text(const rmwork::DecisionFrame &f);
 static std::string turn_text(const rmwork::DecisionFrame &f);
 static void episode_fields(const rmwork::ToolData &data, std::vector<rmwork::InspectorField> *out);
+static void plan_fields(const rmwork::DecisionFrame &f, std::vector<rmwork::InspectorField> *out);
 
 static std::string number(double v, int decimals) {
     char buf[32];
@@ -195,6 +197,24 @@ static void episode_fields(const rmwork::ToolData &data, std::vector<rmwork::Ins
     out->push_back({"Teacher", teacher, false, 0});
 }
 
+// The plan step before the decision ("Reserve Brainstorm · row 1 of 3") and each seen seat's plan in
+// force, as the viewer sees them (plans.h).
+static void plan_fields(const rmwork::DecisionFrame &f, std::vector<rmwork::InspectorField> *out) {
+    const rmwork::DecisionPlanView v = rmwork::decision_plan_view(*f.match, f.index, f.view);
+    if (v.step)
+        out->push_back({"Plan step",
+            (v.step->row >= 0 && static_cast<size_t>(v.step->row) < v.step_rows.size()
+                    ? v.step_rows[static_cast<size_t>(v.step->row)]
+                    : "row " + std::to_string(v.step->row)) +
+                " \xC2\xB7 row " + std::to_string(v.step->row) + " of " + std::to_string(v.step_rows.size()),
+            false, 0});
+    for (int s = 0; s < 2; ++s) {
+        const std::string &t = v.in_force[static_cast<size_t>(s)];
+        if (!t.empty())
+            out->push_back({std::string("Plan \xC2\xB7 ") + (s == 1 ? "B" : "A"), t.substr(t.find(':') + 2), false, 0});
+    }
+}
+
 namespace rmwork {
 
 std::vector<InspectorField> inspector_fields(const ToolData &data) {
@@ -219,6 +239,7 @@ std::vector<InspectorField> inspector_fields(const ToolData &data) {
         menu.shown ? std::to_string(menu.rows.size())
                    : std::string("\xE2\x80\x94 (") + seat_name(menu.decider) + " decides)",
         false, 0});
+    plan_fields(f, &out);
     episode_fields(data, &out);
     return out;
 }
@@ -267,13 +288,19 @@ void InspectorView::draw(ToolData &data, LinkState *links) {
     }
     const MenuModel &menu = data.models().menu;
     if (!menu.shown) return;
+    const DecisionPlanView plan = decision_plan_view(*f.match, f.index, f.view);
+    if (plan.step) {
+        ImGui::Spacing();
+        draw_plan_step(plan, "##inspector_plan");
+    }
     std::vector<const featurize::PolicyEvalRecord *> recs;
     if (e)
         for (const featurize::PolicyEvalRecord &r : e->policies)
             if (r.log_pi.size() == menu.rows.size()) recs.push_back(&r);
     const bool mu = e && e->has_mu && e->mu.size() == menu.rows.size();
     ImGui::Spacing();
-    const int columns = 2 + static_cast<int>(recs.size()) + (mu ? 1 : 0);
+    const bool margins = !plan.margins.empty();
+    const int columns = 2 + static_cast<int>(recs.size()) + (mu ? 1 : 0) + (margins ? 1 : 0);
     if (begin_grid("##inspector_menu", columns, ImVec2(0, std::max(ImGui::GetContentRegionAvail().y, 80.0f)), true)) {
         ImGui::TableSetupScrollFreeze(0, 1);
         ImGui::TableSetupColumn("#", ImGuiTableColumnFlags_WidthFixed, ImGui::CalcTextSize("\xE2\x96\xBA 00").x);
@@ -286,6 +313,8 @@ void InspectorView::draw(ToolData &data, LinkState *links) {
         }
         if (mu)
             ImGui::TableSetupColumn("\xCE\xBC", ImGuiTableColumnFlags_WidthFixed, ImGui::CalcTextSize("0.000").x + 4);
+        if (margins)
+            ImGui::TableSetupColumn("Margin", ImGuiTableColumnFlags_WidthFixed, ImGui::CalcTextSize("Margin").x + 4);
         ImGui::TableHeadersRow();
         for (size_t r = 0; r < menu.rows.size(); ++r) {
             const int row = static_cast<int>(r);
@@ -312,6 +341,10 @@ void InspectorView::draw(ToolData &data, LinkState *links) {
             if (mu) {
                 ImGui::TableNextColumn();
                 ImGui::TextUnformatted(number(e->mu[r], 3).c_str());
+            }
+            if (margins) {
+                ImGui::TableNextColumn();
+                draw_margin_cell(plan, r);
             }
             ImGui::PopID();
         }

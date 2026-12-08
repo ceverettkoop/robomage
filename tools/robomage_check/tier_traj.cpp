@@ -51,8 +51,6 @@ static void check_against_frames(const Featurization &f, const TrajGame &g,
     const std::vector<rmcheck::EpisodeFile> &eps, std::vector<std::string> *fails, size_t *checked);
 static std::string step_json(const featurize::EpisodeStep &s);
 static std::string float_json(float v);
-static void python_part(const rmcheck::Options &opt, rmcheck::Report &rep, const Featurization &f,
-    const std::vector<std::pair<std::string, const rmcheck::EpisodeFile *>> &eps);
 static void report_sizes(rmcheck::Report &rep, const rmcheck::EpisodeFile &e);
 static void driver_part(const rmcheck::Options &opt, rmcheck::Report &rep);
 
@@ -322,7 +320,8 @@ static std::string step_json(const featurize::EpisodeStep &s) {
         "{\"seat\":" + std::to_string(s.seat) + ",\"game\":" + std::to_string(s.game) +
         ",\"decision\":" + std::to_string(s.decision) + ",\"sideboarding\":" + (s.sideboarding ? "true" : "false") +
         ",\"chosen\":" + std::to_string(s.chosen) + ",\"policy_version\":" + std::to_string(s.policy_version) +
-        ",\"teacher\":" + std::to_string(s.teacher) + ",\"mu\":";
+        ",\"teacher\":" + std::to_string(s.teacher) + ",\"plan_step\":" + (s.plan_step ? "true" : "false") +
+        ",\"plan_card\":" + std::to_string(s.plan_card) + ",\"mu\":";
     if (!s.has_mu) {
         out += "null";
     } else {
@@ -341,16 +340,14 @@ static std::string step_json(const featurize::EpisodeStep &s) {
     return out + "]}";
 }
 
-// python/pycheck.py --part traj reads the episodes with python/rmtraj.py: every step's scalars and μ,
-// and its tensors (and the omniscient tensors and targets) as tensors and targets files the C++
-// reader's view was written to.
-static void python_part(const rmcheck::Options &opt, rmcheck::Report &rep, const Featurization &f,
-    const std::vector<std::pair<std::string, const rmcheck::EpisodeFile *>> &eps) {
+namespace rmcheck {
+
+void traj_python_part(const Options &opt, Report &rep, const char *tier, const featurize::FeatureSpec &fspec,
+    const std::vector<std::pair<std::string, const EpisodeFile *>> &eps, const std::string &dir) {
     if (opt.python.empty()) {
-        rep.info("traj: pycheck skipped (no python3 on PATH)");
+        rep.info(std::string(tier) + ": pycheck skipped (no python3 on PATH)");
         return;
     }
-    const std::string dir = opt.out("traj");
     std::string json = "{\"episodes\":[";
     for (size_t i = 0; i < eps.size(); ++i) {
         const rmcheck::EpisodeFile &e = *eps[i].second;
@@ -364,12 +361,12 @@ static void python_part(const rmcheck::Options &opt, rmcheck::Report &rep, const
         }
         const std::string stem = rmcheck::path_join(dir, "py_" + eps[i].first);
         std::string err;
-        featurize::rmtb_write_file(stem + "_tensors.rmtb", featurize::tensors_file(f.spec, seat), &err);
+        featurize::rmtb_write_file(stem + "_tensors.rmtb", featurize::tensors_file(fspec, seat), &err);
         json += std::string(i ? "," : "") + "{\"path\":" + featurize::json_quote(e.path) +
                 ",\"tensors\":" + featurize::json_quote(stem + "_tensors.rmtb");
         if (e.ep.omniscient) {
-            featurize::rmtb_write_file(stem + "_omni.rmtb", featurize::tensors_file(f.spec, omni), &err);
-            featurize::rmtb_write_file(stem + "_targets.rmtb", featurize::targets_file(f.spec, targets), &err);
+            featurize::rmtb_write_file(stem + "_omni.rmtb", featurize::tensors_file(fspec, omni), &err);
+            featurize::rmtb_write_file(stem + "_targets.rmtb", featurize::targets_file(fspec, targets), &err);
             json += ",\"omniscient\":" + featurize::json_quote(stem + "_omni.rmtb") +
                     ",\"targets\":" + featurize::json_quote(stem + "_targets.rmtb");
         }
@@ -390,11 +387,13 @@ static void python_part(const rmcheck::Options &opt, rmcheck::Report &rep, const
     rmcheck::write_file(log, r.out);
     for (const std::string &line : rmcheck::split_lines(r.out)) {
         const std::string t = rmcheck::trim(line);
-        if (rmcheck::starts_with(t, "FAIL:")) rep.error("traj", "pycheck: " + t.substr(6));
-        if (rmcheck::starts_with(t, "OK ")) rep.info("traj: pycheck: " + t.substr(5));
+        if (rmcheck::starts_with(t, "FAIL:")) rep.error(tier, "pycheck: " + t.substr(6));
+        if (rmcheck::starts_with(t, "OK ")) rep.info(std::string(tier) + ": pycheck: " + t.substr(5));
     }
-    if (!r.ok()) rep.error("traj", "python/pycheck.py --part traj " + r.status_text() + " (see " + log + ")");
+    if (!r.ok()) rep.error(tier, "python/pycheck.py --part traj " + r.status_text() + " (see " + log + ")");
 }
+
+}  // namespace rmcheck
 
 // Bytes per decision of an episode, by array (the seat's tensors and the omniscient ones).
 static void report_sizes(rmcheck::Report &rep, const rmcheck::EpisodeFile &e) {
@@ -519,7 +518,8 @@ void tier_traj(const Options &opt, Report &rep) {
         for_python.emplace_back("bo1", &live[0][0]);
     }
     if (live[1].size() > 1) for_python.emplace_back("bo3_g2", &live[1][1]);
-    python_part(opt, rep, f, for_python);
+    traj_python_part(opt, rep, "traj", f.spec, for_python, opt.out("traj"));
+    traj_plan_part(opt, rep);
     driver_part(opt, rep);
     traj_teacher_part(opt, rep);
     rep.info("traj: " + std::to_string(episodes) + " episodes, " + std::to_string(steps) + " decisions (" +

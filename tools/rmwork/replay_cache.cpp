@@ -86,8 +86,15 @@ uint64_t fnv1a64(const std::string &data, uint64_t h) {
     return h;
 }
 
-std::string replay_cache_key(const std::string &log_bytes, const EngineIdentity &engine) {
-    const std::string id = engine.path + '\n' + std::to_string(engine.size) + '\n' + std::to_string(engine.mtime_ns);
+std::vector<std::string> replay_arguments(const RmlogInfo &log) {
+    if (log.plans.empty()) return {};
+    return {"--feature-plan"};
+}
+
+std::string replay_cache_key(
+    const std::string &log_bytes, const EngineIdentity &engine, const std::vector<std::string> &args) {
+    std::string id = engine.path + '\n' + std::to_string(engine.size) + '\n' + std::to_string(engine.mtime_ns);
+    for (const std::string &a : args) id += '\n' + a;
     return hex64(fnv1a64(log_bytes)) + "-" + hex64(fnv1a64(id));
 }
 

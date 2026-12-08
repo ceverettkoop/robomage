@@ -910,7 +910,7 @@ void selfcheck_state_decision(const std::vector<LegalAction> &actions) {
         const bool gets_menu = !is_seat(viewer) || viewer == decider;
         check_frame(viewer, frames[i], gets_menu ? actions.size() : 0);
         if (!is_seat(viewer)) continue;
-        selfcheck_featurize_seat_frame(viewer, frames[i]);
+        selfcheck_featurize_seat_frame(viewer, frames[i], viewer == decider);
         check_scramble(viewer, actions, decider, events, keep, plain, frames[i], false);
         if (sampled) check_permutation(viewer, actions, decider, events, keep, plain, frames[i]);
     }
@@ -932,7 +932,7 @@ void selfcheck_state_match_over() {
         const std::string known = with_knowledge(viewer, frame);
         check_frame(viewer, known, 0);
         if (!is_seat(viewer)) continue;
-        selfcheck_featurize_seat_frame(viewer, known);
+        selfcheck_featurize_seat_frame(viewer, known, false);
         check_scramble(viewer, {}, Zone::UNKNOWN, events, {}, frame, known, true);
     }
     std::fflush(stdout);

@@ -1,0 +1,536 @@
+{
+ "deck": "turbo_necro",
+ "location": "candidates",
+ "source": {
+  "archetype_id": 1810,
+  "deck_id": 920421,
+  "deck_url": "https://mtgtop8.com/event?d=920421&f=LE",
+  "format": "LE",
+  "meta_share": 0.5,
+  "name": "Turbo Necro",
+  "rank": 36,
+  "scraped": "2026-12-07",
+  "section": "combo",
+  "site": "mtgtop8",
+  "url": "https://mtgtop8.com/format?f=LE&meta=39",
+  "window": "Last 2 Months"
+ },
+ "stages": {
+  "capability": {
+   "detail": {
+    "clean": [
+     "Borne Upon a Wind",
+     "Elvish Spirit Guide",
+     "Manamorphose",
+     "Nature's Claim",
+     "Valakut Awakening",
+     "Vault of Whispers"
+    ],
+    "mechanics": {
+     "ability_param:Counter.UnlessPayer": {
+      "cards": [
+       "Chancellor of the Annex"
+      ],
+      "findings": [
+       "ability_param:Counter.UnlessPayer"
+      ],
+      "size": "S"
+     },
+     "ability_param:Draw.ActivationPhases": {
+      "cards": [
+       "Necrologia"
+      ],
+      "findings": [
+       "ability_param:Draw.ActivationPhases"
+      ],
+      "size": "S"
+     },
+     "ability_param:Draw.PlayerTurn": {
+      "cards": [
+       "Necrologia"
+      ],
+      "findings": [
+       "ability_param:Draw.PlayerTurn"
+      ],
+      "size": "S"
+     },
+     "ability_param:Effect.EffectOwner": {
+      "cards": [
+       "Chancellor of the Annex"
+      ],
+      "findings": [
+       "ability_param:Effect.EffectOwner"
+      ],
+      "size": "S"
+     },
+     "ability_param:LosesGame.UnlessCost": {
+      "cards": [
+       "Pact of Negation",
+       "Slaughter Pact",
+       "Summoner's Pact"
+      ],
+      "findings": [
+       "ability_param:LosesGame.UnlessCost"
+      ],
+      "size": "S"
+     },
+     "category:LosesGame": {
+      "cards": [
+       "Pact of Negation",
+       "Slaughter Pact",
+       "Summoner's Pact"
+      ],
+      "findings": [
+       "category:LosesGame"
+      ],
+      "size": "M"
+     },
+     "cost:PayLife": {
+      "cards": [
+       "Necrodominance"
+      ],
+      "findings": [
+       "cost:PayLife"
+      ],
+      "size": "S"
+     },
+     "cost:SubCounter": {
+      "cards": [
+       "Gemstone Mine"
+      ],
+      "findings": [
+       "cost:SubCounter"
+      ],
+      "size": "S"
+     },
+     "replacement:BeginPhase": {
+      "cards": [
+       "Necrodominance"
+      ],
+      "findings": [
+       "replacement:BeginPhase"
+      ],
+      "size": "M"
+     },
+     "trigger_param:OneOff": {
+      "cards": [
+       "Chancellor of the Annex"
+      ],
+      "findings": [
+       "trigger_param:OneOff"
+      ],
+      "size": "S"
+     }
+    },
+    "needs": {
+     "Chancellor of the Annex": [
+      "ability_param:Counter.UnlessPayer",
+      "ability_param:Effect.EffectOwner",
+      "trigger_param:OneOff"
+     ],
+     "Gemstone Mine": [
+      "cost:SubCounter"
+     ],
+     "Necrodominance": [
+      "cost:PayLife",
+      "replacement:BeginPhase"
+     ],
+     "Necrologia": [
+      "ability_param:Draw.ActivationPhases",
+      "ability_param:Draw.PlayerTurn"
+     ],
+     "Pact of Negation": [
+      "ability_param:LosesGame.UnlessCost",
+      "category:LosesGame"
+     ],
+     "Slaughter Pact": [
+      "ability_param:LosesGame.UnlessCost",
+      "category:LosesGame"
+     ],
+     "Summoner's Pact": [
+      "ability_param:LosesGame.UnlessCost",
+      "category:LosesGame"
+     ]
+    },
+    "new_cards": [
+     "Borne Upon a Wind",
+     "Chancellor of the Annex",
+     "Elvish Spirit Guide",
+     "Gemstone Mine",
+     "Manamorphose",
+     "Nature's Claim",
+     "Necrodominance",
+     "Necrologia",
+     "Pact of Negation",
+     "Slaughter Pact",
+     "Summoner's Pact",
+     "Valakut Awakening",
+     "Vault of Whispers"
+    ],
+    "size_points": 14
+   },
+   "inputs": {
+    "deck": "9cb28ee95075acb2a84b1c6e35a7bb83945fea79377fa9e2679948e5dc8e954f",
+    "engine": "bf5c11e9e63dfc2c0b19ab49153f56049e248738d250dcbcd5b96ace0b1fae5c",
+    "scripts": "73e89ec07ad6983c547eb63478fb627bccd07340ffdd82afa5a9f766eb493dca",
+    "sizes": "afea8b660ea0f4ca457114c4122ab6bd6554643d2b02ce243c4211c95d6d80d7",
+    "tokens": "119135989ee4df0e56ae6d0bb9d3b166b4a23740745a2376cf7d77eb995b55e2",
+    "vocab": "55bfeea727fb789a2a98deac845bfff5ca1e5e69bef426e81181b703e040f438"
+   },
+   "result": "ok",
+   "summary": "13 new card(s): 6 clean, 7 need 10 mechanic(s) (14 points)",
+   "time": "2026-12-07T14:50:56"
+  },
+  "diff": {
+   "detail": {
+    "distinct": 23,
+    "in_vocab": 10,
+    "no_script": [],
+    "not_in_vocab": [
+     "Borne Upon a Wind",
+     "Chancellor of the Annex",
+     "Elvish Spirit Guide",
+     "Gemstone Mine",
+     "Manamorphose",
+     "Nature's Claim",
+     "Necrodominance",
+     "Necrologia",
+     "Pact of Negation",
+     "Slaughter Pact",
+     "Summoner's Pact",
+     "Valakut Awakening",
+     "Vault of Whispers"
+    ]
+   },
+   "inputs": {
+    "deck": "9cb28ee95075acb2a84b1c6e35a7bb83945fea79377fa9e2679948e5dc8e954f",
+    "scripts": "73e89ec07ad6983c547eb63478fb627bccd07340ffdd82afa5a9f766eb493dca",
+    "vocab": "55bfeea727fb789a2a98deac845bfff5ca1e5e69bef426e81181b703e040f438"
+   },
+   "result": "ok",
+   "summary": "23 cards: 10 in vocab, 13 new (0 without a script)",
+   "time": "2026-12-07T14:50:56"
+  },
+  "parse": {
+   "detail": {
+    "cards": {
+     "Borne Upon a Wind": {
+      "card": "Borne Upon a Wind",
+      "faces": [
+       "Borne Upon a Wind"
+      ],
+      "findings": [],
+      "layout": "normal",
+      "script": "cardsfolder/b/borne_upon_a_wind.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     },
+     "Chancellor of the Annex": {
+      "card": "Chancellor of the Annex",
+      "faces": [
+       "Chancellor of the Annex"
+      ],
+      "findings": [
+       {
+        "detail": "Counter UnlessPayer$ TriggeredActivator",
+        "kind": "ability_param",
+        "line": "T:Mode$ SpellCast | ValidCard$ Card | ValidActivatingPlayer$ Opponent | Execute$ CounterSpellOpp | TriggerZones$ Battlefield | TriggerDescription$ Whenever an opponent casts a spell, counter it unless that player pays {1}.",
+        "name": "Counter.UnlessPayer"
+       },
+       {
+        "detail": "Counter UnlessPayer$ You",
+        "kind": "ability_param",
+        "line": "K:MayEffectFromOpeningHand:RevealCard",
+        "name": "Counter.UnlessPayer"
+       },
+       {
+        "detail": "SpellCast OneOff$ True",
+        "kind": "trigger_param",
+        "line": "K:MayEffectFromOpeningHand:RevealCard",
+        "name": "OneOff"
+       },
+       {
+        "detail": "Effect EffectOwner$ Opponent",
+        "kind": "ability_param",
+        "line": "K:MayEffectFromOpeningHand:RevealCard",
+        "name": "Effect.EffectOwner"
+       }
+      ],
+      "layout": "normal",
+      "script": "cardsfolder/c/chancellor_of_the_annex.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     },
+     "Elvish Spirit Guide": {
+      "card": "Elvish Spirit Guide",
+      "faces": [
+       "Elvish Spirit Guide"
+      ],
+      "findings": [],
+      "layout": "normal",
+      "script": "cardsfolder/e/elvish_spirit_guide.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     },
+     "Gemstone Mine": {
+      "card": "Gemstone Mine",
+      "faces": [
+       "Gemstone Mine"
+      ],
+      "findings": [
+       {
+        "detail": "Cost$ T SubCounter<1/MINING>",
+        "kind": "cost",
+        "line": "A:AB$ Mana | Cost$ T SubCounter<1/MINING> | Produced$ Any | SubAbility$ DBSac | SpellDescription$ Add one mana of any color. If there are no mining counters on CARDNAME, sacrifice it.",
+        "name": "SubCounter"
+       }
+      ],
+      "layout": "normal",
+      "script": "cardsfolder/g/gemstone_mine.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     },
+     "Manamorphose": {
+      "card": "Manamorphose",
+      "faces": [
+       "Manamorphose"
+      ],
+      "findings": [],
+      "layout": "normal",
+      "script": "cardsfolder/m/manamorphose.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     },
+     "Nature's Claim": {
+      "card": "Nature's Claim",
+      "faces": [
+       "Nature's Claim"
+      ],
+      "findings": [],
+      "layout": "normal",
+      "script": "cardsfolder/n/natures_claim.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     },
+     "Necrodominance": {
+      "card": "Necrodominance",
+      "faces": [
+       "Necrodominance"
+      ],
+      "findings": [
+       {
+        "detail": "Cost$ PayLife<X>",
+        "kind": "cost",
+        "line": "T:Mode$ Phase | Phase$ End of Turn | ValidPlayer$ You | TriggerZones$ Battlefield | Execute$ TrigDraw | TriggerDescription$ At the beginning of your end step, you may pay any amount of life. If you do, draw that many cards.",
+        "name": "PayLife"
+       },
+       {
+        "detail": "yields no replacement",
+        "kind": "replacement",
+        "line": "R:Event$ BeginPhase | ActiveZones$ Battlefield | ValidPlayer$ You | Phase$ Draw | Skip$ True | Description$ Skip your draw step.",
+        "name": "BeginPhase"
+       }
+      ],
+      "layout": "normal",
+      "script": "cardsfolder/n/necrodominance.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     },
+     "Necrologia": {
+      "card": "Necrologia",
+      "faces": [
+       "Necrologia"
+      ],
+      "findings": [
+       {
+        "detail": "Draw ActivationPhases$ End of Turn",
+        "kind": "ability_param",
+        "line": "A:SP$ Draw | Cost$ 3 B B PayLife<X> | NumCards$ X | Defined$ You | ActivationPhases$ End of Turn | PlayerTurn$ True | SpellDescription$ Draw X cards.",
+        "name": "Draw.ActivationPhases"
+       },
+       {
+        "detail": "Draw PlayerTurn$ True",
+        "kind": "ability_param",
+        "line": "A:SP$ Draw | Cost$ 3 B B PayLife<X> | NumCards$ X | Defined$ You | ActivationPhases$ End of Turn | PlayerTurn$ True | SpellDescription$ Draw X cards.",
+        "name": "Draw.PlayerTurn"
+       }
+      ],
+      "layout": "normal",
+      "script": "cardsfolder/n/necrologia.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     },
+     "Pact of Negation": {
+      "card": "Pact of Negation",
+      "faces": [
+       "Pact of Negation"
+      ],
+      "findings": [
+       {
+        "detail": "resolves as a no-op",
+        "kind": "category",
+        "line": "A:SP$ Counter | TargetType$ Spell | TgtPrompt$ Select target spell | ValidTgts$ Card | SubAbility$ DBDelTrig | SpellDescription$ Counter target spell. At the beginning of your next upkeep, pay {3}{U}{U}. If you don't, you lose the game.",
+        "name": "LosesGame"
+       },
+       {
+        "detail": "UnlessCost$ 3 U U is not offered",
+        "kind": "ability_param",
+        "line": "A:SP$ Counter | TargetType$ Spell | TgtPrompt$ Select target spell | ValidTgts$ Card | SubAbility$ DBDelTrig | SpellDescription$ Counter target spell. At the beginning of your next upkeep, pay {3}{U}{U}. If you don't, you lose the game.",
+        "name": "LosesGame.UnlessCost"
+       }
+      ],
+      "layout": "normal",
+      "script": "cardsfolder/p/pact_of_negation.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     },
+     "Slaughter Pact": {
+      "card": "Slaughter Pact",
+      "faces": [
+       "Slaughter Pact"
+      ],
+      "findings": [
+       {
+        "detail": "resolves as a no-op",
+        "kind": "category",
+        "line": "A:SP$ Destroy | ValidTgts$ Creature.nonBlack | TgtPrompt$ Select target nonblack creature | SubAbility$ DBDelTrig | SpellDescription$ Destroy target nonblack creature. At the beginning of your next upkeep, pay {2}{B}. If you don't, you lose the game.",
+        "name": "LosesGame"
+       },
+       {
+        "detail": "UnlessCost$ 2 B is not offered",
+        "kind": "ability_param",
+        "line": "A:SP$ Destroy | ValidTgts$ Creature.nonBlack | TgtPrompt$ Select target nonblack creature | SubAbility$ DBDelTrig | SpellDescription$ Destroy target nonblack creature. At the beginning of your next upkeep, pay {2}{B}. If you don't, you lose the game.",
+        "name": "LosesGame.UnlessCost"
+       }
+      ],
+      "layout": "normal",
+      "script": "cardsfolder/s/slaughter_pact.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     },
+     "Summoner's Pact": {
+      "card": "Summoner's Pact",
+      "faces": [
+       "Summoner's Pact"
+      ],
+      "findings": [
+       {
+        "detail": "resolves as a no-op",
+        "kind": "category",
+        "line": "A:SP$ ChangeZone | Origin$ Library | Destination$ Hand | ChangeType$ Creature.Green+YouOwn | ChangeNum$ 1 | SubAbility$ DBDelTrig | SpellDescription$ Search your library for a green creature card, reveal it, put it into your hand, then shuffle. At the beginning of your next upkeep, pay {2}{G}{G}. If you don't, you lose the game.",
+        "name": "LosesGame"
+       },
+       {
+        "detail": "UnlessCost$ 2 G G is not offered",
+        "kind": "ability_param",
+        "line": "A:SP$ ChangeZone | Origin$ Library | Destination$ Hand | ChangeType$ Creature.Green+YouOwn | ChangeNum$ 1 | SubAbility$ DBDelTrig | SpellDescription$ Search your library for a green creature card, reveal it, put it into your hand, then shuffle. At the beginning of your next upkeep, pay {2}{G}{G}. If you don't, you lose the game.",
+        "name": "LosesGame.UnlessCost"
+       }
+      ],
+      "layout": "normal",
+      "script": "cardsfolder/s/summoners_pact.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     },
+     "Valakut Awakening": {
+      "card": "Valakut Awakening",
+      "faces": [
+       "Valakut Awakening",
+       "Valakut Stoneforge"
+      ],
+      "findings": [],
+      "layout": "modal",
+      "script": "cardsfolder/v/valakut_awakening_valakut_stoneforge.txt",
+      "tokens": [],
+      "vocab": [
+       -1,
+       -1
+      ]
+     },
+     "Vault of Whispers": {
+      "card": "Vault of Whispers",
+      "faces": [
+       "Vault of Whispers"
+      ],
+      "findings": [],
+      "layout": "normal",
+      "script": "cardsfolder/v/vault_of_whispers.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     }
+    },
+    "no_script": []
+   },
+   "inputs": {
+    "deck": "9cb28ee95075acb2a84b1c6e35a7bb83945fea79377fa9e2679948e5dc8e954f",
+    "engine": "bf5c11e9e63dfc2c0b19ab49153f56049e248738d250dcbcd5b96ace0b1fae5c",
+    "scripts": "73e89ec07ad6983c547eb63478fb627bccd07340ffdd82afa5a9f766eb493dca",
+    "tokens": "119135989ee4df0e56ae6d0bb9d3b166b4a23740745a2376cf7d77eb995b55e2",
+    "vocab": "55bfeea727fb789a2a98deac845bfff5ca1e5e69bef426e81181b703e040f438"
+   },
+   "result": "ok",
+   "summary": "13 new card(s), 7 with findings (15 findings), 0 without a script",
+   "time": "2026-12-07T14:50:56"
+  },
+  "provision": {
+   "detail": {
+    "fetched": [
+     "Borne Upon a Wind",
+     "Gemstone Mine",
+     "Nature's Claim",
+     "Necrodominance",
+     "Necrologia",
+     "Slaughter Pact",
+     "Valakut Awakening",
+     "Vault of Whispers"
+    ],
+    "on_forge_master": [],
+    "tokens": [],
+    "tokens_fetched": [],
+    "tokens_missing": [],
+    "unobtainable": []
+   },
+   "inputs": {
+    "deck": "9cb28ee95075acb2a84b1c6e35a7bb83945fea79377fa9e2679948e5dc8e954f",
+    "scripts": "73e89ec07ad6983c547eb63478fb627bccd07340ffdd82afa5a9f766eb493dca",
+    "vocab": "55bfeea727fb789a2a98deac845bfff5ca1e5e69bef426e81181b703e040f438"
+   },
+   "result": "ok",
+   "summary": "8 fetched, 0 not at the Forge pin (0 on master), 0 token(s) (0 fetched, 0 missing)",
+   "time": "2026-12-07T14:50:53"
+  },
+  "scrape": {
+   "detail": {
+    "deck": "9cb28ee95075acb2a84b1c6e35a7bb83945fea79377fa9e2679948e5dc8e954f"
+   },
+   "inputs": {},
+   "result": "ok",
+   "summary": "Turbo Necro, 0.5% (combo), 60 main + 15 side",
+   "time": "2026-12-07T14:49:59"
+  }
+ }
+}

@@ -8,8 +8,8 @@
 
 namespace rmcheck {
 
-// The vocab tier: the engine's --check-decks over the playable decks (the top-level, league/ and
-// heldout/ decks), the text generator's tokenizer against its golden ids (embed.h), the layout
+// The vocab tier: the engine's --check-decks over the playable decks (the top-level decks and the
+// pool league/), the text generator's tokenizer against its golden ids (embed.h), the layout
 // registry (registry_check.h), the parse report over the vocab and the candidates' onboarding
 // status (parse_report_check.h).
 void tier_vocab(const Options &opt, Report &rep) {

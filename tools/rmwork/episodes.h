@@ -17,7 +17,10 @@
 // unless absolute), which is tried first when an episode is opened on its own.
 //
 // Joining: each step's (game, sideboarding, decision) key finds the match's decision of that key;
-// the step's seat must be the decision's deciding seat and its reply the log's.
+// the step's seat must be the decision's deciding seat and its reply the log's. A plan step (a
+// version 4 episode, docs/trajectory_format.md) shares its decision's key but is no engine decision:
+// it is counted and kept in Match::plans.episode_steps, which build_match_plans (plans.h) merges with
+// the log's PLAN annotations.
 
 namespace rmwork {
 
@@ -33,6 +36,7 @@ std::string log_for_episode(const std::string &episode_path, const std::string &
 struct JoinReport {
         size_t steps = 0;   // steps in the episode
         size_t joined = 0;  // joined to a decision with the same seat and reply
+        size_t plan_steps = 0;  // plan steps (kept for the plans, not joined to a decision)
         std::vector<std::string> problems;
 };
 

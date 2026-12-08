@@ -82,6 +82,35 @@ class Spec:
             for r in d["relation_types"]:
                 if r["table"] == self.history["card_type"] and r["column"] == "event":
                     self.hist_card_rel = r["id"]
+        # The plan input (docs/featurizer.md §3.8; absent unless the spec was built with it): the
+        # plan and plan-option token types, in that order.
+        self.plan = d.get("plan")
+        self.plan_types = ()
+        if self.plan:
+            self.plan_types = (self.type_ids[self.plan["plan_type"]], self.type_ids[self.plan["option_type"]])
+
+    def plan_positions(self):
+        """The learned positions the plan input's inputs occupy (docs/featurizer.md §3.8), every one
+        found by name from the spec: ``types`` (the plan and plan-option type ids), ``relations``
+        (their relation type ids: plan.card, plan_option.card), ``categorical`` (the categorical ids
+        of their categorical slots, [first, end) ranges), ``numeric`` (the G columns of their numeric
+        blocks and of the menu's ``reserve_margin`` slot). ValueError for a spec without the plan
+        input."""
+        if not self.plan:
+            raise ValueError("the spec has no plan input (tables exported without rmfeat --plan)")
+        out = {"types": list(self.plan_types), "relations": [], "categorical": [], "numeric": []}
+        for t in self.token_types:
+            if t["id"] in self.plan_types:
+                out["relations"] += list(t.get("relations", []))
+                out["categorical"] += [(c["offset"], c["offset"] + c["size"]) for c in t.get("categorical", [])]
+                out["numeric"] += list(range(t["num_at"], t["num_at"] + t["num_capacity"]))
+        m = self.plan["margin"]
+        menu = self.type_by_id[self.type_ids[m["type"]]]
+        slot = [s for s in menu["numeric"] if s["name"] == m["slot"]]
+        if len(slot) != 1:
+            raise ValueError("the spec's %s type has no single %s slot" % (m["type"], m["slot"]))
+        out["numeric"].append(menu["num_at"] + slot[0]["at"])
+        return out
 
     def dims(self):
         """The handshake's `dims` (docs/inference_protocol.md §3)."""

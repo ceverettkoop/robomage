@@ -12,7 +12,8 @@ override may set only known keys, with the default's type (an int where a float 
 accepted; a list's items are not typed beyond being scalars or lists). ``LIVE`` names the keys
 ``rmtrain set`` may change on a running run; the others are read once at start (a resumed run reads
 its resolved ``config.json``, so ``start --set`` changes them for the resumed run), but for ``FIXED``,
-the keys fixed when the run is created (``run.feature_history``), which a resume refuses to change.
+the keys fixed when the run is created (``run.feature_history``, ``model.pointer_links``,
+``model.plan_input``), which a resume refuses to change.
 """
 
 import copy
@@ -21,10 +22,12 @@ import os
 import re
 import tomllib
 
+from ..designation import held_out
 from .latest import NAME as LATEST
 
 # The default league.decks: the eleven league decks, named, not read from decks/league/, so a deck
-# onboarded there later joins a run only through its league.decks (docs/rmtrain.md §1.1).
+# onboarded there later joins a run only through its league.decks (docs/rmtrain.md §1.1); defaults()
+# leaves out any the designation manifest holds out.
 LEAGUE = ["bug", "burn", "death_and_taxes", "eldrazi_aggro", "lands_top8", "maverick", "reanimator", "ur_tempo",
           "uw_control", "wrb_energy", "wubg_doomsday"]
 EVAL_PAIRS = [["ur_tempo", "burn"], ["bug", "death_and_taxes"], ["uw_control", "wrb_energy"],
@@ -50,7 +53,8 @@ SPEC = {
         ("torch_threads", 2, "the GPU process's torch CPU threads"),
         ("status_every_s", 2.0, "how often status.json is rewritten"),
         ("start_from", "", "a BC checkpoint (model.save_checkpoint, e.g. another run's ckpt/bc-final.pt): the run "
-         "starts at B3, R-NaD seeded from it (B0–B2 skipped; the model's config is the checkpoint's)"),
+         "starts at B3, R-NaD seeded from it (B0–B2 skipped; the model's config is the checkpoint's but for "
+         "model.id_dropout, omniscient_critic, critic_layers, pointer_links and plan_input, the run's)"),
         ("feature_history", 0, "the recent-event history tokens (docs/featurizer.md §3.7), at most N events (0: off): "
          "the tables' spec (rmfeat --history) and every engine the run starts (--feature-history: the actors' "
          "trajectories and nn: / nn:remote: agents, evaluations, the ladder, the exploiter, rmtrain bench). Fixed "
@@ -61,8 +65,9 @@ SPEC = {
          "(false: the run never writes it; smoke runs and tests)"),
     ],
     "league": [
-        ("decks", list(LEAGUE), "deck stems under bin/resources/decks/league/ (never heldout/); a deck is added to a "
-         "run with `rmtrain add-decks` (docs/rmtrain.md §1.1)"),
+        ("decks", list(LEAGUE), "deck stems of the pool bin/resources/decks/league/, never one the designation "
+         "manifest decks/designation.json holds out; a deck is added to a run with `rmtrain add-decks` (docs/rmtrain.md "
+         "§1.1). Default: LEAGUE's eleven, less any held out"),
         ("pairs", [], "[[deck_a, deck_b, weight], ...] over exactly league.decks; empty: every pair of decks, weight 1"),
         ("format", "bo3", "bo3 or bo1"),
         ("knowledge", "expert", "both seats' knowledge level (off, expert)"),
@@ -103,6 +108,17 @@ SPEC = {
         ("aux_heads", True, "hidden-information heads"),
         ("omniscient_critic", False, "the omniscient critic (an A/B experiment)"),
         ("critic_layers", 2, "the omniscient critic's depth"),
+        ("pointer_links", False, "the pointer head also reads each menu row's menu.source object and the decision's "
+         "pending.source object (their final token states; rmlearn/model.py PointerHead). Fixed when the run is "
+         "created; on over a run.start_from checkpoint without it, R-NaD starts from that network widened with "
+         "zero link weights (the same policy)"),
+        ("plan_input", False, "the plan input (docs/featurizer.md §3.8, docs/plan_input_plan.md): the tables' spec "
+         "(rmfeat --plan), every engine the run starts (--feature-plan: the actors' nn: agents take a plan step at "
+         "each plan point, evaluations, the ladder, the exploiter, rmtrain bench) and the network (a key bias per "
+         "plan type, rmlearn/model.py Encoder). Fixed when the run is created; on over a run.start_from checkpoint "
+         "without it, R-NaD starts from that network widened (model.widen_plan_input: the plan input's weights "
+         "zero, its key bias closed: the same policy at every engine decision, uniform at a plan step; "
+         "docs/rmtrain.md §1.4)"),
     ],
     "replay": [
         ("max_decisions", 4_000_000, "the window's decisions"),
@@ -183,16 +199,20 @@ SPEC = {
         ("forward_tokens", 65536, "the most padded tokens (rows × tokens) of one forward of a chunk"),
         ("attention_budget", 1 << 26, "the most attention cells (rows × padded tokens², per head and layer) of one "
          "forward of a chunk; a chunk whose forwards hold more together checkpoints them"),
-        ("checkpoint_tokens", 1 << 17, "a chunk whose forwards hold more padded tokens together checkpoints them: "
+        ("checkpoint_tokens", 200000, "a chunk whose forwards hold more padded tokens together checkpoints them: "
          "each forward's activations recomputed in the backward, one forward at a time (the same gradients, one "
-         "more forward; a chunk of 1024 decisions of ~150 tokens peaks at ~7.6 GiB without, ~2.8 GiB with)"),
+         "more forward; a chunk of 1024 decisions of ~150 tokens peaks at ~7.6 GiB without, ~2.8 GiB with); the "
+         "default is above a full chunk of 32 games × 32 steps (~199k measured), lower (e.g. 131072) trades step "
+         "time for GPU memory (live)"),
         ("precision", "fp16", "fp32, fp16 or bf16"),
         ("reg_eps", 0.1, "π_0,reg's smoothing ε (live)"),
         ("reg_eps_sideboarding", 0.25, "π_0,reg's smoothing ε at sideboarding steps; about 0 with a sideboarding "
          "teacher (actors.teacher_tier hard+sb: exploration belongs to the actors) (live)"),
         ("stale_reg", "recompute", "recompute or drop"),
-        ("finetune_threshold", 0.03, "B5's threshold"),
-        ("finetune_discretization", 16, "B5's discretisation"),
+        ("finetune_threshold", 0.0, "B5's threshold on the policy the learner's v-trace merges (0: none, the "
+         "default: the projection is off in training; the reference's is 0.03)"),
+        ("finetune_discretization", 0, "B5's discretisation of that policy, in steps (0: none, the default; the "
+         "reference's is 16 here, 32 in DeepNash)"),
         ("push_every", 50, "learner steps between pushes of the current policy to the server (live)"),
         ("report_every", 10, "learner steps per metrics line"),
         ("value_after_every", 10, "learner steps between the value diagnostic's after-update forwards (0: never) "
@@ -294,8 +314,8 @@ LIVE = {
     "b2.rounds_min", "b2.rounds_max", "b2.decisions_per_round", "b2.min_steps_per_round", "b2.min_improvement",
     "rnad.eta", "rnad.learning_rate", "rnad.entropy_schedule_sizes", "rnad.entropy_schedule_repeats",
     "rnad.reg_eps", "rnad.reg_eps_sideboarding", "rnad.push_every", "rnad.report_every", "rnad.games_per_step",
-    "rnad.value_after_every", "rnad.max_policy_lag", "rnad.fresh_order", "actors.export_every_s",
-    "actors.export_every_steps", "actors.local_count", "b4.iterations", "b4.max_learner_steps", "b4.nn_options", "b5.max_learner_steps",
+    "rnad.value_after_every", "rnad.max_policy_lag", "rnad.fresh_order", "rnad.checkpoint_tokens",
+    "actors.export_every_s", "actors.export_every_steps", "actors.local_count", "b4.iterations", "b4.max_learner_steps", "b4.nn_options", "b5.max_learner_steps",
     "actors.count", "eval.matches", "eval.ladder", "eval.ladder_matches", "eval.actors", "eval.every_minutes",
     "eval.per_iteration", "eval.also_sampled", "eval.sprt_max_games", "eval.exploiter_every_minutes",
     "eval.exploiter_minutes", "checkpoint.every_minutes", "sb_explore.p_start", "sb_explore.p_end",
@@ -304,18 +324,33 @@ LIVE = {
 }
 
 # Keys fixed when the run is created: a resume (``start --set``) may not change them.
-FIXED = {"run.feature_history"}
+FIXED = {"run.feature_history", "model.pointer_links", "model.plan_input"}
 
 # Live keys the GPU process applies (the others are the orchestrator's).
 GPU_LIVE = {"bc.lr", "bc.report_every", "bc.eval_every", "rnad.eta", "rnad.learning_rate",
             "rnad.entropy_schedule_sizes", "rnad.entropy_schedule_repeats", "rnad.reg_eps",
             "rnad.reg_eps_sideboarding", "rnad.push_every", "rnad.report_every", "rnad.games_per_step",
-            "rnad.value_after_every", "rnad.max_policy_lag", "rnad.fresh_order", "actors.export_every_s",
-            "actors.export_every_steps", "replay.max_decision_tokens"}
+            "rnad.value_after_every", "rnad.max_policy_lag", "rnad.fresh_order", "rnad.checkpoint_tokens",
+            "actors.export_every_s", "actors.export_every_steps", "replay.max_decision_tokens"}
 
 
 def defaults():
-    return {sec: {k: copy.deepcopy(v) for k, v, _ in keys} for sec, keys in SPEC.items()}
+    cfg = {sec: {k: copy.deepcopy(v) for k, v, _ in keys} for sec, keys in SPEC.items()}
+    held = held_decks(cfg)
+    cfg["league"]["decks"] = [d for d in cfg["league"]["decks"] if d not in held]
+    return cfg
+
+
+def bin_dir_of(cfg):
+    """The config's run.bin_dir, absolute (a relative one is relative to the repository)."""
+    from .rundir import REPO_ROOT
+    b = cfg["run"]["bin_dir"]
+    return b if os.path.isabs(b) else os.path.join(REPO_ROOT, b)
+
+
+def held_decks(cfg):
+    """The held-out deck stems of the config's engine directory (``designation.held_out``)."""
+    return held_out(bin_dir_of(cfg))
 
 
 def load_file(path):
@@ -458,8 +493,9 @@ def validate(cfg):
              "league.pairs entries are [deck_a, deck_b] or [deck_a, deck_b, weight], not %r" % (p,))
     need(not lg["pairs"] or len(lg["decks"]) >= 1, "league.pairs needs decks")
     need(lg["pairs"] or len(lg["decks"]) >= 2, "league.decks needs two decks (or league.pairs)")
-    held = [d for d in lg["decks"] + [x for p in lg["pairs"] for x in p[:2]] if d.startswith("heldout/")]
-    need(not held, "league: %s is held out (decks/heldout/: never trained on)" % (held[0] if held else ""))
+    held_out_decks = held_decks(cfg)
+    held = [d for d in lg["decks"] + [x for p in lg["pairs"] for x in p[:2]] if d in held_out_decks]
+    need(not held, "league: %s is held out (decks/designation.json: never trained on)" % (held[0] if held else ""))
     if lg["pairs"]:
         paired = {x for p in lg["pairs"] for x in p[:2]}
         need(not paired - set(lg["decks"]), "league.pairs names %s, not in league.decks"
@@ -556,16 +592,22 @@ def feature_history(cfg):
     return int(cfg["run"].get("feature_history", 0))
 
 
+def plan_input(cfg):
+    """Whether the run has the plan input (model.plan_input)."""
+    return bool(cfg["model"].get("plan_input", False))
+
+
 def engine_feature_args(cfg):
-    """The engine flags every engine process of the run takes: ``--feature-history N`` when on."""
+    """The engine flags every engine process of the run takes: ``--feature-history N`` and
+    ``--feature-plan`` when on."""
     n = feature_history(cfg)
-    return ["--feature-history", str(n)] if n > 0 else []
+    return (["--feature-history", str(n)] if n > 0 else []) + (["--feature-plan"] if plan_input(cfg) else [])
 
 
 def rmfeat_feature_args(cfg):
-    """The rmfeat flags of the run's tables export: ``--history N`` when on."""
+    """The rmfeat flags of the run's tables export: ``--history N`` and ``--plan`` when on."""
     n = feature_history(cfg)
-    return ["--history", str(n)] if n > 0 else []
+    return (["--history", str(n)] if n > 0 else []) + (["--plan"] if plan_input(cfg) else [])
 
 
 def parse_live(key, text):

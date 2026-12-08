@@ -1,0 +1,295 @@
+{
+ "deck": "bug_midrange",
+ "location": "candidates",
+ "source": {
+  "archetype_id": 86,
+  "deck_id": 920828,
+  "deck_url": "https://mtgtop8.com/event?d=920828&f=LE",
+  "format": "LE",
+  "meta_share": 0.2,
+  "name": "BUG Midrange",
+  "rank": 48,
+  "scraped": "2026-12-07",
+  "section": "aggro",
+  "site": "mtgtop8",
+  "url": "https://mtgtop8.com/format?f=LE&meta=39",
+  "window": "Last 2 Months"
+ },
+ "stages": {
+  "capability": {
+   "detail": {
+    "clean": [
+     "Elvish Spirit Guide",
+     "Seal of Removal",
+     "Swan Song"
+    ],
+    "mechanics": {
+     "Cards past FORGE_PIN": {
+      "cards": [
+       "Nog, Ambitious Cadet"
+      ],
+      "findings": [
+       "script:Nog, Ambitious Cadet"
+      ],
+      "size": "M"
+     },
+     "ability_param:DestroyAll.RememberDestroyed": {
+      "cards": [
+       "Zero Point Ballad"
+      ],
+      "findings": [
+       "ability_param:DestroyAll.RememberDestroyed"
+      ],
+      "size": "S"
+     },
+     "ability_param:Fight.Defined": {
+      "cards": [
+       "Apex Altisaur"
+      ],
+      "findings": [
+       "ability_param:Fight.Defined"
+      ],
+      "size": "S"
+     },
+     "category:Fight": {
+      "cards": [
+       "Apex Altisaur"
+      ],
+      "findings": [
+       "category:Fight"
+      ],
+      "size": "M"
+     },
+     "trigger_mode:DamageDoneOnce": {
+      "cards": [
+       "Apex Altisaur"
+      ],
+      "findings": [
+       "trigger_mode:DamageDoneOnce"
+      ],
+      "size": "M"
+     }
+    },
+    "needs": {
+     "Apex Altisaur": [
+      "ability_param:Fight.Defined",
+      "category:Fight",
+      "trigger_mode:DamageDoneOnce"
+     ],
+     "Nog, Ambitious Cadet": [
+      "Cards past FORGE_PIN"
+     ],
+     "Zero Point Ballad": [
+      "ability_param:DestroyAll.RememberDestroyed"
+     ]
+    },
+    "new_cards": [
+     "Apex Altisaur",
+     "Elvish Spirit Guide",
+     "Nog, Ambitious Cadet",
+     "Seal of Removal",
+     "Swan Song",
+     "Zero Point Ballad"
+    ],
+    "size_points": 11
+   },
+   "inputs": {
+    "deck": "757150bea2ce5cdd349df712dc9573b5ef8efb3a8281a94030ab9c279f9f345e",
+    "engine": "bf5c11e9e63dfc2c0b19ab49153f56049e248738d250dcbcd5b96ace0b1fae5c",
+    "scripts": "98629a7b592ba51b94e7e48eb8ad039b65f35dd00a704145977e225f0bbb4d2b",
+    "sizes": "afea8b660ea0f4ca457114c4122ab6bd6554643d2b02ce243c4211c95d6d80d7",
+    "tokens": "119135989ee4df0e56ae6d0bb9d3b166b4a23740745a2376cf7d77eb995b55e2",
+    "vocab": "55bfeea727fb789a2a98deac845bfff5ca1e5e69bef426e81181b703e040f438"
+   },
+   "result": "ok",
+   "summary": "6 new card(s): 3 clean, 3 need 5 mechanic(s) (11 points)",
+   "time": "2026-12-07T14:50:56"
+  },
+  "diff": {
+   "detail": {
+    "distinct": 34,
+    "in_vocab": 28,
+    "no_script": [
+     "Nog, Ambitious Cadet"
+    ],
+    "not_in_vocab": [
+     "Apex Altisaur",
+     "Elvish Spirit Guide",
+     "Seal of Removal",
+     "Swan Song",
+     "Zero Point Ballad"
+    ]
+   },
+   "inputs": {
+    "deck": "757150bea2ce5cdd349df712dc9573b5ef8efb3a8281a94030ab9c279f9f345e",
+    "scripts": "98629a7b592ba51b94e7e48eb8ad039b65f35dd00a704145977e225f0bbb4d2b",
+    "vocab": "55bfeea727fb789a2a98deac845bfff5ca1e5e69bef426e81181b703e040f438"
+   },
+   "result": "ok",
+   "summary": "34 cards: 28 in vocab, 6 new (1 without a script)",
+   "time": "2026-12-07T14:50:55"
+  },
+  "parse": {
+   "detail": {
+    "cards": {
+     "Apex Altisaur": {
+      "card": "Apex Altisaur",
+      "faces": [
+       "Apex Altisaur"
+      ],
+      "findings": [
+       {
+        "detail": "resolves as a no-op",
+        "kind": "category",
+        "line": "T:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ TrigFight | TriggerDescription$ When CARDNAME enters, it fights up to one target creature you don't control.",
+        "name": "Fight"
+       },
+       {
+        "detail": "resolves as a no-op",
+        "kind": "category",
+        "line": "T:Mode$ DamageDoneOnce | Execute$ TrigFight2 | ValidTarget$ Card.Self | TriggerZones$ Battlefield | TriggerDescription$ Enrage — Whenever CARDNAME is dealt damage, it fights up to one target creature you don't control.",
+        "name": "Fight"
+       },
+       {
+        "detail": "Fight Defined$ TriggeredTargetLKICopy",
+        "kind": "ability_param",
+        "line": "T:Mode$ DamageDoneOnce | Execute$ TrigFight2 | ValidTarget$ Card.Self | TriggerZones$ Battlefield | TriggerDescription$ Enrage — Whenever CARDNAME is dealt damage, it fights up to one target creature you don't control.",
+        "name": "Fight.Defined"
+       },
+       {
+        "detail": "no event binding: the trigger is dropped",
+        "kind": "trigger_mode",
+        "line": "T:Mode$ DamageDoneOnce | Execute$ TrigFight2 | ValidTarget$ Card.Self | TriggerZones$ Battlefield | TriggerDescription$ Enrage — Whenever CARDNAME is dealt damage, it fights up to one target creature you don't control.",
+        "name": "DamageDoneOnce"
+       }
+      ],
+      "layout": "normal",
+      "script": "cardsfolder/a/apex_altisaur.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     },
+     "Elvish Spirit Guide": {
+      "card": "Elvish Spirit Guide",
+      "faces": [
+       "Elvish Spirit Guide"
+      ],
+      "findings": [],
+      "layout": "normal",
+      "script": "cardsfolder/e/elvish_spirit_guide.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     },
+     "Seal of Removal": {
+      "card": "Seal of Removal",
+      "faces": [
+       "Seal of Removal"
+      ],
+      "findings": [],
+      "layout": "normal",
+      "script": "cardsfolder/s/seal_of_removal.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     },
+     "Swan Song": {
+      "card": "Swan Song",
+      "faces": [
+       "Swan Song"
+      ],
+      "findings": [],
+      "layout": "normal",
+      "script": "cardsfolder/s/swan_song.txt",
+      "tokens": [
+       {
+        "present": true,
+        "script": "u_2_2_bird_flying"
+       }
+      ],
+      "vocab": [
+       -1
+      ]
+     },
+     "Zero Point Ballad": {
+      "card": "Zero Point Ballad",
+      "faces": [
+       "Zero Point Ballad"
+      ],
+      "findings": [
+       {
+        "detail": "DestroyAll RememberDestroyed$ True",
+        "kind": "ability_param",
+        "line": "A:SP$ DestroyAll | ValidCards$ Creature.toughnessLEX | RememberDestroyed$ True | SubAbility$ DBLoseLife | SpellDescription$ Destroy all creatures with toughness X or less. You lose X life. If X is 6 or more, return a creature card put into a graveyard this way to the battlefield under your control.",
+        "name": "DestroyAll.RememberDestroyed"
+       }
+      ],
+      "layout": "normal",
+      "script": "cardsfolder/z/zero_point_ballad.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     }
+    },
+    "no_script": [
+     "Nog, Ambitious Cadet"
+    ]
+   },
+   "inputs": {
+    "deck": "757150bea2ce5cdd349df712dc9573b5ef8efb3a8281a94030ab9c279f9f345e",
+    "engine": "bf5c11e9e63dfc2c0b19ab49153f56049e248738d250dcbcd5b96ace0b1fae5c",
+    "scripts": "98629a7b592ba51b94e7e48eb8ad039b65f35dd00a704145977e225f0bbb4d2b",
+    "tokens": "119135989ee4df0e56ae6d0bb9d3b166b4a23740745a2376cf7d77eb995b55e2",
+    "vocab": "55bfeea727fb789a2a98deac845bfff5ca1e5e69bef426e81181b703e040f438"
+   },
+   "result": "ok",
+   "summary": "5 new card(s), 2 with findings (5 findings), 1 without a script",
+   "time": "2026-12-07T14:50:55"
+  },
+  "provision": {
+   "detail": {
+    "fetched": [
+     "Apex Altisaur",
+     "Elvish Spirit Guide",
+     "Seal of Removal",
+     "Swan Song",
+     "Zero Point Ballad"
+    ],
+    "on_forge_master": [
+     "Nog, Ambitious Cadet"
+    ],
+    "tokens": [
+     "u_2_2_bird_flying"
+    ],
+    "tokens_fetched": [
+     "u_2_2_bird_flying"
+    ],
+    "tokens_missing": [],
+    "unobtainable": [
+     "Nog, Ambitious Cadet"
+    ]
+   },
+   "inputs": {
+    "deck": "757150bea2ce5cdd349df712dc9573b5ef8efb3a8281a94030ab9c279f9f345e",
+    "scripts": "98629a7b592ba51b94e7e48eb8ad039b65f35dd00a704145977e225f0bbb4d2b",
+    "vocab": "55bfeea727fb789a2a98deac845bfff5ca1e5e69bef426e81181b703e040f438"
+   },
+   "result": "ok",
+   "summary": "5 fetched, 1 not at the Forge pin (1 on master), 1 token(s) (1 fetched, 0 missing)",
+   "time": "2026-12-07T14:50:12"
+  },
+  "scrape": {
+   "detail": {
+    "deck": "757150bea2ce5cdd349df712dc9573b5ef8efb3a8281a94030ab9c279f9f345e"
+   },
+   "inputs": {},
+   "result": "ok",
+   "summary": "BUG Midrange, 0.2% (aggro), 60 main + 15 side",
+   "time": "2026-12-07T14:49:59"
+  }
+ }
+}

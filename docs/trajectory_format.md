@@ -51,7 +51,9 @@ The options are output only: not recorded in the decision log, honored under `--
   run's levels (each episode records them).
 - **The decision log carries no μ.** It holds one integer per decision, so μ, the policy versions
   and the evaluations exist only in the live run's episodes; a replay's have μ absent (for
-  behaviour cloning the reply is the label).
+  behaviour cloning the reply is the label). Under `--feature-plan` it also holds each plan step's
+  row as a `PLAN` annotation (`docs/game_running.md`), so a `--replay --feature-plan` writes the
+  same plan steps (§1.2).
 
 **Which decisions.** Every decision the engine asks of a recorded seat, in order: a decision the
 engine takes itself (a menu with one row: a lone pass, a single legal target, …;
@@ -110,6 +112,26 @@ match's stream.
   when its input ends at the end of the run, ends the run with a fatal error naming the seat. There
   is no default label.
 
+### 1.2 Plan steps (`--feature-plan`)
+
+Under `--feature-plan` (the plan input, `docs/featurizer.md` §3.8) the spec has the plan types and
+every episode is **version 4** (§3.1); without it the file is version 3, byte for byte as before.
+A seat decided by an `nn:` agent (in process or `nn:remote:`, with no `--play` / `--actions`
+script) takes a **plan step** at each of its plan points: before the decision, the plan step's
+tensors (`featurize_plan_step`: the seat's frame with `plan_option` tokens in place of the menu,
+row 0 "no plan", row k the k-th candidate) are evaluated by the same policy and a row drawn with the
+agent's options (temperature, `thresh=`, `disc=`, `argmax`) on its generator; a reserve row puts
+that plan in force for the seat's later decisions. The plan step is recorded as **a step of its
+own, just before its decision's**, with the same seat and decision key and `plan_step` 1:
+`chosen` is its row, `mu`, `policy_version` and `eval_*` the agent's over its rows, `teacher` −1,
+its tensors the plan step's (`act_tok` the `plan_option` tokens, §3.3) and, under
+`--trajectory-omniscient`, its omniscient part and targets those of its decision (the omniscient
+frame has no plan). Every step's `plan_card` is the token index of the reserved card's object when
+a plan is in force in its tensors (the `plan` token's `plan.card` relation), −1 otherwise (a plan
+step's is always −1: the plan it chooses is not yet in force). Other agents make no plan; their
+steps are version 4 steps with `plan_step` 0. Plan steps are not engine decisions: `game_decisions`
+does not count them, `decisions` does.
+
 ## 2. Episodes
 
 An episode is **one game with the sideboarding phase before it.** A sideboarding frame's `game` is
@@ -144,10 +166,11 @@ In this order; integers unless marked as strings.
 
 | Attr | Meaning |
 |---|---|
-| `episode_version` | 3 |
+| `episode_version` | 3; 4 under `--feature-plan` (§1.2) |
 | `layout_hash` (string) | the spec's `layout_hash` (16 hex digits, `docs/featurizer.md` §6.1): the layout the tensors are in, the same whatever cards or entries were appended to it |
 | `F`, `C`, `K`, `Q` | the spec's widths of `tok_num`, `tok_cat`, `tok_card`, `tok_ability` (the layout registry's) |
 | `menu_type` | the spec's token type of `menu` rows (`act_tok` is rebuilt from it, §3.3) |
+| `plan_option_type` | version 4 only: the spec's token type of `plan_option` rows (a plan step's `act_tok`) |
 | `omniscient` | 1 when the omniscient arrays are present |
 | `format` (string) | `bo1` or `bo3` |
 | `game` | the game's index in the match, 0-based (the state format's `header.game`; every step's `game`) |
@@ -184,6 +207,8 @@ In this order; integers unless marked as strings.
 | `has_mu` | u8 | `[D]` | 1 when the decider gave a behaviour distribution |
 | `policy_version` | i64 | `[D]` | the version of the policy μ came from; −1 without μ (0 for an unversioned model and the random agent) |
 | `teacher` | i32 | `[D]` | the teacher's label (a menu row, §1.1); −1 none |
+| `plan_step` | u8 | `[D]` | version 4 only: 1 for a plan step (§1.2) |
+| `plan_card` | i32 | `[D]` | version 4 only: the token index (within the step) of the reserved card's object when a plan is in force, −1 none |
 | `menu_offsets` | i64 | `[D + 1]` | menu rows per step (`A` = the step's `act_tok` length) |
 | `tok_offsets`, `rel_offsets` | i64 | `[D + 1]` | tokens and relations per step |
 | `tok_type` | u8 | `[ΣN]` | each token's type |
@@ -221,7 +246,8 @@ The tensors of `docs/featurizer.md` §3 for step `d`, exactly (the gate checks e
    per-token widths `type_widths[tok_type]` and their cumulative sums give every value's row and
    column.)
 4. `rel = rel[rel_offsets[d]:rel_offsets[d+1]]`.
-5. `act_tok` = the indices `i` with `tok_type[i] == menu_type`, in order (menu row `a` is the `a`-th);
+5. `act_tok` = the indices `i` with `tok_type[i] == menu_type` (in a version 4 file: or
+   `plan_option_type`; a step holds tokens of one of the two), in order (menu row `a` is the `a`-th);
    its length is the step's menu size. `tok_mask` and `act_mask` are all ones.
 
 A numpy reader: `np.frombuffer(buf, dtype, count, offset=12 + meta_length + array_offset)` per
@@ -237,6 +263,8 @@ itself (encoded and decoded once per recorded decision) and no agent receives it
 rule of `docs/featurizer.md` §3.5).
 
 ## 4. Readers
+
+Every reader accepts versions 3 and 4 (a version 3 step reads as `plan_step` 0, `plan_card` −1).
 
 - C++: `featurize::read_episode` (`src/featurize/episode.h`) expands every step into
   `featurize::Tensors` (and the omniscient tensors and `Targets`).

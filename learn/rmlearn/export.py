@@ -56,9 +56,27 @@ def example_inputs(policy, b=2, n=16, r=24, a=8, seed=0):
     rel_mask[:, r - 4:] = False
     act_mask = torch.ones(b, a, dtype=torch.bool)
     act_mask[:, a - 2:] = False
-    return (torch.randint(0, T, (b, n), generator=g), torch.randn(b, n, F, generator=g),
-            torch.randint(0, cat_size, (b, n, C), generator=g), tok_card, tok_ability, tok_mask, rel, rel_mask,
-            torch.randint(0, n - 3, (b, a), generator=g), act_mask)
+    tok_type = torch.randint(0, T, (b, n), generator=g)
+    tok_num = torch.randn(b, n, F, generator=g)
+    tok_cat = torch.randint(0, cat_size, (b, n, C), generator=g)
+    act_tok = torch.randint(0, n - 3, (b, a), generator=g)
+    if policy.pointer.links:
+        _link_relations(rel, act_tok, n - 3, policy.pointer.row_rel, policy.pointer.ctx_rel)
+    return (tok_type, tok_num, tok_cat, tok_card, tok_ability, tok_mask, rel, rel_mask, act_tok, act_mask)
+
+
+def _link_relations(rel, act_tok, n_real: int, row_rel: int, ctx_rel: int):
+    """Sets real relations of `rel` [B, R, 3] (in place) to the pointer links' types, so a trace takes
+    their path: the first menu row's ``menu.source`` and the second's (distinct tokens; the rest have
+    none), and the decision's ``pending.source``, each to a real token (< `n_real`)."""
+    b = rel.shape[0]
+    for i in range(b):
+        rows = [int(act_tok[i, 0])]
+        if int(act_tok[i, 1]) != rows[0]:
+            rows.append(int(act_tok[i, 1]))
+        for j, t in enumerate(rows):
+            rel[i, j] = torch.tensor([t, (t + 1 + i + j) % n_real, row_rel])
+        rel[i, 2] = torch.tensor([(i + 5) % n_real, (i + 2) % n_real, ctx_rel])
 
 
 def dynamic_shapes():

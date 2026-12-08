@@ -1,0 +1,405 @@
+{
+ "deck": "weenie_white",
+ "location": "candidates",
+ "source": {
+  "archetype_id": 97,
+  "deck_id": 916844,
+  "deck_url": "https://mtgtop8.com/event?d=916844&f=LE",
+  "format": "LE",
+  "meta_share": 0.1,
+  "name": "Weenie White",
+  "rank": 54,
+  "scraped": "2026-12-07",
+  "section": "aggro",
+  "site": "mtgtop8",
+  "url": "https://mtgtop8.com/format?f=LE&meta=39",
+  "window": "Last 2 Months"
+ },
+ "stages": {
+  "capability": {
+   "detail": {
+    "clean": [
+     "World Map",
+     "Zuran Orb"
+    ],
+    "mechanics": {
+     "Agatha's Soul Cauldron": {
+      "cards": [
+       "Spirit of the Labyrinth"
+      ],
+      "findings": [
+       "static_param:ValidPlayer"
+      ],
+      "size": "L"
+     },
+     "cost:SubCounter": {
+      "cards": [
+       "Walking Ballista"
+      ],
+      "findings": [
+       "cost:SubCounter"
+      ],
+      "size": "S"
+     },
+     "keyword:Affinity": {
+      "cards": [
+       "Banish to Another Universe"
+      ],
+      "findings": [
+       "keyword:Affinity"
+      ],
+      "size": "M"
+     },
+     "keyword:Sneak": {
+      "cards": [
+       "Leonardo, Cutting Edge"
+      ],
+      "findings": [
+       "keyword:Sneak"
+      ],
+      "size": "M"
+     },
+     "static_mode:CantDraw": {
+      "cards": [
+       "Spirit of the Labyrinth"
+      ],
+      "findings": [
+       "static_mode:CantDraw"
+      ],
+      "size": "M"
+     },
+     "static_param:DrawLimit": {
+      "cards": [
+       "Spirit of the Labyrinth"
+      ],
+      "findings": [
+       "static_param:DrawLimit"
+      ],
+      "size": "S"
+     },
+     "svar_expr:Count$Party": {
+      "cards": [
+       "The Destined White Mage"
+      ],
+      "findings": [
+       "svar_expr:Count$Party"
+      ],
+      "size": "S"
+     },
+     "svar_expr:Count$SearchedLibrary.Opponent": {
+      "cards": [
+       "Archive Trap"
+      ],
+      "findings": [
+       "svar_expr:Count$SearchedLibrary.Opponent"
+      ],
+      "size": "S"
+     },
+     "trigger_mode:LifeGained": {
+      "cards": [
+       "Leonardo, Cutting Edge",
+       "The Destined White Mage"
+      ],
+      "findings": [
+       "trigger_mode:LifeGained"
+      ],
+      "size": "M"
+     }
+    },
+    "needs": {
+     "Archive Trap": [
+      "svar_expr:Count$SearchedLibrary.Opponent"
+     ],
+     "Banish to Another Universe": [
+      "keyword:Affinity"
+     ],
+     "Leonardo, Cutting Edge": [
+      "keyword:Sneak",
+      "trigger_mode:LifeGained"
+     ],
+     "Spirit of the Labyrinth": [
+      "Agatha's Soul Cauldron",
+      "static_mode:CantDraw",
+      "static_param:DrawLimit"
+     ],
+     "The Destined White Mage": [
+      "svar_expr:Count$Party",
+      "trigger_mode:LifeGained"
+     ],
+     "Walking Ballista": [
+      "cost:SubCounter"
+     ]
+    },
+    "new_cards": [
+     "Archive Trap",
+     "Banish to Another Universe",
+     "Leonardo, Cutting Edge",
+     "Spirit of the Labyrinth",
+     "The Destined White Mage",
+     "Walking Ballista",
+     "World Map",
+     "Zuran Orb"
+    ],
+    "size_points": 24
+   },
+   "inputs": {
+    "deck": "00c0e85f94ac7a2ee48a2882dc6d7a44270e3d1b851f44b2cc3001626f933dba",
+    "engine": "bf5c11e9e63dfc2c0b19ab49153f56049e248738d250dcbcd5b96ace0b1fae5c",
+    "scripts": "2d6efb2cc6b0a00324dd477685fc50608c974dba25d8bfec938295432fdacbac",
+    "sizes": "afea8b660ea0f4ca457114c4122ab6bd6554643d2b02ce243c4211c95d6d80d7",
+    "tokens": "119135989ee4df0e56ae6d0bb9d3b166b4a23740745a2376cf7d77eb995b55e2",
+    "vocab": "55bfeea727fb789a2a98deac845bfff5ca1e5e69bef426e81181b703e040f438"
+   },
+   "result": "ok",
+   "summary": "8 new card(s): 2 clean, 6 need 9 mechanic(s) (24 points)",
+   "time": "2026-12-07T14:50:56"
+  },
+  "diff": {
+   "detail": {
+    "distinct": 28,
+    "in_vocab": 20,
+    "no_script": [],
+    "not_in_vocab": [
+     "Archive Trap",
+     "Banish to Another Universe",
+     "Leonardo, Cutting Edge",
+     "Spirit of the Labyrinth",
+     "The Destined White Mage",
+     "Walking Ballista",
+     "World Map",
+     "Zuran Orb"
+    ]
+   },
+   "inputs": {
+    "deck": "00c0e85f94ac7a2ee48a2882dc6d7a44270e3d1b851f44b2cc3001626f933dba",
+    "scripts": "2d6efb2cc6b0a00324dd477685fc50608c974dba25d8bfec938295432fdacbac",
+    "vocab": "55bfeea727fb789a2a98deac845bfff5ca1e5e69bef426e81181b703e040f438"
+   },
+   "result": "ok",
+   "summary": "28 cards: 20 in vocab, 8 new (0 without a script)",
+   "time": "2026-12-07T14:50:56"
+  },
+  "parse": {
+   "detail": {
+    "cards": {
+     "Archive Trap": {
+      "card": "Archive Trap",
+      "faces": [
+       "Archive Trap"
+      ],
+      "findings": [
+       {
+        "detail": "TrapTrigger = Count$SearchedLibrary.Opponent",
+        "kind": "svar_expr",
+        "line": "SVar:TrapTrigger:Count$SearchedLibrary.Opponent",
+        "name": "Count$SearchedLibrary.Opponent"
+       }
+      ],
+      "layout": "normal",
+      "script": "cardsfolder/a/archive_trap.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     },
+     "Banish to Another Universe": {
+      "card": "Banish to Another Universe",
+      "faces": [
+       "Banish to Another Universe"
+      ],
+      "findings": [
+       {
+        "detail": "Affinity:Historic: only Affinity:Artifact reduces a cost",
+        "kind": "keyword",
+        "line": "K:Affinity:Historic",
+        "name": "Affinity"
+       }
+      ],
+      "layout": "normal",
+      "script": "cardsfolder/b/banish_to_another_universe.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     },
+     "Leonardo, Cutting Edge": {
+      "card": "Leonardo, Cutting Edge",
+      "faces": [
+       "Leonardo, Cutting Edge"
+      ],
+      "findings": [
+       {
+        "detail": "no event binding: the trigger is dropped",
+        "kind": "trigger_mode",
+        "line": "T:Mode$ LifeGained | ValidPlayer$ You | TriggerZones$ Battlefield | Execute$ TrigPutCounter | TriggerDescription$ Whenever you gain life, put a +1/+1 counter on NICKNAME.",
+        "name": "LifeGained"
+       },
+       {
+        "detail": "Sneak:W",
+        "kind": "keyword",
+        "line": "K:Sneak:W",
+        "name": "Sneak"
+       }
+      ],
+      "layout": "normal",
+      "script": "cardsfolder/l/leonardo_cutting_edge.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     },
+     "Spirit of the Labyrinth": {
+      "card": "Spirit of the Labyrinth",
+      "faces": [
+       "Spirit of the Labyrinth"
+      ],
+      "findings": [
+       {
+        "detail": "CantDraw ValidPlayer$ Player",
+        "kind": "static_param",
+        "line": "S:Mode$ CantDraw | ValidPlayer$ Player | DrawLimit$ 1 | Description$ Each player can't draw more than one card each turn.",
+        "name": "ValidPlayer"
+       },
+       {
+        "detail": "CantDraw DrawLimit$ 1",
+        "kind": "static_param",
+        "line": "S:Mode$ CantDraw | ValidPlayer$ Player | DrawLimit$ 1 | Description$ Each player can't draw more than one card each turn.",
+        "name": "DrawLimit"
+       },
+       {
+        "detail": "the engine applies no such static",
+        "kind": "static_mode",
+        "line": "S:Mode$ CantDraw | ValidPlayer$ Player | DrawLimit$ 1 | Description$ Each player can't draw more than one card each turn.",
+        "name": "CantDraw"
+       }
+      ],
+      "layout": "normal",
+      "script": "cardsfolder/s/spirit_of_the_labyrinth.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     },
+     "The Destined White Mage": {
+      "card": "The Destined White Mage",
+      "faces": [
+       "The Destined White Mage"
+      ],
+      "findings": [
+       {
+        "detail": "no event binding: the trigger is dropped",
+        "kind": "trigger_mode",
+        "line": "T:Mode$ LifeGained | ValidPlayer$ You | TriggerZones$ Battlefield | Execute$ TrigPutCounter | TriggerDescription$ Whenever you gain life, put a +1/+1 counter on target creature you control. If you have a full party, put three +1/+1 counters on that creature instead.",
+        "name": "LifeGained"
+       },
+       {
+        "detail": "Y = Count$Party",
+        "kind": "svar_expr",
+        "line": "SVar:Y:Count$Party",
+        "name": "Count$Party"
+       }
+      ],
+      "layout": "normal",
+      "script": "cardsfolder/t/the_destined_white_mage.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     },
+     "Walking Ballista": {
+      "card": "Walking Ballista",
+      "faces": [
+       "Walking Ballista"
+      ],
+      "findings": [
+       {
+        "detail": "Cost$ SubCounter<1/P1P1>",
+        "kind": "cost",
+        "line": "A:AB$ DealDamage | AILogic$ Triskelion | Cost$ SubCounter<1/P1P1> | ValidTgts$ Any | NumDmg$ 1 | SpellDescription$ It deals 1 damage to any target.",
+        "name": "SubCounter"
+       }
+      ],
+      "layout": "normal",
+      "script": "cardsfolder/w/walking_ballista.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     },
+     "World Map": {
+      "card": "World Map",
+      "faces": [
+       "World Map"
+      ],
+      "findings": [],
+      "layout": "normal",
+      "script": "cardsfolder/w/world_map.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     },
+     "Zuran Orb": {
+      "card": "Zuran Orb",
+      "faces": [
+       "Zuran Orb"
+      ],
+      "findings": [],
+      "layout": "normal",
+      "script": "cardsfolder/z/zuran_orb.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     }
+    },
+    "no_script": []
+   },
+   "inputs": {
+    "deck": "00c0e85f94ac7a2ee48a2882dc6d7a44270e3d1b851f44b2cc3001626f933dba",
+    "engine": "bf5c11e9e63dfc2c0b19ab49153f56049e248738d250dcbcd5b96ace0b1fae5c",
+    "scripts": "2d6efb2cc6b0a00324dd477685fc50608c974dba25d8bfec938295432fdacbac",
+    "tokens": "119135989ee4df0e56ae6d0bb9d3b166b4a23740745a2376cf7d77eb995b55e2",
+    "vocab": "55bfeea727fb789a2a98deac845bfff5ca1e5e69bef426e81181b703e040f438"
+   },
+   "result": "ok",
+   "summary": "8 new card(s), 6 with findings (10 findings), 0 without a script",
+   "time": "2026-12-07T14:50:56"
+  },
+  "provision": {
+   "detail": {
+    "fetched": [
+     "Archive Trap",
+     "Banish to Another Universe",
+     "Leonardo, Cutting Edge",
+     "Spirit of the Labyrinth",
+     "The Destined White Mage",
+     "World Map",
+     "Zuran Orb"
+    ],
+    "on_forge_master": [],
+    "tokens": [],
+    "tokens_fetched": [],
+    "tokens_missing": [],
+    "unobtainable": []
+   },
+   "inputs": {
+    "deck": "00c0e85f94ac7a2ee48a2882dc6d7a44270e3d1b851f44b2cc3001626f933dba",
+    "scripts": "2d6efb2cc6b0a00324dd477685fc50608c974dba25d8bfec938295432fdacbac",
+    "vocab": "55bfeea727fb789a2a98deac845bfff5ca1e5e69bef426e81181b703e040f438"
+   },
+   "result": "ok",
+   "summary": "7 fetched, 0 not at the Forge pin (0 on master), 0 token(s) (0 fetched, 0 missing)",
+   "time": "2026-12-07T14:50:54"
+  },
+  "scrape": {
+   "detail": {
+    "deck": "00c0e85f94ac7a2ee48a2882dc6d7a44270e3d1b851f44b2cc3001626f933dba"
+   },
+   "inputs": {},
+   "result": "ok",
+   "summary": "Weenie White, 0.1% (aggro), 60 main + 15 side",
+   "time": "2026-12-07T14:49:59"
+  }
+ }
+}

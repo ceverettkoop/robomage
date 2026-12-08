@@ -39,9 +39,8 @@ size_t Report::error_count() const {
 
 std::vector<std::string> playable_decks(const Options &opt) {
     std::vector<std::string> out;
-    for (const char *dir : {"league", "heldout"})
-        for (const std::string &name : list_dir(path_join(opt.decks_dir(), dir), ".dk"))
-            out.push_back(std::string(dir) + "/" + name.substr(0, name.size() - 3));
+    for (const std::string &name : list_dir(path_join(opt.decks_dir(), "league"), ".dk"))
+        out.push_back("league/" + name.substr(0, name.size() - 3));
     return out;
 }
 

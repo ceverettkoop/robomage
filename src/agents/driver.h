@@ -74,5 +74,8 @@ void agents_auto_decision(const LegalAction &taken);
 // trajectory writer's record (with the teacher's label, read here when a taught seat's reply was
 // not needed earlier).
 void agents_end_decision(int choice, int reply);
+// A game ended (report_game_end, before its result line): under --feature-plan each seat's plan
+// still in force ends there, dropped (narrated, and tallied for the actor).
+void agents_game_end();
 
 #endif /* AGENTS_DRIVER_H */

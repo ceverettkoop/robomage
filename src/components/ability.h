@@ -762,6 +762,10 @@ struct AbilityDef {
 
     std::vector<std::string> charm_choice_descriptions;  // SpellDescription$ for each choice
     int charm_num = 1;  // CharmNum$ — how many modes to pick (default 1)
+    // CharmNum$ given as an expression (Molten Collapse: Count$Compare Y GE1.2.1, two modes if you
+    // descended this turn, else one), evaluated as the modes are chosen (charm_max_picks); "" for
+    // a literal CharmNum$, which is charm_num.
+    std::string charm_num_expr;
     // MinCharmNum$ — "choose one or more" (CR 700.2): the fewest modes to pick, CharmNum$ then
     // the most; -1 when absent (exactly CharmNum$ modes).
     int charm_min_num = -1;

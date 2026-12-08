@@ -79,6 +79,7 @@ class SPRTConfig:
     engine: str = None              # robomage_nn (default bin/release/robomage_nn)
     bin_dir: str = BIN_DIR
     feature_history: int = 0        # the engine's --feature-history (the exports' spec: docs/featurizer.md §3.7)
+    feature_plan: bool = False      # the engine's --feature-plan (the exports' spec: docs/featurizer.md §3.8)
 
     def to_dict(self):
         d = asdict(self)
@@ -147,7 +148,8 @@ def run_sprt(policy, opponent, cfg=None, out_dir="sprt", log=print, on_game=None
                              teacher_seed=cfg.seed)
     policy_spec = sched["entries"][0]["agent_a"]
     opponent_spec = sched["entries"][0]["agent_b"]
-    extra = ["--feature-history", str(cfg.feature_history)] if cfg.feature_history > 0 else []
+    extra = (["--feature-history", str(cfg.feature_history)] if cfg.feature_history > 0 else []) + \
+        (["--feature-plan"] if cfg.feature_plan else [])
     pool = MT.ActorPool(sched, out_dir, cfg.actors, cfg.engine, cfg.bin_dir, cfg.seed, extra_args=extra)
     test = SPRT(cfg.p0, cfg.p1, cfg.alpha, cfg.beta, cfg.min_games)
     records = []
@@ -232,6 +234,7 @@ def add_common_args(ap):
     ap.add_argument("--timeout", type=float, default=0.0, help="wall-clock cap, seconds")
     ap.add_argument("--engine", help="robomage_nn (default bin/release/robomage_nn)")
     ap.add_argument("--feature-history", type=int, default=0, help="the exports' recent-event history cap")
+    ap.add_argument("--feature-plan", action="store_true", help="the exports' plan input (the engine's --feature-plan)")
 
 
 def config_from_args(a, **extra):
@@ -242,7 +245,8 @@ def config_from_args(a, **extra):
     return SPRTConfig(actors=a.actors, pairs=MT.parse_pairs(a.pairs), weights=weights, format=a.format,
                       policy_options=a.policy_options, opponent_options=a.opponent_options, seed=a.seed,
                       knowledge=a.knowledge, max_game_decisions=a.max_game_decisions, timeout_s=a.timeout,
-                      engine=a.engine, feature_history=a.feature_history, **extra)
+                      engine=a.engine, feature_history=a.feature_history,
+                      feature_plan=a.feature_plan, **extra)
 
 
 def main(argv=None):

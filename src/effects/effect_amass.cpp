@@ -78,7 +78,11 @@ HandlerResult amass(Ability &ab, std::shared_ptr<Orderer> orderer, FrameCtx &ctx
 bool parse_amass(AbilityDef &ab, const std::string &key, const std::string &value) {
     if (ab.category != "Amass") return false;
     if (key == "Type") { effect_params<AmassParams>(ab).subtype = value; return true; }
-    if (key == "Num")  { ab.amount = static_cast<size_t>(std::stoi(value)); return true; }
+    if (key == "Num") {
+        int n = 0;
+        if (script_int(value, n, key)) ab.amount = static_cast<size_t>(n);
+        return true;
+    }
     return false;
 }
 

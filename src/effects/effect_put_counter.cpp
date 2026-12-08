@@ -10,9 +10,11 @@
 #include "../components/player.h"
 #include "../ecs/coordinator.h"
 #include "../ecs/events.h"
+#include "../parse.h"
 #include "../queries/activation.h"
 #include "../queries/counters.h"
 #include "../queries/players.h"
+#include "../str_util.h"
 #include "../svar_eval.h"
 #include "../queries/affected.h"
 
@@ -122,10 +124,7 @@ bool parse_put_counter(AbilityDef &ab, const std::string &key, const std::string
         // of the Skies: CounterNum$ X, X = Count$xPaid) — stash the raw token; the parser
         // resolves it through the SVar map into a runtime Count$ expression on count_expr.
         auto &cp = effect_params<CounterParams>(ab);
-        if (!value.empty() && (std::isdigit(static_cast<unsigned char>(value[0])) || value[0] == '-'))
-            cp.count = std::stoi(value);
-        else
-            cp.count_expr = value;
+        if (!parse_int_literal(value, cp.count)) cp.count_expr = value;
         return true;
     }
     if (key == "CounterType2") {
@@ -134,7 +133,7 @@ bool parse_put_counter(AbilityDef &ab, const std::string &key, const std::string
         if (cp.count2 == 0) cp.count2 = 1;  // default to 1 like CounterNum
         return true;
     }
-    if (key == "CounterNum2") { effect_params<CounterParams>(ab).count2 = std::stoi(value); return true; }
+    if (key == "CounterNum2") { script_int(value, effect_params<CounterParams>(ab).count2, key); return true; }
     if (key == "Monstrosity") {
         // Monstrosity$ N (CR 701.37): "Monstrosity N" = if this permanent isn't monstrous, put
         // N +1/+1 counters on it and it becomes monstrous. Modeled as a self-targeting +1/+1
@@ -142,7 +141,7 @@ bool parse_put_counter(AbilityDef &ab, const std::string &key, const std::string
         // resolution and installs the "activate only while not monstrous" gate (CR 701.37a).
         auto &cp = effect_params<CounterParams>(ab);
         cp.type = "P1P1";
-        cp.count = std::stoi(value);
+        script_int(value, cp.count, key);
         ab.is_monstrosity = true;
         ab.activation_rules.push_back(ActivationRule::only_if(activation_condition_named("NotMonstrous")));
         return true;

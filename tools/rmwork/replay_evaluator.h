@@ -44,7 +44,8 @@
 //
 // Failures fail the job they happen in, never the evaluator: no socket at the configured path
 // (`no_server`), the inputs not loading, a refused handshake (a policy not served, a spec hash or
-// tables mismatch), the server going away or a failing request (the connection is dropped and the
+// tables mismatch; frames are featurized with the plain spec, without plans, so a policy on the plan
+// input's spec is refused by its spec hash and the error says so), the server going away or a failing request (the connection is dropped and the
 // next job connects again), a frame that does not decode or featurize. Cancelling a job drops its
 // items not yet sent; a request in flight finishes and its results are still handed back.
 

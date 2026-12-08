@@ -591,11 +591,10 @@ static bool all_digits(const std::string &s, size_t from) {
 }
 
 static bool parse_cmc_literal(const std::string &token, Qualifier &q) {
-    if (token.size() <= 5 || !all_digits(token, 5)) return false;
+    if (token.size() <= 5 || !all_digits(token, 5) || !parse_int_literal(token.substr(5), q.number)) return false;
     q.op_text = token.substr(3, 2);
     q.op = svar_op_of(q.op_text);
     q.text = token.substr(5);
-    q.number = std::stoi(q.text);
     return true;
 }
 
@@ -620,10 +619,9 @@ static bool parse_pt_vs_x(const std::string &token, Qualifier &q) {
 static bool parse_pt_literal(const std::string &token, Qualifier &q) {
     q.of_power = token.rfind("power", 0) == 0;
     const std::string rest = token.substr(q.of_power ? 5 : 9);
-    if (rest.size() < 3 || !all_digits(rest, 2)) return false;
+    if (rest.size() < 3 || !all_digits(rest, 2) || !parse_int_literal(rest.substr(2), q.number)) return false;
     q.op_text = rest.substr(0, 2);
     q.op = svar_op_of(q.op_text);
-    q.number = std::stoi(rest.substr(2));
     return true;
 }
 
@@ -632,10 +630,9 @@ static bool parse_counters(const std::string &token, Qualifier &q) {
     const size_t sep = rest.find('_', 2);
     if (rest.size() < 4 || sep == std::string::npos || sep == 2) return false;
     const std::string num = rest.substr(2, sep - 2);
-    if (!all_digits(num, 0)) return false;
+    if (!all_digits(num, 0) || !parse_int_literal(num, q.number)) return false;
     q.op_text = rest.substr(0, 2);
     q.op = svar_op_of(q.op_text);
-    q.number = std::stoi(num);
     q.text = rest.substr(sep + 1);
     return true;
 }
@@ -706,9 +703,7 @@ static bool parse_in_zone(const std::string &token, Qualifier &q) {
 }
 
 static bool parse_mana_cost(const std::string &token, Qualifier &q) {
-    if (token.size() <= 8 || !all_digits(token, 8)) return false;
-    q.number = std::stoi(token.substr(8));
-    return true;
+    return token.size() > 8 && all_digits(token, 8) && parse_int_literal(token.substr(8), q.number);
 }
 
 // Notes it and leaves the token to the rows after it.

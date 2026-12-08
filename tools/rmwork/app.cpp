@@ -764,9 +764,10 @@ std::string App::load_phase(double *fraction) const {
     return phase;
 }
 
-void App::set_load_target(int decision, int view) {
+void App::set_load_target(int decision, int view, int plan_step) {
     target_decision_ = decision;
     target_view_ = view;
+    target_plan_step_ = plan_step;
 }
 
 std::string App::replay_engine() const {
@@ -786,13 +787,13 @@ void App::install(LoadOutcome *o) {
     load_notes_ = o->notes;
     if (o->status == LoadOutcome::Status::CANCELLED) {
         status("Opening cancelled");
-        target_decision_ = target_view_ = -1;
+        target_decision_ = target_view_ = target_plan_step_ = -1;
         return;
     }
     if (o->status == LoadOutcome::Status::FAILED) {
         status(o->title);
         report_error(o->title, o->message, o->detail);
-        target_decision_ = target_view_ = -1;
+        target_decision_ = target_view_ = target_plan_step_ = -1;
         return;
     }
     Match &m = *o->match;
@@ -806,10 +807,17 @@ void App::install(LoadOutcome *o) {
     if (!m.episode_files.empty())
         msg += "; " + std::to_string(m.episode_files.size()) + " episode" + (m.episode_files.size() == 1 ? "" : "s") +
                ", " + std::to_string(m.episode_steps.size()) + " decisions joined";
-    const size_t cursor = target_decision_ >= 0 ? static_cast<size_t>(target_decision_) : 0;
+    if (m.plans.built)
+        msg += "; " + std::to_string(m.plans.steps.size()) + " plan steps, " + std::to_string(m.plans.plans.size()) +
+               " plans";
+    else if (m.plans.present)
+        msg += "; plans not read: " + m.plans.error;
+    size_t cursor = target_decision_ >= 0 ? static_cast<size_t>(target_decision_) : 0;
+    if (target_plan_step_ >= 0 && static_cast<size_t>(target_plan_step_) < m.plans.steps.size())
+        cursor = m.plans.steps[static_cast<size_t>(target_plan_step_)].decision;
     replay_.set_match(std::move(o->match), cursor);
     if (target_view_ >= 0) replay_.set_view(target_view_);
-    target_decision_ = target_view_ = -1;
+    target_decision_ = target_view_ = target_plan_step_ = -1;
     status(msg);
     if (!o->title.empty()) report_error(o->title, o->message, o->detail);
     reevaluate_on_open();

@@ -30,7 +30,11 @@ and the evaluators (sprt groups and an SPRT evaluation stopping its actors when
 the test decides, the exploiter's spec, the split of a request into separate evaluations, the
 ladder record and ratings), the end-of-run benchmark (its policy set, summary, sideboarding report
 and ``--opponent``), ``run.feature_history`` (not live, fixed at creation, its flags, the start
-check against the tables' history, the actors' argv, the benchmark's default), and ``runs/latest``
+check against the tables' history, the actors' argv, the benchmark's default), ``model.pointer_links``
+(not live, fixed at creation, the GPU process seeding R-NaD widened from a checkpoint without the
+links, a resumed learner or BC model of the other setting refused), ``model.plan_input`` (not live,
+fixed at creation, its flags, the start check against the tables' spec, the benchmark's default, the
+plan window and the benchmark's plan tally), and ``runs/latest``
 (the writer, the export jobs under ``run.latest``, the rebuild after a retable, the reserved name).
 
 **The smoke** (``--smoke``; needs ``bin/release/robomage_nn`` and ``rmfeat``, the learner's venv and
@@ -43,7 +47,10 @@ then run to its end (B5, done); per-iteration SPRT evaluations and one exploiter
 --evaluators exploiter``) run on the way, and the ladder's ratings land in ``state.json``.
 ``--feature-history N`` runs it with ``run.feature_history`` N (its episodes carry history tokens),
 then a short run with it from a checkpoint without history (``--start-from``, else a d 64 network
-built here). Prints per-phase timings and ``RMTRAIN-SMOKE: ok``.
+built here). ``--smoke --plan-input`` runs only a short run with ``model.plan_input`` from a checkpoint
+without it (``--start-from``, else a d 64 network built here; the GPU process widens it): B4's learner
+steps, the actors' plan steps, the metrics' plan block, status.json's plans, the pointer head's keep
+weight (0 in the seed, in the final state), an export of the plan spec and ``rmtrain bench``'s plans. Prints per-phase timings and ``RMTRAIN-SMOKE: ok``.
 """
 
 import os
@@ -232,6 +239,12 @@ def check_orchestrator(tmp):
         check(not r.get("ok") and "not settable" in r["error"], "fake run: set refuses a non-live key")
         r = req(cmd="set", key="actors.count", value="-3")
         check(not r.get("ok") and "actors.count" in r["error"], "fake run: set refuses an invalid value")
+        r = req(cmd="set", key="rnad.checkpoint_tokens", value="131072")
+        check(r.get("ok") and r["value"] == 131072 and r["old"] == 200000 and
+              RD.read_json(run.config)["rnad"]["checkpoint_tokens"] == 131072, "fake run: set rnad.checkpoint_tokens")
+        r = req(cmd="set", key="rnad.checkpoint_tokens", value="0")
+        check(not r.get("ok") and "checkpoint_tokens" in r["error"] and o.cfg["rnad"]["checkpoint_tokens"] == 131072,
+              "fake run: set refuses a non-positive rnad.checkpoint_tokens")
         r = req(cmd="phase", what="hold")
         check(r.get("ok") and r["hold"], "fake run: phase hold")
         r = req(cmd="phase", what="status")
@@ -248,7 +261,7 @@ def check_orchestrator(tmp):
         r = req(cmd="stop")
         check(r.get("ok") and o.stopping, "fake run: stop")
         mets = RD.read_jsonl(run.metrics)
-        check([m["event"] for m in mets] == ["pause", "resume", "set", "hold", "release"],
+        check([m["event"] for m in mets] == ["pause", "resume", "set", "set", "hold", "release"],
               "fake run: the steering events in metrics.jsonl (%s)" % [m["event"] for m in mets])
     finally:
         stop.set()
@@ -664,6 +677,19 @@ def check_attention_budget(tmp):
           all(len(r) == 1 or B.attention_cells(len(r), xg["tok_type"].shape[1]) <= cfg.attention_budget
               for r, xg, _ in gs) and RL._checkpointed(gs, RL.RNaDConfig(checkpoint_tokens=1)) and
           not RL._checkpointed(gs, RL.RNaDConfig()), "rnad: forwards within the budget; the checkpoint test")
+    # rnad.checkpoint_tokens: the config's default the learner's, live, applied by the GPU process at the next step.
+    check(C.defaults()["rnad"]["checkpoint_tokens"] == RL.RNaDConfig().checkpoint_tokens == 200000 and
+          "rnad.checkpoint_tokens" in C.LIVE and "rnad.checkpoint_tokens" in C.GPU_LIVE and
+          C.parse_live("rnad.checkpoint_tokens", "131072") == ("rnad.checkpoint_tokens", 131072) and
+          raises(lambda: C.set_key(C.defaults(), "rnad.checkpoint_tokens", 0), "checkpoint_tokens"),
+          "rnad.checkpoint_tokens: default 200000 in both configs, live, the GPU's, positive")
+    learner = RL.RNaDLearner(CR.tiny_model(tables, seed=3), RL.RNaDConfig(chunk_len=4, forward_tokens=64))
+    worker = types.SimpleNamespace(cfg=C.defaults(), trainer=None, learner=learner, link=None, bc_window=None,
+                                   window=None)
+    before = RL._checkpointed(gs, learner.cfg)
+    G.Worker.set(worker, "rnad.checkpoint_tokens", 1)
+    check(not before and learner.cfg.checkpoint_tokens == 1 and worker.cfg["rnad"]["checkpoint_tokens"] == 1 and
+          RL._checkpointed(gs, learner.cfg), "the GPU process sets rnad.checkpoint_tokens on the learner live")
 
 
 def check_schedules(tmp):
@@ -1526,8 +1552,9 @@ def smoke(args):
     # The expansion procedure, live (docs/rmtrain.md §1.1): a league deck whose cards the tables hold.
     r = sh([rmtrain, "add-decks", run.path, "lands_top8"])
     check(r.returncode == 0 and "set live" in r.stdout, "add-decks on the running run")
-    check(sh([rmtrain, "add-decks", run.path, "heldout/bant_control"], check_ok=False).returncode != 0,
-          "add-decks refuses a held-out deck")
+    held = sorted(C.held_decks(C.resolve()))
+    check(not held or sh([rmtrain, "add-decks", run.path, held[0]], check_ok=False).returncode != 0,
+          "add-decks refuses a deck the designation manifest holds out")
     end = time.time() + 60
     while time.time() < end and "league/lands_top8" not in open(run.schedule).read():
         time.sleep(1)
@@ -1767,6 +1794,129 @@ def smoke_start_from(args, rmtrain, base, history):
           "tokens (%d, %d, %d of %d)" % (same, with_hist, steps, n))
     print("smoke: start_from %s (history off) into a run with history %d: B4 at step %s, %d episodes" % (
         ck, history, (s.get("progress") or {}).get("learner_steps"), n), flush=True)
+    shutil.rmtree(work, ignore_errors=True)
+    if not args.keep and not FAILURES:
+        stop_unit(run)
+        shutil.rmtree(run.path)
+
+
+def smoke_plan(args, rmtrain):
+    """A tiny run with model.plan_input on, started (run.start_from) from a checkpoint without the plan
+    input (``--start-from``, else a d 64 network built over the engine's tables exported without it), so
+    the GPU process widens it (model.widen_plan_input): its tables of the plan spec, B0 → B3 → B4 with
+    learner steps (the keep weight 0 in the seed's learner state and present in the final one), the actors' episodes of the plan spec with plan steps, the ``rnad_step`` metrics' plan
+    block and status.json's plans, a fixed point exported and evaluated with --feature-plan; then
+    ``rmtrain bench`` of its final policy (--matches 2): the plans in its summary."""
+    import torch
+    from rmlearn import episodes as EP
+    from rmlearn import model as M
+    from rmlearn import spec as S
+    run = RD.RunDir(args.run or os.path.join(REPO_ROOT, "runs", "smoke-rmtrain-plan"))
+    if os.path.exists(run.path):
+        stop_unit(run)
+        shutil.rmtree(run.path)
+    work = tempfile.mkdtemp(prefix="rmtrain-plan-")
+    bin_dir = os.path.join(REPO_ROOT, "bin")
+    cards, off = os.path.join(work, "cards.rmstate"), os.path.join(work, "tables-off")
+    os.makedirs(off)
+    for argv in ([os.path.join(bin_dir, "release", "robomage"), "--cards-frame", cards],
+                 [os.path.join(bin_dir, "release", "rmfeat"), "--export-tables", cards, off]):
+        r = subprocess.run(argv, cwd=bin_dir, capture_output=True, text=True, timeout=300)
+        if not check(r.returncode == 0, "%s (%s)" % (" ".join(argv[1:2]), r.stderr.strip()[-300:])):
+            return
+    ck = args.start_from
+    if not ck:
+        torch.manual_seed(3)
+        ck = os.path.join(work, "off.pt")
+        M.save_checkpoint(M.RMNet(M.ModelConfig(d=64, heads=2, layers=2), S.load_tables(off)), ck)
+    check(not torch.load(ck, map_location="cpu", weights_only=True)["config"].get("plan_input", False),
+          "the start_from checkpoint has no plan input")
+    t0 = time.time()
+    r = sh([rmtrain, "start", run.path, "--config", _write(os.path.join(work, "plan.toml"), START_FROM_CONFIG),
+            "--set", "run.start_from=" + ck, "--set", "model.plan_input=true"])
+    check(r.returncode == 0 and "started as" in r.stdout, "a run with the plan input starts from %s" % ck)
+
+    def status():
+        try:
+            return CT.request(run.control_sock, {"cmd": "status"}, 15)
+        except (ConnectionError, ValueError):
+            return RD.read_json(run.status) or {}
+
+    end = time.time() + 1200
+    s = {}
+    while time.time() < end:
+        s = status()
+        prog = s.get("progress") or {}
+        if s.get("phase") == "B4" and prog.get("learner_steps", 0) >= 25 and s.get("plans") and \
+                any(f.endswith(".ts.pt") or f.endswith(".pt2") for f in os.listdir(run.exports)):
+            break
+        if not CT.alive(run.control_sock) and s.get("phase") not in (None, "B0", "B3"):
+            break
+        time.sleep(2)
+    check(s.get("phase") == "B4" and (s.get("progress") or {}).get("learner_steps", 0) >= 25,
+          "the plan-input run reached B4 and stepped (%s, %s)" % (s.get("phase"), s.get("progress")))
+    plans = s.get("plans") or {}
+    check(plans.get("games", 0) > 0 and plans.get("plans_per_game") is not None,
+          "status.json's plans: the training actors' plans (%s)" % plans)
+    out = sh([rmtrain, "status", run.path]).stdout
+    check("plans (the training actors'" in out, "rmtrain status shows the plans")
+    print("\n".join(ln for ln in out.splitlines() if "plan" in ln), flush=True)
+    r = sh([rmtrain, "stop", run.path], timeout=900)
+    check(r.returncode == 0 and "stopped" in r.stdout, "stop of the plan-input run")
+    spec = S.load_spec(os.path.join(run.tables, "spec.json"))
+    check(bool(spec.plan_types), "the run's tables are of the plan spec (%s)" % spec.hash)
+    later = sorted((os.path.join(run.ckpt, f) for f in os.listdir(run.ckpt)
+                    if f.startswith("rnad-") and f.endswith(".pt") and f != "rnad-seed.pt"), key=os.path.getmtime)
+    outs = []
+    for f in [os.path.join(run.ckpt, "rnad-seed.pt")] + later[-1:]:
+        if os.path.exists(f):
+            lr = torch.load(f, map_location="cpu", weights_only=False)["learner"]
+            fc2 = lr["model"].get(M.DIRECT_PARAMS[2])
+            outs.append(float(fc2.abs().max()) if fc2 is not None else float("nan"))
+    check(len(outs) == 2 and outs[0] == 0.0 and outs[1] == outs[1],
+          "the pointer head's direct block: fresh (direct_fc2 zero) in the widened seed, present in the newest "
+          "learner state (max |direct_fc2| %s)" % outs)
+    mets = RD.read_jsonl(run.metrics)
+    tr = [(m["from"], m["to"]) for m in mets if m["event"] == "transition"]
+    check(("B0", "B3") in tr and ("B3", "B4") in tr and not any(m["event"] == "fatal" for m in mets),
+          "B0 -> B3 (run.start_from, widened) -> B4, no fatal (%s)" % tr)
+    blocks = [m["plan"] for m in mets if m["event"] == "rnad_step" and m.get("plan")]
+    check(blocks and all(b["steps"] > 0 and 0 <= b["reserve_share"] <= 1 for b in blocks),
+          "rnad_step's plan block (%d of %d reports; last %s)" % (
+              len(blocks), sum(m["event"] == "rnad_step" for m in mets), blocks[-1] if blocks else None))
+    n = with_plan = plan_steps = 0
+    for root, _, files in os.walk(run.episodes):
+        for f in files:
+            if f.endswith(".rmtraj"):
+                ep = EP.read_episode(os.path.join(root, f))
+                n += 1
+                with_plan += ep.plan and ep.spec_hash == spec.hash
+                plan_steps += int(np.asarray(ep.plan_step).sum())
+    check(n > 0 and with_plan == n and plan_steps > 0, "the actors' episodes are of the plan spec with plan steps "
+          "(%d of %d, %d plan steps)" % (with_plan, n, plan_steps))
+    fails = [(m["label"], m.get("error")) for m in mets if m["event"] == "eval_failed"]
+    evs = [m["label"] for m in mets if m["event"] == "eval"]
+    check(not fails, "no evaluation of the plan-input run failed (%s; ran %s)" % (fails, evs))
+    exports = sorted(f for f in os.listdir(run.exports) if f.endswith(".ts.pt") or f.endswith(".pt2"))
+    check(bool(exports), "the plan-input run exported (%s)" % exports[:4])
+    if exports:
+        from rmlearn import export as EX
+        meta = EX.read_metadata(os.path.join(run.exports, exports[0]))
+        check(meta.get("spec_hash") == spec.hash, "its exports are of the plan spec (%s)" % meta.get("spec_hash"))
+    r = sh([rmtrain, "bench", run.path, "--matches", "2", "--actors", "2", "--label", "plan-smoke"], timeout=1800)
+    summary = None
+    for root, _, files in os.walk(os.path.join(run.path, "bench")):
+        if "summary.json" in files and "plan-smoke" in root:
+            summary = RD.read_json(os.path.join(root, "summary.json"))
+    pols = (summary or {}).get("policies") or {}
+    got = {k: v["plans"]["policy"] for k, v in pols.items() if (v.get("plans") or {}).get("policy")}
+    check(r.returncode == 0 and got and all(g["games"] > 0 and g["plan_steps"] > 0 for g in got.values()),
+          "rmtrain bench of the plan-input run: plans per policy (%s; %s)" % (
+              {k: (g["plans_per_game"], g["plan_steps"], g["reserve_share"]) for k, g in got.items()},
+              r.stderr.strip()[-300:]))
+    print("smoke: a plan-input run from %s: B4 at step %s in %.0f s, %d episodes with %d plan steps, plan block %s, "
+          "bench %s" % (ck, (s.get("progress") or {}).get("learner_steps"), time.time() - t0, n, plan_steps,
+                        blocks[-1] if blocks else None, sorted(got)), flush=True)
     shutil.rmtree(work, ignore_errors=True)
     if not args.keep and not FAILURES:
         stop_unit(run)
@@ -2269,6 +2419,140 @@ def check_feature_history(tmp):
           flush=True)
 
 
+def check_plan_input(tmp):
+    """model.plan_input (docs/plan_input_plan.md): off by default, not live, fixed at creation (a resume
+    refusing a change); carried to the tables export (rmfeat --plan), every engine's flags
+    (--feature-plan, with the history's) and rmtrain bench's default; the start check stopping a run whose
+    tables are of the other spec; the training actors' plan window (status.json's plans) and the
+    benchmark's plan tally from results lines and the decision logs' PLAN lines."""
+    from rmlearn import benchmark as BM
+    from rmlearn import plans as PL
+    from rmlearn.orchestrator import retable as RTB
+    d = C.defaults()
+    on = C.resolve(None, ["model.plan_input=true"])
+    both = C.resolve(None, ["model.plan_input=true", "run.feature_history=32"])
+    check(d["model"]["plan_input"] is False and C.engine_feature_args(d) == [] and C.rmfeat_feature_args(d) == [],
+          "model.plan_input is off by default (no engine or rmfeat flag)")
+    check(C.engine_feature_args(on) == ["--feature-plan"] and C.rmfeat_feature_args(on) == ["--plan"] and
+          C.engine_feature_args(both) == ["--feature-history", "32", "--feature-plan"] and
+          C.rmfeat_feature_args(both) == ["--history", "32", "--plan"],
+          "model.plan_input: --feature-plan for the engines, --plan for the tables (beside the history's)")
+    check("model.plan_input" not in C.LIVE and raises(lambda: C.parse_live("model.plan_input", "true"),
+                                                      "not settable"), "set refuses model.plan_input")
+    check(C.fixed_changes(d, on) == [("model.plan_input", False, True)], "fixed_changes names model.plan_input")
+    run, cfg = fake_run(tmp, "plan")
+    try:
+        RT.prepare(run, types.SimpleNamespace(config=None, set=["model.plan_input=true"]))
+        refused = False
+    except SystemExit:
+        refused = True
+    check(refused and RD.read_json(run.config)["model"]["plan_input"] is False,
+          "a resume refuses to change model.plan_input (config.json unchanged)")
+    os.makedirs(run.tables, exist_ok=True)
+    with open(os.path.join(run.tables, "spec.json"), "w") as fp:
+        fp.write('{"plan":{"plan_type":"plan","option_type":"plan_option"}}\n')
+    check(RTB.tables_plan(run.tables) is True, "tables_plan reads spec.json's plan")
+    why = RTB.check_start(run, cfg, "/bin/false", tmp)
+    check("of the plan input" in why and "model.plan_input is false" in why,
+          "the start check stops a run whose tables have the plan input, the run not: %r" % why)
+    other = os.path.join(tmp, "plan_tables")
+    os.makedirs(other)
+    with open(os.path.join(other, "spec.json"), "w") as fp:
+        fp.write('{"vocab_hash":"x"}\n')
+    why = RTB.check_start(run, dict(on, run=dict(on["run"], tables=other)), "/bin/false", tmp)
+    check("without the plan input" in why and "model.plan_input is true" in why,
+          "the start check stops a plan-input run whose run.tables are without it: %r" % why)
+    check(not BM.run_plan_input(run), "rmtrain bench's plan input: the run's (off)")
+    RD.write_json(run.config, dict(cfg, model=dict(cfg["model"], plan_input=True)))
+    check(BM.run_plan_input(run), "rmtrain bench's plan input: the run's (on)")
+    # The plan window and the bench tally.
+    w = PL.PlanWindow(3)
+    check(w.summary() is None, "the plan window is empty before any counters")
+    w.add({"game": 1})
+    lines = [{"game": 1, "side_a_seat": "A", "deck_a": "league/burn", "deck_b": "league/bug", "plans_a": 2,
+              "plans_cast_end_step_a": 1, "plans_dropped_a": 1, "plans_b": 0},
+             {"game": 2, "side_a_seat": "B", "deck_a": "league/bug", "deck_b": "league/burn", "plans_b": 1,
+              "plans_cast_response_b": 1, "plans_a": 3, "plans_left_hand_a": 3}]
+    for ln in lines:
+        w.add(ln)
+    sm = w.summary()
+    check(sm["games"] == 3 and sm["plans"] == 4 and abs(sm["plans_per_game"] - 4 / 3) < 1e-9 and
+          sm["outcomes"]["left_hand"] == 0.75, "the plan window keeps the last seat-games' counters: %s" % sm)
+    log = os.path.join(tmp, "plan.rmlog")
+    with open(log, "w") as fp:
+        fp.write("RMLOG 3\nDECISIONS\n0\nPLAN A 0 0 3 1 7\n0\nPLAN B 0 0 5 0 -1\nPLAN B 1 0 2 2 9\n"
+                 "PLAN A 1 0 4 1 7\n1\n")
+    for ln in lines:
+        ln["rmlog"] = log
+    t = PL.bench_tally(lines, "a", {7: "Brainstorm"})
+    check(t["games"] == 2 and t["plans"] == 3 and t["plan_steps"] == 2 and t["reserves"] == 2 and
+          t["by_card"] == [["Brainstorm", 1], ["9", 1]] and t["by_deck"]["burn"]["plan_steps"] == 2 and
+          t["by_deck"]["burn"]["reserve_share"] == 1.0, "the bench tally of the policy's plans: %s" % t)
+    o = PL.bench_tally(lines, "b")
+    check(o["plans"] == 3 and o["plan_steps"] == 2 and o["reserves"] == 1,
+          "the bench tally of the opponent's plans: %s" % o)
+    print("  plan input: the key off by default, not live, fixed at creation, the engines' and rmfeat's flags, the "
+          "start check against the tables' spec, bench's default, the plan window and the bench tally", flush=True)
+
+
+def check_pointer_links(tmp):
+    """model.pointer_links: off by default, not live, fixed at creation (a resume refusing a change); the
+    GPU process seeding R-NaD from a checkpoint without the links with the run's flag on (the widened
+    network, the same policy), and refusing a resumed learner or BC model whose flag is not the run's."""
+    import torch
+    import check_rnad as CR
+    from rmlearn import model as M
+    d = C.defaults()
+    on = C.resolve(None, ["model.pointer_links=true"])
+    check(d["model"]["pointer_links"] is False and on["model"]["pointer_links"] is True,
+          "model.pointer_links: off by default, set by --set")
+    check("model.pointer_links" not in C.LIVE and raises(lambda: C.parse_live("model.pointer_links", "true"),
+                                                         "not settable"), "set refuses model.pointer_links")
+    check(C.fixed_changes(d, on) == [("model.pointer_links", False, True)], "fixed_changes names model.pointer_links")
+    run, cfg = fake_run(tmp, "links")
+    try:
+        RT.prepare(run, types.SimpleNamespace(config=None, set=["model.pointer_links=true"]))
+        refused = False
+    except SystemExit:
+        refused = True
+    check(refused and RD.read_json(run.config)["model"]["pointer_links"] is False,
+          "a resume refuses to change model.pointer_links (config.json unchanged)")
+    # The GPU process: R-NaD seeded from a checkpoint without the links, the run's flag on.
+    tables = CR.fake_tables(links=True)
+    narrow = CR.tiny_model(tables, seed=5)
+    narrow.cards.set_seen(range(narrow.cards.n_cards - 1))
+    ck = os.path.join(tmp, "narrow.pt")
+    M.save_checkpoint(narrow, ck)
+    calls = []
+    w = G.Worker(run.path, None)
+    w.cfg = C.resolve(None, ["model.pointer_links=true", "rnad.chunk_len=4"])
+    w.tables, w.device = tables, "cpu"
+    w.server = types.SimpleNamespace(set_policy=lambda pid, model, version: calls.append(pid))
+    w.event = lambda name, **kw: None
+    try:
+        w.rnad_init(bc_checkpoint=ck)
+        rng = np.random.RandomState(5)
+        toks = [CR.step_tokens(1 + rng.randint(7), int(m), rng) for m in rng.randint(1, 7, size=10)]
+        diff = max(float(np.abs(p - q).max()) for p, q in zip(CR.policy_of(narrow, toks),
+                                                               CR.policy_of(w.learner.model, toks)))
+        check(w.learner.model.cfg.pointer_links and w.learner.regs[0].model.cfg.pointer_links and diff <= 1e-6
+              and calls, "the GPU process seeds R-NaD with the run's pointer links over a checkpoint without them "
+              "(the same policy: %.3g)" % diff)
+        state = os.path.join(tmp, "rnad-links.pt")
+        torch.save({"learner": w.learner.state_dict()}, state)
+    finally:
+        if w.window is not None:
+            w.window.stop()
+    w.window = None
+    w.cfg = C.resolve(None, ["rnad.chunk_len=4"])
+    check(raises(lambda: w.rnad_init(resume=state), "pointer_links"),
+          "a resumed learner whose pointer links are not the run's is refused")
+    wide = os.path.join(tmp, "wide.pt")
+    M.save_checkpoint(w.learner.model, wide)
+    check(raises(lambda: w.bc_init([os.path.join(tmp, "none")], resume=wide), "pointer_links"),
+          "a resumed BC model whose pointer links are not the run's is refused")
+
+
 def check_benchmark(tmp):
     """The end-of-run benchmark's policy set and summary: the default policies from a run's exports,
     per-deck win rates playing and facing a deck, the difference from the baseline, the tables."""
@@ -2359,42 +2643,44 @@ def check_benchmark(tmp):
 
 
 def _fake_decks(root, league=(), heldout=()):
-    """A fake bin directory's resources/decks/league/ and heldout/ deck files (one card each)."""
-    for sub, names in (("league", league), ("heldout", heldout)):
-        d = os.path.join(root, "resources", "decks", sub)
-        os.makedirs(d, exist_ok=True)
-        for n in names:
-            with open(os.path.join(d, n + ".dk"), "w") as fp:
-                fp.write("4 Card %s\nSIDEBOARD:\n1 Side %s\n" % (n, n))
+    """A fake bin directory's pool resources/decks/league/ (one card a deck) and its designation manifest
+    holding out `heldout`."""
+    d = os.path.join(root, "resources", "decks", "league")
+    os.makedirs(d, exist_ok=True)
+    for n in list(league) + list(heldout):
+        with open(os.path.join(d, n + ".dk"), "w") as fp:
+            fp.write("4 Card %s\nSIDEBOARD:\n1 Side %s\n" % (n, n))
+    with open(os.path.join(root, "resources", "decks", "designation.json"), "w") as fp:
+        json.dump({"heldout": list(heldout)}, fp)
     return root
 
 
 def check_benchmark_decks(tmp):
-    """``rmtrain bench --decks`` (docs/rmtrain.md §7.1): the deck sets (league/ with the eleven first, heldout/,
+    """``rmtrain bench --decks`` (docs/rmtrain.md §7.1): the deck sets (league with the eleven first, heldout: the manifest's,
     single stems), --focus, the default unchanged, a report over other pairs not reused, the summary's
     per-deck facing deltas and deck groups (paired), the tables."""
     from rmlearn import benchmark as BM
     from rmlearn import matches as MT
     from rmlearn.corpus import LEAGUE
-    bin_dir = _fake_decks(os.path.join(tmp, "bench-decks-bin"), league=list(LEAGUE) + ["boros_aggro"],
-                          heldout=["bant_control", "show_and_tell"])
+    bin_dir = _fake_decks(os.path.join(tmp, "bench-decks-bin"), league=list(LEAGUE) + ["pool_x"],
+                          heldout=["held_y", "held_z"])
     check(MT.resolve_decks(None, bin_dir) == list(LEAGUE) and MT.resolve_decks("", bin_dir) == list(LEAGUE),
           "--decks: the default is the eleven league decks")
     ld = MT.resolve_decks("league,heldout", bin_dir)
-    check(ld == list(LEAGUE) + ["boros_aggro", "heldout/bant_control", "heldout/show_and_tell"],
+    check(ld == list(LEAGUE) + ["pool_x", "held_y", "held_z"],
           "--decks league,heldout: %s" % ld)
-    check(MT.resolve_decks("heldout/bant_control,league/burn,burn,boros_aggro", bin_dir)
-          == ["heldout/bant_control", "burn", "boros_aggro"], "--decks: single stems, each once")
-    check(raises(lambda: MT.resolve_decks("heldout/nope,burn", bin_dir), "no deck heldout/nope")
+    check(MT.resolve_decks("held_y,league/burn,burn,pool_x", bin_dir)
+          == ["held_y", "burn", "pool_x"], "--decks: single stems, each once")
+    check(raises(lambda: MT.resolve_decks("nope,burn", bin_dir), "no deck nope")
           and raises(lambda: MT.resolve_decks("burn", bin_dir), "two decks"), "--decks: refusals")
     check(len(MT.deck_pairs(ld)) == 91 and MT.deck_pairs(MT.resolve_decks(None, bin_dir)) == MT.league_pairs(),
           "--decks: every pair of the listed decks (91 for 14), the league's 55 by default")
-    fp = MT.deck_pairs(ld, ["heldout/bant_control"])
-    check(len(fp) == 13 and all("heldout/bant_control" in p for p in fp)
-          and raises(lambda: MT.deck_pairs(ld, ["heldout/x"]), "--focus"), "--focus: the pairs holding the deck")
+    fp = MT.deck_pairs(ld, ["held_y"])
+    check(len(fp) == 13 and all("held_y" in p for p in fp)
+          and raises(lambda: MT.deck_pairs(ld, ["x"]), "--focus"), "--focus: the pairs holding the deck")
     sched = MT.eval_schedule("/x/p.ts.pt", "scripted", tmp, pairs=fp)
-    check(len(sched["entries"]) == 26 and {e["deck_a"] for e in sched["entries"]} >= {"heldout/bant_control", "league/burn"},
-          "--focus: both orders, the held-out deck by its directory")
+    check(len(sched["entries"]) == 26 and {e["deck_a"] for e in sched["entries"]} >= {"league/held_y", "league/burn"},
+          "--focus: both orders, the held-out deck by its pool path")
     # A report played over other pairs is not reused.
     out = os.path.join(tmp, "bench-decks-run", "p")
     os.makedirs(out)
@@ -2408,14 +2694,14 @@ def check_benchmark_decks(tmp):
         check("other deck pairs" in str(err), "a report over other pairs is refused: %s" % err)
 
     # The summary: the policy plays a held-out deck, faces one, and plays among league decks. Paired:
-    # `other` flips two matches (one playing bant_control, one facing it).
+    # `other` flips two matches (one playing held_y, one facing it).
     def line(k, deck, opp, res):
         return {"actor": 0, "match": k, "game": 1, "entry": "x", "side_a_seat": "A", "deck_a": MT.deck_stem(deck),
                 "deck_b": MT.deck_stem(opp), "result_a": res, "result_b": -res, "end_reason": "win", "first": "A",
                 "decisions": 10}
-    games = [("heldout/bant_control", "burn"), ("heldout/bant_control", "burn"), ("burn", "heldout/bant_control"),
-             ("burn", "heldout/bant_control"), ("burn", "bug"), ("bug", "burn"), ("boros_aggro", "bug"),
-             ("bug", "boros_aggro")]
+    games = [("held_y", "burn"), ("held_y", "burn"), ("burn", "held_y"),
+             ("burn", "held_y"), ("burn", "bug"), ("bug", "burn"), ("pool_x", "bug"),
+             ("bug", "pool_x")]
     rb = [line(k, d, o, -1 if k % 2 else 1) for k, (d, o) in enumerate(games)]
     ro = [line(k, d, o, (1 if k in (1, 3) else -1 if k % 2 else 1)) for k, (d, o) in enumerate(games)]
     for x in ro:
@@ -2429,14 +2715,14 @@ def check_benchmark_decks(tmp):
             r = MT.game_record(x)
             recs[lab][r["key"]] = {"wins": int(r["result"] > 0), "decisive": 1, "deck": r["deck"], "opp_deck": r["opp_deck"],
                                    "decisions": [x["decisions"]]}
-    decks = ["bug", "burn", "boros_aggro", "heldout/bant_control"]
-    sm = BM.summarize(reps, matches=recs, decks=decks)
+    decks = ["bug", "burn", "pool_x", "held_y"]
+    sm = BM.summarize(reps, matches=recs, decks=decks, held={"held_y", "held_z"})
     n = sm["policies"]["new"]
     check(sm["decks"] == decks and set(sm["groups"]) == {"league", "league:original", "heldout"}
           and sm["groups"]["league:original"] == ["bug", "burn"], "groups: %s" % sm["groups"])
-    check(abs(n["delta_plays"]["heldout/bant_control"]["delta"] - 0.5) < 1e-9
+    check(abs(n["delta_plays"]["held_y"]["delta"] - 0.5) < 1e-9
           and abs(n["delta_plays"]["burn"]["delta"] - 1 / 3) < 1e-9, "paired deltas playing a deck")
-    check(abs(n["delta_faces"]["heldout/bant_control"]["delta"] - 0.5) < 1e-9
+    check(abs(n["delta_faces"]["held_y"]["delta"] - 0.5) < 1e-9
           and abs(n["delta_faces"]["burn"]["delta"] - 1 / 3) < 1e-9 and abs(n["delta_faces"]["bug"]["delta"]) < 1e-9,
           "facing deltas per deck: %s" % json.dumps(n["delta_faces"])[:400])
     g = n["delta_groups"]
@@ -2446,12 +2732,12 @@ def check_benchmark_decks(tmp):
           "group deltas: %s" % json.dumps(g)[:600])
     md = BM.format_summary(sm, "t")
     check("## Deck groups" in md and "| plays:heldout |" in md and "## Difference from base, facing each deck" in md
-          and "| heldout/bant_control | +0.500 ±" in md and "| deck | bug | burn | boros_ | bant_c |" in md,
+          and "| held_y | +0.500 ±" in md and "| deck | bug | burn | pool_x | held_y |" in md,
           "the --decks tables:\n" + md)
-    one = BM.summarize(reps, matches=recs)
-    check(one["decks"][:11] == list(LEAGUE) and one["decks"][11:] == ["boros_aggro", "heldout/bant_control"]
+    one = BM.summarize(reps, matches=recs, held={"held_y", "held_z"})
+    check(one["decks"][:11] == list(LEAGUE) and one["decks"][11:] == ["pool_x", "held_y"]
           and set(one["groups"]) == {"league", "league:original", "heldout"}, "the default decks: the league and any played")
-    check(BM.deck_groups(list(LEAGUE)) == {}, "no groups over the league decks alone")
+    check(BM.deck_groups(list(LEAGUE), set()) == {}, "no groups over the league decks alone")
 
 
 def check_league_expansion(tmp):
@@ -2464,8 +2750,10 @@ def check_league_expansion(tmp):
     check({"league.decks", "league.pairs"} <= C.LIVE and not ({"league.decks", "league.pairs"} & C.GPU_LIVE),
           "league.decks and league.pairs are live (the orchestrator's)")
     base = C.resolve(None, ["league.decks=[\"a\", \"b\", \"c\"]"])
-    check(raises(lambda: C.set_key(base, "league.decks", ["a", "heldout/h"]), "held out"),
-          "a held-out deck in league.decks is refused")
+    held = sorted(C.held_decks(base))
+    check(not held or raises(lambda: C.set_key(base, "league.decks", ["a", held[0]]), "held out"),
+          "a deck the designation manifest holds out is refused in league.decks")
+    check(not set(held) & set(C.resolve()["league"]["decks"]), "the default league.decks hold out the manifest's decks")
     wp = C.resolve(None, ["league.decks=[\"a\", \"b\", \"c\"]",
                           "league.pairs=[[\"a\", \"b\", 2], [\"a\", \"c\", 1], [\"b\", \"c\", 0.5]]"])
     check(raises(lambda: C.set_key(wp, "league.decks", ["a", "b", "c", "d"]), "in no league.pairs entry", "add-decks")
@@ -2484,7 +2772,7 @@ def check_league_expansion(tmp):
     check(w == 2 and sorted(map(tuple, out["league"]["pairs"])) == sorted(
         [("a", "b", 1.0), ("a", "c", 1.0), ("b", "c", 1.0), ("a", "d", 2.0), ("b", "d", 2.0), ("c", "d", 2.0)]),
         "plan_add --weight on a uniform league writes the pairs out")
-    check(raises(lambda: LG.plan_add(base, ["a"]), "already") and raises(lambda: LG.plan_add(base, ["heldout/x"]), "held out")
+    check(raises(lambda: LG.plan_add(base, ["a"]), "already") and (not held or raises(lambda: LG.plan_add(base, [held[0]]), "held out"))
           and raises(lambda: LG.plan_add(base, ["d"], weight=0), "weight"), "plan_add refusals")
 
     # The orchestrator: both keys set together, the schedule and the coverage cells follow.
@@ -2911,10 +3199,11 @@ def check_sb_explore(tmp):
     if eng is None:
         print("check_sb_explore: no engine with sb_explore built; the engine's schedule check skipped", flush=True)
         return
-    rcfg = C.resolve(None, ["league.decks=[\"bug\", \"burn\", \"uw_control\"]", "actors.policy_eval=remote",
+    trio = [d for d in C.LEAGUE if d not in C.held_decks(C.resolve())][:3]     # three training decks
+    rcfg = C.resolve(None, ["league.decks=%s" % json.dumps(trio), "actors.policy_eval=remote",
                             "sb_explore.p_start=0.25"])
     rcov = SBX.Coverage()
-    rcov.add(_sb_line("b4", "league/burn", "league/bug", {"A": _sb_seat(True, 1, ["Dead"], ["Lightning Bolt"]),
+    rcov.add(_sb_line("b4", "league/" + trio[1], "league/" + trio[0], {"A": _sb_seat(True, 1, ["Dead"], ["Lightning Bolt"]),
                                                           "B": _sb_seat(True, 1, ["Pernicious Deed"], ["Ponder"])}))
     sched = SCH.selfplay(run, rcfg, "b4", SBX.snapshot(rcfg, rcov, SBX.p_explore(rcfg, "B4", 0)))
     path = os.path.join(tmp, "sbx-schedule.json")
@@ -2934,14 +3223,21 @@ def main():
     ap.add_argument("--feature-history", type=int, default=0, metavar="N",
                     help="--smoke: the run with run.feature_history N (its episodes and learner on the recent-event "
                     "history tokens), then a short run with it started from a checkpoint without history")
-    ap.add_argument("--start-from", help="--smoke --feature-history: that short run's checkpoint (default: a d 64 "
+    ap.add_argument("--start-from", help="--smoke --feature-history / --plan-input: that short run's checkpoint "
+                    "(default: a d 64 "
                     "network built over the run's tables exported without history)")
+    ap.add_argument("--plan-input", action="store_true",
+                    help="--smoke: only the plan-input run (model.plan_input on, started from a checkpoint without "
+                    "it: --start-from, else a d 64 network built here), its plan steps, metrics and bench")
     ap.add_argument("--policy-eval", choices=("remote", "local"),
                     help="--smoke: the actors' and evaluations' policy_eval (actors.policy_eval, eval.policy_eval; "
                     "default: the config's default)")
     args = ap.parse_args()
     t0 = time.time()
-    if args.smoke:
+    if args.smoke and args.plan_input:
+        smoke_plan(args, os.path.join(HERE, "rmtrain"))
+        tag = "RMTRAIN-SMOKE"
+    elif args.smoke:
         smoke(args)
         tag = "RMTRAIN-SMOKE"
     else:
@@ -2964,6 +3260,8 @@ def main():
             check_retable(tmp)
             check_latest(tmp)
             check_feature_history(tmp)
+            check_pointer_links(tmp)
+            check_plan_input(tmp)
             check_benchmark_sideboarding(tmp)
             check_local(tmp)
             check_sb_explore(tmp)

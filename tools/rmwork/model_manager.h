@@ -25,9 +25,10 @@
 // plays an export is checked exactly (an export bakes its tables in); a checkpoint-only row by the
 // checkpoint rule. The engine's manifest comes from its whole-vocab cards file (`<engine>
 // --cards-frame FILE` in its working directory) and the oracle-text table under its resources/
-// (featurize::Featurization, as Model's Read loads them): computed once per engine binary (its path
-// and modification time), on the checker's thread, with each manifest file's verdicts (kept by the
-// file's path and modification time).
+// (featurize::Featurization, as Model's Read loads them), once without and once with the plan input
+// (an export on the plan input's spec is compatible with the engine under --feature-plan):
+// computed once per engine binary (its path and modification time), on the checker's thread, with
+// each manifest file's verdicts (kept by the file's path and modification time).
 
 namespace rmwork {
 
@@ -58,10 +59,13 @@ std::vector<std::string> model_runs(const std::vector<PolicyRow> &rows);
 struct CompatVerdict {
         PolicyCompat compat = PolicyCompat::UNKNOWN;
         bool checking = false;  // not known yet: the engine's tables or the file are being read
-        std::string why;        // the refusal, or why it is unknown ("" when compatible)
+        std::string why;  // the refusal, why it is unknown, a plan_input verdict's note ("" when plainly compatible)
+        // Compatible on the plan input's spec only (docs/featurizer.md §3.8): the engine runs it with
+        // --feature-plan.
+        bool plan_input = false;
 };
 
-// "compatible", "incompatible", "unknown", "checking…".
+// "compatible", "compatible (--feature-plan)", "incompatible", "unknown", "checking…".
 const char *compat_verdict_text(const CompatVerdict &v);
 
 // A model manifest from `path`: a tables directory's manifest.json, or latest.json's `manifest`
@@ -69,6 +73,11 @@ const char *compat_verdict_text(const CompatVerdict &v);
 bool read_model_manifest(const std::string &path, featurize::Manifest *out, std::string *why);
 // `model` against the engine's `now` (exact: an export), with the latest.json rule above.
 CompatVerdict compat_verdict(featurize::Manifest model, const featurize::Manifest &now, bool exact);
+// `model` against the engine's manifests without and with the plan input (`now`, `now_plan`; the
+// latter's spec_hash "" when not known): compat_verdict against `now`, else, refused by its spec_hash,
+// against `now_plan` (a compatible verdict there has plan_input set).
+CompatVerdict compat_verdict_specs(
+    const featurize::Manifest &model, const featurize::Manifest &now, const featurize::Manifest &now_plan, bool exact);
 // The hint an incompatible row shows: "rmtrain retable <run>".
 std::string retable_hint(const PolicyRow &row);
 
@@ -102,8 +111,9 @@ class CompatChecker {
         bool engine_ready() const { return have_now_; }
         // Why the engine's manifest could not be had ("" otherwise).
         const std::string &engine_error() const { return engine_error_; }
-        // Uses `now` as the engine's manifest for every engine (the self-test: no engine is run).
-        void set_engine_manifest(const featurize::Manifest &now);
+        // Uses `now` (and `now_plan`, the plan input's) as the engine's manifests for every engine (the
+        // self-test: no engine is run).
+        void set_engine_manifest(const featurize::Manifest &now, const featurize::Manifest &now_plan = {});
 
     private:
         struct FileVerdicts {
@@ -116,7 +126,7 @@ class CompatChecker {
                 EngineTables tables;
                 std::string engine_key;
                 bool need_engine = false;
-                featurize::Manifest now;
+                featurize::Manifest now, now_plan;
                 std::vector<std::pair<std::string, int64_t>> files;  // path, modification time
                 // results
                 bool now_ok = false;
@@ -134,7 +144,7 @@ class CompatChecker {
         std::string engine_key_;  // the engine whose manifest now_ is (or whose failure engine_error_ is)
         bool have_now_ = false;
         bool fixed_now_ = false;
-        featurize::Manifest now_;
+        featurize::Manifest now_, now_plan_;
         std::string engine_error_;
         std::map<std::string, FileVerdicts> verdicts_;
 };

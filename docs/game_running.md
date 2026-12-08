@@ -262,6 +262,32 @@ index outside the live menu stops with `replay diverged at decision N`; a log en
 does is fatal (`Replay file ended unexpectedly`) unless it ends with a human seat's `QUIT` line
 (clean stop, `QUIT: ...`, exit 0).
 
+**Plan annotations.** Under `--feature-plan` (the plan input, `docs/featurizer.md` §3.8) an `nn:`
+seat takes a plan step before the decision at each of its plan points (`docs/trajectory_format.md`
+§1.2), and the log records it, before that decision's reply, as one line
+
+    PLAN <A|B> <game> <sideboarding 0|1> <decision> <row> <card>
+
+the seat, the decision's key (the state format's `header.game`, `header.sideboarding`,
+`header.decision`), the plan step's row (0 no plan, k the k-th candidate) and the reserved card's
+vocab id (−1 for row 0). The log stays RMLOG v3: a log without plan steps (every log of a run
+without `--feature-plan` or without `nn:` seats) is byte for byte as before, and a `PLAN` line is no
+decision. A plain `--replay` reads and ignores the annotations (they do not change the game);
+`--replay --feature-plan` applies each at its decision, checking that the decision is that seat's
+plan point and its row holds the named card (else fatal), so its `--trajectory-out` writes the
+live run's plan steps and `rmfeat --plan --plan-policy log:LOG` featurizes a dump of that replay
+with the same plans. The workbench and the gate's readers skip the lines.
+
+With `--narrative` a plan made prints `Player X plans to keep mana for <card> (a plan, game g
+decision d).` and its end `Player X's plan for <card> ends: <how>.` (cast at the opponent's end
+step, cast in response in the opponent's turn, cast on its own turn, the card left the hand, dropped
+at the next main phase, dropped at the game's end), both to that seat's view only. With
+`--trace-decisions` a plan step prints its own block before its decision's (`| plan step: …`, each
+row with its π, `| >> Player X: plan k (…)`), and each decision with a plan in force a `| plan in
+force: <card>, made at game g decision d (turn t); reserve_margin: <row>:<margin> …` line after its
+block (the rows that spend mana). The `nn:` agent's `stats` line adds `plan_steps`, `plans` and the
+plans by outcome.
+
 ```bash
 cd bin
 ./debug/robomage --agent-a explore --agent-b explore --game-seed 5 \
@@ -347,7 +373,7 @@ The `fuzz` tier uses the counts to check that each fixture deck's games reached 
 
 ## Checking decks and card scripts (no game)
 
-`--check-decks` checks that every card of the playable decks (top-level, `league/`, `heldout/`) has
+`--check-decks` checks that every card of the playable decks (top-level and the pool `league/`) has
 a script and is in the card vocab, one `check-decks: MISSING …` line per card that is not;
 `--check-decks-dir DIR` checks `resources/decks/DIR` instead (repeatable; a path ending in `.dk` is
 that one deck).
@@ -363,8 +389,8 @@ play correctly; a finding names something the engine does not do. Kinds and JSON
 
 ```bash
 cd bin
-./debug/robomage --check-decks --check-decks-dir heldout/storm.dk
-./debug/robomage --parse-report "City of Traitors" --parse-report @../bin/resources/decks/heldout/storm.dk
+./debug/robomage --check-decks --check-decks-dir league/storm.dk
+./debug/robomage --parse-report "City of Traitors" --parse-report @../bin/resources/decks/league/storm.dk
 ./debug/robomage --parse-report @vocab | python3 -c "import json,sys; [print(r['card'], f['kind'], f['name']) for r in map(json.loads, sys.stdin) for f in r.get('findings', [])]"
 ```
 

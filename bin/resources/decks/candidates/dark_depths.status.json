@@ -1,0 +1,274 @@
+{
+ "deck": "dark_depths",
+ "location": "candidates",
+ "source": {
+  "archetype_id": 555,
+  "deck_id": 920431,
+  "deck_url": "https://mtgtop8.com/event?d=920431&f=LE",
+  "format": "LE",
+  "meta_share": 1.0,
+  "name": "Dark Depths",
+  "rank": 25,
+  "scraped": "2026-12-07",
+  "section": "combo",
+  "site": "mtgtop8",
+  "url": "https://mtgtop8.com/format?f=LE&meta=39",
+  "window": "Last 2 Months"
+ },
+ "stages": {
+  "capability": {
+   "detail": {
+    "clean": [],
+    "mechanics": {
+     "ability_param:Clone.ChoiceZone": {
+      "cards": [
+       "Echoing Deeps"
+      ],
+      "findings": [
+       "ability_param:Clone.ChoiceZone"
+      ],
+      "size": "S"
+     },
+     "ability_param:Clone.IntoPlayTapped": {
+      "cards": [
+       "Echoing Deeps"
+      ],
+      "findings": [
+       "ability_param:Clone.IntoPlayTapped"
+      ],
+      "size": "S"
+     },
+     "ability_param:Protection.Gains": {
+      "cards": [
+       "Sejiri Steppe"
+      ],
+      "findings": [
+       "ability_param:Protection.Gains"
+      ],
+      "size": "S"
+     },
+     "category:Protection": {
+      "cards": [
+       "Sejiri Steppe"
+      ],
+      "findings": [
+       "category:Protection"
+      ],
+      "size": "M"
+     },
+     "category:TakeInitiative": {
+      "cards": [
+       "Undermountain Adventurer"
+      ],
+      "findings": [
+       "category:TakeInitiative"
+      ],
+      "size": "M"
+     },
+     "svar_expr:DungeonsCompleted$Amount": {
+      "cards": [
+       "Undermountain Adventurer"
+      ],
+      "findings": [
+       "svar_expr:DungeonsCompleted$Amount"
+      ],
+      "size": "S"
+     },
+     "svar_missing:AnyColor": {
+      "cards": [
+       "Sejiri Steppe"
+      ],
+      "findings": [
+       "svar_missing:AnyColor"
+      ],
+      "size": "S"
+     }
+    },
+    "needs": {
+     "Echoing Deeps": [
+      "ability_param:Clone.ChoiceZone",
+      "ability_param:Clone.IntoPlayTapped"
+     ],
+     "Sejiri Steppe": [
+      "ability_param:Protection.Gains",
+      "category:Protection",
+      "svar_missing:AnyColor"
+     ],
+     "Undermountain Adventurer": [
+      "category:TakeInitiative",
+      "svar_expr:DungeonsCompleted$Amount"
+     ]
+    },
+    "new_cards": [
+     "Echoing Deeps",
+     "Sejiri Steppe",
+     "Undermountain Adventurer"
+    ],
+    "size_points": 11
+   },
+   "inputs": {
+    "deck": "ea0076f2e56c3b6c606b90942cad909f1306308513b78f4774e0577ea2ce1904",
+    "engine": "bf5c11e9e63dfc2c0b19ab49153f56049e248738d250dcbcd5b96ace0b1fae5c",
+    "scripts": "18a6b20db2181728dd4106dfb61881eeff148eeaa96e4af97b4c4d21a5e8bfa5",
+    "sizes": "afea8b660ea0f4ca457114c4122ab6bd6554643d2b02ce243c4211c95d6d80d7",
+    "tokens": "119135989ee4df0e56ae6d0bb9d3b166b4a23740745a2376cf7d77eb995b55e2",
+    "vocab": "55bfeea727fb789a2a98deac845bfff5ca1e5e69bef426e81181b703e040f438"
+   },
+   "result": "ok",
+   "summary": "3 new card(s): 0 clean, 3 need 7 mechanic(s) (11 points)",
+   "time": "2026-12-07T14:50:56"
+  },
+  "diff": {
+   "detail": {
+    "distinct": 37,
+    "in_vocab": 34,
+    "no_script": [],
+    "not_in_vocab": [
+     "Echoing Deeps",
+     "Sejiri Steppe",
+     "Undermountain Adventurer"
+    ]
+   },
+   "inputs": {
+    "deck": "ea0076f2e56c3b6c606b90942cad909f1306308513b78f4774e0577ea2ce1904",
+    "scripts": "18a6b20db2181728dd4106dfb61881eeff148eeaa96e4af97b4c4d21a5e8bfa5",
+    "vocab": "55bfeea727fb789a2a98deac845bfff5ca1e5e69bef426e81181b703e040f438"
+   },
+   "result": "ok",
+   "summary": "37 cards: 34 in vocab, 3 new (0 without a script)",
+   "time": "2026-12-07T14:50:55"
+  },
+  "parse": {
+   "detail": {
+    "cards": {
+     "Echoing Deeps": {
+      "card": "Echoing Deeps",
+      "faces": [
+       "Echoing Deeps"
+      ],
+      "findings": [
+       {
+        "detail": "Clone ChoiceZone$ Graveyard",
+        "kind": "ability_param",
+        "line": "K:ETBReplacement:Copy:DBCopy:Optional",
+        "name": "Clone.ChoiceZone"
+       },
+       {
+        "detail": "Clone IntoPlayTapped$ True",
+        "kind": "ability_param",
+        "line": "K:ETBReplacement:Copy:DBCopy:Optional",
+        "name": "Clone.IntoPlayTapped"
+       }
+      ],
+      "layout": "normal",
+      "script": "cardsfolder/e/echoing_deeps.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     },
+     "Sejiri Steppe": {
+      "card": "Sejiri Steppe",
+      "faces": [
+       "Sejiri Steppe"
+      ],
+      "findings": [
+       {
+        "detail": "resolves as a no-op",
+        "kind": "category",
+        "line": "T:Mode$ ChangesZone | ValidCard$ Card.Self | Origin$ Any | Destination$ Battlefield | Execute$ TrigProtect | TriggerDescription$ When CARDNAME enters, target creature you control gains protection from the color of your choice until end of turn.",
+        "name": "Protection"
+       },
+       {
+        "detail": "Protection Gains$ Choice",
+        "kind": "ability_param",
+        "line": "T:Mode$ ChangesZone | ValidCard$ Card.Self | Origin$ Any | Destination$ Battlefield | Execute$ TrigProtect | TriggerDescription$ When CARDNAME enters, target creature you control gains protection from the color of your choice until end of turn.",
+        "name": "Protection.Gains"
+       },
+       {
+        "detail": "Choices$ names no SVar",
+        "kind": "svar_missing",
+        "line": "T:Mode$ ChangesZone | ValidCard$ Card.Self | Origin$ Any | Destination$ Battlefield | Execute$ TrigProtect | TriggerDescription$ When CARDNAME enters, target creature you control gains protection from the color of your choice until end of turn.",
+        "name": "AnyColor"
+       }
+      ],
+      "layout": "normal",
+      "script": "cardsfolder/s/sejiri_steppe.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     },
+     "Undermountain Adventurer": {
+      "card": "Undermountain Adventurer",
+      "faces": [
+       "Undermountain Adventurer"
+      ],
+      "findings": [
+       {
+        "detail": "resolves as a no-op",
+        "kind": "category",
+        "line": "T:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ TrigInitiative | TriggerDescription$ When CARDNAME enters, you take the initiative.",
+        "name": "TakeInitiative"
+       },
+       {
+        "detail": "X = DungeonsCompleted$Amount",
+        "kind": "svar_expr",
+        "line": "SVar:X:DungeonsCompleted$Amount",
+        "name": "DungeonsCompleted$Amount"
+       }
+      ],
+      "layout": "normal",
+      "script": "cardsfolder/u/undermountain_adventurer.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     }
+    },
+    "no_script": []
+   },
+   "inputs": {
+    "deck": "ea0076f2e56c3b6c606b90942cad909f1306308513b78f4774e0577ea2ce1904",
+    "engine": "bf5c11e9e63dfc2c0b19ab49153f56049e248738d250dcbcd5b96ace0b1fae5c",
+    "scripts": "18a6b20db2181728dd4106dfb61881eeff148eeaa96e4af97b4c4d21a5e8bfa5",
+    "tokens": "119135989ee4df0e56ae6d0bb9d3b166b4a23740745a2376cf7d77eb995b55e2",
+    "vocab": "55bfeea727fb789a2a98deac845bfff5ca1e5e69bef426e81181b703e040f438"
+   },
+   "result": "ok",
+   "summary": "3 new card(s), 3 with findings (7 findings), 0 without a script",
+   "time": "2026-12-07T14:50:55"
+  },
+  "provision": {
+   "detail": {
+    "fetched": [
+     "Echoing Deeps",
+     "Sejiri Steppe",
+     "Undermountain Adventurer"
+    ],
+    "on_forge_master": [],
+    "tokens": [],
+    "tokens_fetched": [],
+    "tokens_missing": [],
+    "unobtainable": []
+   },
+   "inputs": {
+    "deck": "ea0076f2e56c3b6c606b90942cad909f1306308513b78f4774e0577ea2ce1904",
+    "scripts": "18a6b20db2181728dd4106dfb61881eeff148eeaa96e4af97b4c4d21a5e8bfa5",
+    "vocab": "55bfeea727fb789a2a98deac845bfff5ca1e5e69bef426e81181b703e040f438"
+   },
+   "result": "ok",
+   "summary": "3 fetched, 0 not at the Forge pin (0 on master), 0 token(s) (0 fetched, 0 missing)",
+   "time": "2026-12-07T14:50:17"
+  },
+  "scrape": {
+   "detail": {
+    "deck": "ea0076f2e56c3b6c606b90942cad909f1306308513b78f4774e0577ea2ce1904"
+   },
+   "inputs": {},
+   "result": "ok",
+   "summary": "Dark Depths, 1.0% (combo), 60 main + 15 side",
+   "time": "2026-12-07T14:49:59"
+  }
+ }
+}

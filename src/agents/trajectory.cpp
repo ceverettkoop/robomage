@@ -6,6 +6,7 @@
 
 #include "../error.h"
 #include "../featurize/history.h"
+#include "../featurize/plan.h"
 #include "../featurize/setup.h"
 #include "../file_util.h"
 #include "../game_driver.h"
@@ -52,6 +53,7 @@ struct TrajectoryRun {
         bool record[2] = {true, true};
         OmniscientInputs omni;
         featurize::EventHistory history[2];  // per seat, its recorded frames' events this match
+        featurize::PlanState plan[2];        // per seat under --feature-plan (trajectory_plan_step)
         std::unique_ptr<OpenEpisode> episode;
         // The decision being read (trajectory_begin_decision).
         int seat = -1;
@@ -133,6 +135,7 @@ void trajectory_install(unsigned int engine_seed, const std::string agent_specs[
     traj->episode.reset();
     traj->omni = OmniscientInputs();
     for (featurize::EventHistory &h : traj->history) h.clear();
+    for (featurize::PlanState &p : traj->plan) p.clear();
     traj->seat = -1;
     traj->frame = nullptr;
     parse_seats();
@@ -180,8 +183,49 @@ void trajectory_begin_decision(int seat, const rmstate::DecodedFrame *frame, con
     ++open_episode().game_decisions;
     traj->seat = seat;
     traj->frame = trajectory_records_seat(seat) ? frame : nullptr;
-    if (traj->frame) traj->history[seat].observe(traj->featurization.spec, *traj->frame);
+    if (traj->frame) {
+        traj->history[seat].observe(traj->featurization.spec, *traj->frame);
+        traj->plan[seat].observe(traj->featurization.spec, *traj->frame);
+    }
     if (traj->frame && trajectory_omniscient) omniscient_decision(*traj->frame, actions);
+}
+
+void trajectory_plan_step(const agents::PlanChoice &plan) {
+    if (!traj || !traj->frame) return;
+    const featurize::Featurization &f = traj->featurization;
+    if (!f.spec.plan.on()) return;
+    featurize::PlanState &state = traj->plan[traj->seat];
+    OpenEpisode &ep = open_episode();
+    const agents::Behaviour &b = plan.behaviour;
+    featurize::EpisodeStep step;
+    std::string err;
+    if (b.tensors && b.spec_hash == f.spec.hash) {
+        step.tensors = *b.tensors;
+    } else if (!featurize::featurize_plan_step(
+                   f.spec, f.tables, *traj->frame, &traj->history[traj->seat], state, &step.tensors, &err)) {
+        fatal_error("--trajectory-out: the plan step: " + err);
+    }
+    step.seat = static_cast<uint8_t>(traj->seat);
+    step.game = step.tensors.game;
+    step.decision = step.tensors.decision;
+    step.sideboarding = step.tensors.sideboarding;
+    step.chosen = static_cast<int64_t>(plan.row);
+    step.plan_step = true;
+    if (b.mu.size() == step.tensors.a()) {
+        step.has_mu = true;
+        step.mu.assign(b.mu.begin(), b.mu.end());
+        step.policy_version = static_cast<int64_t>(b.policy_version);
+        ep.versions[traj->seat].insert(b.policy_version);
+        for (const agents::PolicyEvaluation &p : b.policies)
+            step.policies.push_back(featurize::PolicyEvalRecord{p.id, p.version, p.value, p.log_pi});
+    }
+    if (trajectory_omniscient) {
+        step.omniscient = traj->omni_tensors;
+        step.targets = traj->targets;
+    }
+    if (ep.game < 0) ep.game = step.game;
+    if (!ep.writer->add(step, &err)) fatal_error("--trajectory-out: " + err);
+    if (!state.set_plan(plan.row, &err)) fatal_error("--trajectory-out: " + err);
 }
 
 void trajectory_end_decision(int reply, const agents::Behaviour *behaviour, int teacher) {
@@ -198,8 +242,8 @@ void trajectory_end_decision(int reply, const agents::Behaviour *behaviour, int 
     std::string err;
     if (b && b->tensors && b->spec_hash == f.spec.hash) {
         step.tensors = *b->tensors;
-    } else if (!featurize::featurize_seat(
-                   f.spec, f.tables, *traj->frame, &traj->history[traj->seat], &step.tensors, &err)) {
+    } else if (!featurize::featurize_seat(f.spec, f.tables, *traj->frame, &traj->history[traj->seat],
+                   &traj->plan[traj->seat], &step.tensors, &err)) {
         fatal_error("--trajectory-out: " + err);
     }
     step.seat = static_cast<uint8_t>(traj->seat);

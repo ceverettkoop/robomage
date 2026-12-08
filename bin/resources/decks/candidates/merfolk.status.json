@@ -1,0 +1,525 @@
+{
+ "deck": "merfolk",
+ "location": "candidates",
+ "source": {
+  "archetype_id": 19,
+  "deck_id": 918706,
+  "deck_url": "https://mtgtop8.com/event?d=918706&f=LE",
+  "format": "LE",
+  "meta_share": 0.3,
+  "name": "Merfolk",
+  "rank": 40,
+  "scraped": "2026-12-07",
+  "section": "aggro",
+  "site": "mtgtop8",
+  "url": "https://mtgtop8.com/format?f=LE&meta=39",
+  "window": "Last 2 Months"
+ },
+ "stages": {
+  "capability": {
+   "detail": {
+    "clean": [
+     "Harbinger of the Seas",
+     "Svyelun of Sea and Sky",
+     "Vodalian Hexcatcher"
+    ],
+    "mechanics": {
+     "Emblem with a trigger (Tezzeret)": {
+      "cards": [
+       "Tishana's Tidebinder"
+      ],
+      "findings": [
+       "ability_param:Effect.Duration"
+      ],
+      "size": "M"
+     },
+     "Mana cost on a triggered ability": {
+      "cards": [
+       "Silvergill Adept",
+       "Silvergill Mentor"
+      ],
+      "findings": [
+       "cost:Mana"
+      ],
+      "size": "S"
+     },
+     "Next-spell effect (Theorist's Proxy)": {
+      "cards": [
+       "Tishana's Tidebinder"
+      ],
+      "findings": [
+       "ability_param:Effect.ForgetOnMoved"
+      ],
+      "size": "M"
+     },
+     "ability_param:Animate.Duration": {
+      "cards": [
+       "Tide Shaper"
+      ],
+      "findings": [
+       "ability_param:Animate.Duration"
+      ],
+      "size": "S"
+     },
+     "ability_param:Animate.RemoveLandTypes": {
+      "cards": [
+       "Tide Shaper"
+      ],
+      "findings": [
+       "ability_param:Animate.RemoveLandTypes"
+      ],
+      "size": "S"
+     },
+     "ability_param:Counter.RememberCountered": {
+      "cards": [
+       "Tishana's Tidebinder"
+      ],
+      "findings": [
+       "ability_param:Counter.RememberCountered"
+      ],
+      "size": "S"
+     },
+     "cost:Behold": {
+      "cards": [
+       "Silvergill Mentor"
+      ],
+      "findings": [
+       "cost:Behold"
+      ],
+      "size": "S"
+     },
+     "cost:Reveal": {
+      "cards": [
+       "Silvergill Adept"
+      ],
+      "findings": [
+       "cost:Reveal"
+      ],
+      "size": "S"
+     },
+     "keyword:ETBReplacement:ChooseP": {
+      "cards": [
+       "True-Name Nemesis"
+      ],
+      "findings": [
+       "keyword:ETBReplacement:ChooseP"
+      ],
+      "size": "M"
+     },
+     "keyword:Landwalk": {
+      "cards": [
+       "Lord of Atlantis",
+       "Master of the Pearl Trident"
+      ],
+      "findings": [
+       "keyword:Landwalk"
+      ],
+      "size": "M"
+     },
+     "svar_missing:KiraGlassSpinnerCounter": {
+      "cards": [
+       "Kira, Great Glass-Spinner"
+      ],
+      "findings": [
+       "svar_missing:KiraGlassSpinnerCounter"
+      ],
+      "size": "S"
+     },
+     "trigger_param:FirstTime": {
+      "cards": [
+       "Kira, Great Glass-Spinner"
+      ],
+      "findings": [
+       "trigger_param:FirstTime"
+      ],
+      "size": "S"
+     }
+    },
+    "needs": {
+     "Kira, Great Glass-Spinner": [
+      "svar_missing:KiraGlassSpinnerCounter",
+      "trigger_param:FirstTime"
+     ],
+     "Lord of Atlantis": [
+      "keyword:Landwalk"
+     ],
+     "Master of the Pearl Trident": [
+      "keyword:Landwalk"
+     ],
+     "Silvergill Adept": [
+      "Mana cost on a triggered ability",
+      "cost:Reveal"
+     ],
+     "Silvergill Mentor": [
+      "Mana cost on a triggered ability",
+      "cost:Behold"
+     ],
+     "Tide Shaper": [
+      "ability_param:Animate.Duration",
+      "ability_param:Animate.RemoveLandTypes"
+     ],
+     "Tishana's Tidebinder": [
+      "Emblem with a trigger (Tezzeret)",
+      "Next-spell effect (Theorist's Proxy)",
+      "ability_param:Counter.RememberCountered"
+     ],
+     "True-Name Nemesis": [
+      "keyword:ETBReplacement:ChooseP"
+     ]
+    },
+    "new_cards": [
+     "Harbinger of the Seas",
+     "Kira, Great Glass-Spinner",
+     "Lord of Atlantis",
+     "Master of the Pearl Trident",
+     "Silvergill Adept",
+     "Silvergill Mentor",
+     "Svyelun of Sea and Sky",
+     "Tide Shaper",
+     "Tishana's Tidebinder",
+     "True-Name Nemesis",
+     "Vodalian Hexcatcher"
+    ],
+    "size_points": 20
+   },
+   "inputs": {
+    "deck": "1c3de365b6a115af8c704d72c7d0966d7f1c44f2bf8cd5f91f98cd41984d677b",
+    "engine": "bf5c11e9e63dfc2c0b19ab49153f56049e248738d250dcbcd5b96ace0b1fae5c",
+    "scripts": "b2ade4deeac08e2e1129a44707c07da7312c711333bc2ff9742404b72db5c907",
+    "sizes": "afea8b660ea0f4ca457114c4122ab6bd6554643d2b02ce243c4211c95d6d80d7",
+    "tokens": "119135989ee4df0e56ae6d0bb9d3b166b4a23740745a2376cf7d77eb995b55e2",
+    "vocab": "55bfeea727fb789a2a98deac845bfff5ca1e5e69bef426e81181b703e040f438"
+   },
+   "result": "ok",
+   "summary": "11 new card(s): 3 clean, 8 need 12 mechanic(s) (20 points)",
+   "time": "2026-12-07T14:50:56"
+  },
+  "diff": {
+   "detail": {
+    "distinct": 25,
+    "in_vocab": 14,
+    "no_script": [],
+    "not_in_vocab": [
+     "Harbinger of the Seas",
+     "Kira, Great Glass-Spinner",
+     "Lord of Atlantis",
+     "Master of the Pearl Trident",
+     "Silvergill Adept",
+     "Silvergill Mentor",
+     "Svyelun of Sea and Sky",
+     "Tide Shaper",
+     "Tishana's Tidebinder",
+     "True-Name Nemesis",
+     "Vodalian Hexcatcher"
+    ]
+   },
+   "inputs": {
+    "deck": "1c3de365b6a115af8c704d72c7d0966d7f1c44f2bf8cd5f91f98cd41984d677b",
+    "scripts": "b2ade4deeac08e2e1129a44707c07da7312c711333bc2ff9742404b72db5c907",
+    "vocab": "55bfeea727fb789a2a98deac845bfff5ca1e5e69bef426e81181b703e040f438"
+   },
+   "result": "ok",
+   "summary": "25 cards: 14 in vocab, 11 new (0 without a script)",
+   "time": "2026-12-07T14:50:55"
+  },
+  "parse": {
+   "detail": {
+    "cards": {
+     "Harbinger of the Seas": {
+      "card": "Harbinger of the Seas",
+      "faces": [
+       "Harbinger of the Seas"
+      ],
+      "findings": [],
+      "layout": "normal",
+      "script": "cardsfolder/h/harbinger_of_the_seas.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     },
+     "Kira, Great Glass-Spinner": {
+      "card": "Kira, Great Glass-Spinner",
+      "faces": [
+       "Kira, Great Glass-Spinner"
+      ],
+      "findings": [
+       {
+        "detail": "Execute$ names no SVar",
+        "kind": "svar_missing",
+        "line": "S:Mode$ Continuous | Affected$ Creature.YouCtrl | AddTrigger$ KiraGlassSpinnerTrig | AddSVar$ KiraGlassSpinnerCounter & Targeting | Description$ Creatures you control have \"Whenever this creature becomes the target of a spell or ability for the first time each turn, counter that spell or ability.\"",
+        "name": "KiraGlassSpinnerCounter"
+       },
+       {
+        "detail": "BecomesTarget FirstTime$ True",
+        "kind": "trigger_param",
+        "line": "S:Mode$ Continuous | Affected$ Creature.YouCtrl | AddTrigger$ KiraGlassSpinnerTrig | AddSVar$ KiraGlassSpinnerCounter & Targeting | Description$ Creatures you control have \"Whenever this creature becomes the target of a spell or ability for the first time each turn, counter that spell or ability.\"",
+        "name": "FirstTime"
+       }
+      ],
+      "layout": "normal",
+      "script": "cardsfolder/k/kira_great_glass_spinner.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     },
+     "Lord of Atlantis": {
+      "card": "Lord of Atlantis",
+      "faces": [
+       "Lord of Atlantis"
+      ],
+      "findings": [
+       {
+        "detail": "granted: Landwalk:Island",
+        "kind": "keyword",
+        "line": "S:Mode$ Continuous | Affected$ Card.Merfolk+Other | AddPower$ 1 | AddToughness$ 1 | AddKeyword$ Landwalk:Island | Description$ Other Merfolk get +1/+1 and have islandwalk. (They can't be blocked as long as defending player controls an Island.)",
+        "name": "Landwalk"
+       }
+      ],
+      "layout": "normal",
+      "script": "cardsfolder/l/lord_of_atlantis.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     },
+     "Master of the Pearl Trident": {
+      "card": "Master of the Pearl Trident",
+      "faces": [
+       "Master of the Pearl Trident"
+      ],
+      "findings": [
+       {
+        "detail": "granted: Landwalk:Island",
+        "kind": "keyword",
+        "line": "S:Mode$ Continuous | Affected$ Creature.Merfolk+Other+YouCtrl | AddPower$ 1 | AddToughness$ 1 | AddKeyword$ Landwalk:Island | Description$ Other Merfolk you control get +1/+1 and have islandwalk.",
+        "name": "Landwalk"
+       }
+      ],
+      "layout": "normal",
+      "script": "cardsfolder/m/master_of_the_pearl_trident.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     },
+     "Silvergill Adept": {
+      "card": "Silvergill Adept",
+      "faces": [
+       "Silvergill Adept"
+      ],
+      "findings": [
+       {
+        "detail": "AlternateAdditionalCost:Reveal<1/Merfolk>",
+        "kind": "cost",
+        "line": "K:AlternateAdditionalCost:Reveal<1/Merfolk>:3",
+        "name": "Reveal"
+       },
+       {
+        "detail": "AlternateAdditionalCost:3",
+        "kind": "cost",
+        "line": "K:AlternateAdditionalCost:Reveal<1/Merfolk>:3",
+        "name": "Mana"
+       }
+      ],
+      "layout": "normal",
+      "script": "cardsfolder/s/silvergill_adept.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     },
+     "Silvergill Mentor": {
+      "card": "Silvergill Mentor",
+      "faces": [
+       "Silvergill Mentor"
+      ],
+      "findings": [
+       {
+        "detail": "AlternateAdditionalCost:Behold<1/Merfolk>",
+        "kind": "cost",
+        "line": "K:AlternateAdditionalCost:Behold<1/Merfolk>:2",
+        "name": "Behold"
+       },
+       {
+        "detail": "AlternateAdditionalCost:2",
+        "kind": "cost",
+        "line": "K:AlternateAdditionalCost:Behold<1/Merfolk>:2",
+        "name": "Mana"
+       }
+      ],
+      "layout": "normal",
+      "script": "cardsfolder/s/silvergill_mentor.txt",
+      "tokens": [
+       {
+        "present": true,
+        "script": "wu_1_1_merfolk"
+       }
+      ],
+      "vocab": [
+       -1
+      ]
+     },
+     "Svyelun of Sea and Sky": {
+      "card": "Svyelun of Sea and Sky",
+      "faces": [
+       "Svyelun of Sea and Sky"
+      ],
+      "findings": [],
+      "layout": "normal",
+      "script": "cardsfolder/s/svyelun_of_sea_and_sky.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     },
+     "Tide Shaper": {
+      "card": "Tide Shaper",
+      "faces": [
+       "Tide Shaper"
+      ],
+      "findings": [
+       {
+        "detail": "Animate RemoveLandTypes$ True",
+        "kind": "ability_param",
+        "line": "T:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self+kicked | Execute$ TrigAnimate | TriggerDescription$ When CARDNAME enters, if it was kicked, target land becomes an Island for as long as CARDNAME remains on the battlefield.",
+        "name": "Animate.RemoveLandTypes"
+       },
+       {
+        "detail": "Animate Duration$ AsLongAsInPlay",
+        "kind": "ability_param",
+        "line": "T:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self+kicked | Execute$ TrigAnimate | TriggerDescription$ When CARDNAME enters, if it was kicked, target land becomes an Island for as long as CARDNAME remains on the battlefield.",
+        "name": "Animate.Duration"
+       }
+      ],
+      "layout": "normal",
+      "script": "cardsfolder/t/tide_shaper.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     },
+     "Tishana's Tidebinder": {
+      "card": "Tishana's Tidebinder",
+      "faces": [
+       "Tishana's Tidebinder"
+      ],
+      "findings": [
+       {
+        "detail": "Counter RememberCountered$ True",
+        "kind": "ability_param",
+        "line": "T:Mode$ ChangesZone | ValidCard$ Card.Self | Origin$ Any | Destination$ Battlefield | Execute$ TrigCounterAbility | TriggerDescription$ When CARDNAME enters, counter up to one target activated or triggered ability. If an ability of an artifact, creature, or planeswalker is countered this way, that permanent loses all abilities for as long as CARDNAME remains on the battlefield. (Mana abilities can't be targeted.)",
+        "name": "Counter.RememberCountered"
+       },
+       {
+        "detail": "Effect ForgetOnMoved$ Battlefield",
+        "kind": "ability_param",
+        "line": "T:Mode$ ChangesZone | ValidCard$ Card.Self | Origin$ Any | Destination$ Battlefield | Execute$ TrigCounterAbility | TriggerDescription$ When CARDNAME enters, counter up to one target activated or triggered ability. If an ability of an artifact, creature, or planeswalker is countered this way, that permanent loses all abilities for as long as CARDNAME remains on the battlefield. (Mana abilities can't be targeted.)",
+        "name": "Effect.ForgetOnMoved"
+       },
+       {
+        "detail": "Effect Duration$ AsLongAsInPlay",
+        "kind": "ability_param",
+        "line": "T:Mode$ ChangesZone | ValidCard$ Card.Self | Origin$ Any | Destination$ Battlefield | Execute$ TrigCounterAbility | TriggerDescription$ When CARDNAME enters, counter up to one target activated or triggered ability. If an ability of an artifact, creature, or planeswalker is countered this way, that permanent loses all abilities for as long as CARDNAME remains on the battlefield. (Mana abilities can't be targeted.)",
+        "name": "Effect.Duration"
+       }
+      ],
+      "layout": "normal",
+      "script": "cardsfolder/t/tishanas_tidebinder.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     },
+     "True-Name Nemesis": {
+      "card": "True-Name Nemesis",
+      "faces": [
+       "True-Name Nemesis"
+      ],
+      "findings": [
+       {
+        "detail": "ETBReplacement:Other:ChooseP",
+        "kind": "keyword",
+        "line": "K:ETBReplacement:Other:ChooseP",
+        "name": "ETBReplacement:ChooseP"
+       }
+      ],
+      "layout": "normal",
+      "script": "cardsfolder/t/true_name_nemesis.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     },
+     "Vodalian Hexcatcher": {
+      "card": "Vodalian Hexcatcher",
+      "faces": [
+       "Vodalian Hexcatcher"
+      ],
+      "findings": [],
+      "layout": "normal",
+      "script": "cardsfolder/v/vodalian_hexcatcher.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     }
+    },
+    "no_script": []
+   },
+   "inputs": {
+    "deck": "1c3de365b6a115af8c704d72c7d0966d7f1c44f2bf8cd5f91f98cd41984d677b",
+    "engine": "bf5c11e9e63dfc2c0b19ab49153f56049e248738d250dcbcd5b96ace0b1fae5c",
+    "scripts": "b2ade4deeac08e2e1129a44707c07da7312c711333bc2ff9742404b72db5c907",
+    "tokens": "119135989ee4df0e56ae6d0bb9d3b166b4a23740745a2376cf7d77eb995b55e2",
+    "vocab": "55bfeea727fb789a2a98deac845bfff5ca1e5e69bef426e81181b703e040f438"
+   },
+   "result": "ok",
+   "summary": "11 new card(s), 8 with findings (14 findings), 0 without a script",
+   "time": "2026-12-07T14:50:55"
+  },
+  "provision": {
+   "detail": {
+    "fetched": [
+     "Kira, Great Glass-Spinner",
+     "Lord of Atlantis",
+     "Master of the Pearl Trident",
+     "Silvergill Adept",
+     "Silvergill Mentor",
+     "Svyelun of Sea and Sky",
+     "Tide Shaper",
+     "Tishana's Tidebinder",
+     "True-Name Nemesis",
+     "Vodalian Hexcatcher"
+    ],
+    "on_forge_master": [],
+    "tokens": [
+     "wu_1_1_merfolk"
+    ],
+    "tokens_fetched": [
+     "wu_1_1_merfolk"
+    ],
+    "tokens_missing": [],
+    "unobtainable": []
+   },
+   "inputs": {
+    "deck": "1c3de365b6a115af8c704d72c7d0966d7f1c44f2bf8cd5f91f98cd41984d677b",
+    "scripts": "b2ade4deeac08e2e1129a44707c07da7312c711333bc2ff9742404b72db5c907",
+    "vocab": "55bfeea727fb789a2a98deac845bfff5ca1e5e69bef426e81181b703e040f438"
+   },
+   "result": "ok",
+   "summary": "10 fetched, 0 not at the Forge pin (0 on master), 1 token(s) (1 fetched, 0 missing)",
+   "time": "2026-12-07T14:50:39"
+  },
+  "scrape": {
+   "detail": {
+    "deck": "1c3de365b6a115af8c704d72c7d0966d7f1c44f2bf8cd5f91f98cd41984d677b"
+   },
+   "inputs": {},
+   "result": "ok",
+   "summary": "Merfolk, 0.3% (aggro), 60 main + 15 side",
+   "time": "2026-12-07T14:49:59"
+  }
+ }
+}

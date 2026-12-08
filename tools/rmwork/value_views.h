@@ -13,11 +13,13 @@
 // Value Graph (ImPlot): over the match's decisions, on Player A's scale, V of each seat by each
 // evaluated policy the viewer sees (ToolData::sees_seat; a B decision's value negated), turn bands,
 // game boundaries, each game's result (z) and a life strip (both players' life, public at every
-// decision); the current decision's cursor; a click or drag scrubs; hovering names the decision; a
-// legend of toggles. Without evaluations: the life strip and a note.
+// decision); the current decision's cursor; the plan steps the viewer sees (plans.h) as triangles on the
+// axis in their seat's colour, filled for a reserve; a click or drag scrubs; hovering names the decision
+// (and its plan step); a legend of toggles. Without evaluations: the life strip and a note.
 //
 // Swings: the viewer's seats' largest value changes (evaluations.h), with the turn and what
-// happened between in the viewer's own log; in the omniscient view also the seats' disagreement.
+// happened between in the viewer's own log (its plan lines included); in the omniscient view also the
+// seats' disagreement.
 // A click on a row goes to its decision.
 //
 // Model's Read: the deciding seat's (a seat view: the viewer's own) value at the current decision

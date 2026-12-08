@@ -15,8 +15,10 @@
 // the menu's size; from the decision's episode, when the viewer sees the decision: V per evaluated
 // policy on the chosen scale (the deciding seat's own, or Player A's), H(π) and log π(chosen) of the
 // shown policy, μ's support, the policy version and the teacher's label against the chosen row.
-// Under it the value-scale radio, the shown policy's radio (with two or more), and the menu: per
-// row π of every evaluated policy as a bar, μ, ► on the chosen row.
+// With the plan input (plans.h): the plan step before the decision and each seen seat's plan in force
+// as fields. Under them the value-scale radio, the shown policy's radio (with two or more), the plan
+// step's rows (plan_view.h) when the decision had one, and the menu: per row π of every evaluated
+// policy as a bar, μ, the reserve margin while the decider's plan is in force, ► on the chosen row.
 
 namespace rmwork {
 

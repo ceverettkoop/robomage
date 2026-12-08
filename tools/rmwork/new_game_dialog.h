@@ -11,7 +11,7 @@
 //
 // Your deck and seat, the opponent (a model export, an inference server, explore, random or the
 // scripted agent) and its deck, best of one or three, the seed (with a random one), auto-mana and
-// Model's Read. The decks are the engine's top-level, league/ and heldout/ decks (under its working
+// Model's Read. The decks are the engine's top-level and league/ (pool) decks (under its working
 // directory's resources/decks); the models the runs directory's `latest` first, then Settings →
 // Models' policies, then the runs' policies newest first and the zipped exports of the models
 // directory (<repo>/models, model_zip.h): policy_catalog.h's rows, its hidden ones left out. It opens
@@ -52,7 +52,7 @@ class NewGameDialog {
         const std::string &problem() const { return problem_; }
         const NewGameSettings &choices() const { return g_; }
 
-        // The decks under `workdir`/resources/decks: top-level, league/ and heldout/ ("delver",
+        // The decks under `workdir`/resources/decks: top-level and league/ ("delver",
         // "league/burn"), in natural order.
         static std::vector<std::string> list_decks(const std::string &workdir);
         // `latest`, Settings → Models' policies, then the rest of list_exports.

@@ -1,0 +1,477 @@
+{
+ "deck": "cephalid_breakfast",
+ "location": "candidates",
+ "source": {
+  "archetype_id": 96,
+  "deck_id": 920425,
+  "deck_url": "https://mtgtop8.com/event?d=920425&f=LE",
+  "format": "LE",
+  "meta_share": 0.8,
+  "name": "Cephalid Breakfast",
+  "rank": 27,
+  "scraped": "2026-12-07",
+  "section": "combo",
+  "site": "mtgtop8",
+  "url": "https://mtgtop8.com/format?f=LE&meta=39",
+  "window": "Last 2 Months"
+ },
+ "stages": {
+  "capability": {
+   "detail": {
+    "clean": [
+     "Cephalid Illusionist",
+     "Narcomoeba",
+     "Shuko",
+     "Step Through"
+    ],
+    "mechanics": {
+     "Emblem with a trigger (Tezzeret)": {
+      "cards": [
+       "Nomads en-Kor"
+      ],
+      "findings": [
+       "ability_param:Effect.Duration"
+      ],
+      "size": "M"
+     },
+     "ability_param:Effect.Condition": {
+      "cards": [
+       "Orim's Chant"
+      ],
+      "findings": [
+       "ability_param:Effect.Condition"
+      ],
+      "size": "S"
+     },
+     "ability_param:Effect.ExileOnMoved": {
+      "cards": [
+       "Nomads en-Kor"
+      ],
+      "findings": [
+       "ability_param:Effect.ExileOnMoved"
+      ],
+      "size": "S"
+     },
+     "ability_param:LosesGame.UnlessCost": {
+      "cards": [
+       "Pact of Negation"
+      ],
+      "findings": [
+       "ability_param:LosesGame.UnlessCost"
+      ],
+      "size": "S"
+     },
+     "category:LosesGame": {
+      "cards": [
+       "Pact of Negation"
+      ],
+      "findings": [
+       "category:LosesGame"
+      ],
+      "size": "M"
+     },
+     "cost:Sac": {
+      "cards": [
+       "Dread Return"
+      ],
+      "findings": [
+       "cost:Sac"
+      ],
+      "size": "S"
+     },
+     "filter:Ability": {
+      "cards": [
+       "Loki, God of Mischief"
+      ],
+      "findings": [
+       "filter:Ability"
+      ],
+      "size": "S"
+     },
+     "filter:EffectSource": {
+      "cards": [
+       "Nomads en-Kor"
+      ],
+      "findings": [
+       "filter:EffectSource"
+      ],
+      "size": "S"
+     },
+     "replacement:Effect:DamageDone": {
+      "cards": [
+       "Nomads en-Kor"
+      ],
+      "findings": [
+       "replacement:Effect:DamageDone"
+      ],
+      "size": "M"
+     },
+     "static_form:Effect.CantAttack": {
+      "cards": [
+       "Orim's Chant"
+      ],
+      "findings": [
+       "static_form:Effect.CantAttack"
+      ],
+      "size": "S"
+     },
+     "static_form:Effect.CantBeCast": {
+      "cards": [
+       "Orim's Chant"
+      ],
+      "findings": [
+       "static_form:Effect.CantBeCast"
+      ],
+      "size": "S"
+     },
+     "trigger_param:ValidSource": {
+      "cards": [
+       "Loki, God of Mischief"
+      ],
+      "findings": [
+       "trigger_param:ValidSource"
+      ],
+      "size": "S"
+     },
+     "trigger_param:ValidTarget": {
+      "cards": [
+       "Loki, God of Mischief"
+      ],
+      "findings": [
+       "trigger_param:ValidTarget"
+      ],
+      "size": "S"
+     }
+    },
+    "needs": {
+     "Dread Return": [
+      "cost:Sac"
+     ],
+     "Loki, God of Mischief": [
+      "filter:Ability",
+      "trigger_param:ValidSource",
+      "trigger_param:ValidTarget"
+     ],
+     "Nomads en-Kor": [
+      "Emblem with a trigger (Tezzeret)",
+      "ability_param:Effect.ExileOnMoved",
+      "filter:EffectSource",
+      "replacement:Effect:DamageDone"
+     ],
+     "Orim's Chant": [
+      "ability_param:Effect.Condition",
+      "static_form:Effect.CantAttack",
+      "static_form:Effect.CantBeCast"
+     ],
+     "Pact of Negation": [
+      "ability_param:LosesGame.UnlessCost",
+      "category:LosesGame"
+     ]
+    },
+    "new_cards": [
+     "Cephalid Illusionist",
+     "Dread Return",
+     "Loki, God of Mischief",
+     "Narcomoeba",
+     "Nomads en-Kor",
+     "Orim's Chant",
+     "Pact of Negation",
+     "Shuko",
+     "Step Through"
+    ],
+    "size_points": 19
+   },
+   "inputs": {
+    "deck": "50ced5d58acc59d571fb539e275aa95727c29baf347a46bcdcad632fab22cc61",
+    "engine": "bf5c11e9e63dfc2c0b19ab49153f56049e248738d250dcbcd5b96ace0b1fae5c",
+    "scripts": "b193f7cb0ecc02bd3c6355f0f211ab368a9277ee05b231a1945947615dcd25a7",
+    "sizes": "afea8b660ea0f4ca457114c4122ab6bd6554643d2b02ce243c4211c95d6d80d7",
+    "tokens": "119135989ee4df0e56ae6d0bb9d3b166b4a23740745a2376cf7d77eb995b55e2",
+    "vocab": "55bfeea727fb789a2a98deac845bfff5ca1e5e69bef426e81181b703e040f438"
+   },
+   "result": "ok",
+   "summary": "9 new card(s): 4 clean, 5 need 13 mechanic(s) (19 points)",
+   "time": "2026-12-07T14:50:56"
+  },
+  "diff": {
+   "detail": {
+    "distinct": 33,
+    "in_vocab": 24,
+    "no_script": [],
+    "not_in_vocab": [
+     "Cephalid Illusionist",
+     "Dread Return",
+     "Loki, God of Mischief",
+     "Narcomoeba",
+     "Nomads en-Kor",
+     "Orim's Chant",
+     "Pact of Negation",
+     "Shuko",
+     "Step Through"
+    ]
+   },
+   "inputs": {
+    "deck": "50ced5d58acc59d571fb539e275aa95727c29baf347a46bcdcad632fab22cc61",
+    "scripts": "b193f7cb0ecc02bd3c6355f0f211ab368a9277ee05b231a1945947615dcd25a7",
+    "vocab": "55bfeea727fb789a2a98deac845bfff5ca1e5e69bef426e81181b703e040f438"
+   },
+   "result": "ok",
+   "summary": "33 cards: 24 in vocab, 9 new (0 without a script)",
+   "time": "2026-12-07T14:50:55"
+  },
+  "parse": {
+   "detail": {
+    "cards": {
+     "Cephalid Illusionist": {
+      "card": "Cephalid Illusionist",
+      "faces": [
+       "Cephalid Illusionist"
+      ],
+      "findings": [],
+      "layout": "normal",
+      "script": "cardsfolder/c/cephalid_illusionist.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     },
+     "Dread Return": {
+      "card": "Dread Return",
+      "faces": [
+       "Dread Return"
+      ],
+      "findings": [
+       {
+        "detail": "Cost$ Sac<3/Creature>",
+        "kind": "cost",
+        "line": "K:Flashback:Sac<3/Creature>",
+        "name": "Sac"
+       }
+      ],
+      "layout": "normal",
+      "script": "cardsfolder/d/dread_return.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     },
+     "Loki, God of Mischief": {
+      "card": "Loki, God of Mischief",
+      "faces": [
+       "Loki, God of Mischief"
+      ],
+      "findings": [
+       {
+        "detail": "BecomesTarget ValidTarget$ Player,Permanent",
+        "kind": "trigger_param",
+        "line": "T:Mode$ BecomesTarget | ValidTarget$ Player,Permanent | ValidSource$ Ability.YouCtrl | TriggerZones$ Battlefield | Execute$ TrigDraw | ActivationLimit$ 1 | TriggerDescription$ Whenever a player or permanent becomes the target of an ability you control, draw a card. This ability triggers only once each turn.",
+        "name": "ValidTarget"
+       },
+       {
+        "detail": "BecomesTarget ValidSource$ Ability.YouCtrl",
+        "kind": "trigger_param",
+        "line": "T:Mode$ BecomesTarget | ValidTarget$ Player,Permanent | ValidSource$ Ability.YouCtrl | TriggerZones$ Battlefield | Execute$ TrigDraw | ActivationLimit$ 1 | TriggerDescription$ Whenever a player or permanent becomes the target of an ability you control, draw a card. This ability triggers only once each turn.",
+        "name": "ValidSource"
+       },
+       {
+        "detail": "ValidSource$ Ability.YouCtrl",
+        "kind": "filter",
+        "line": "T:Mode$ BecomesTarget | ValidTarget$ Player,Permanent | ValidSource$ Ability.YouCtrl | TriggerZones$ Battlefield | Execute$ TrigDraw | ActivationLimit$ 1 | TriggerDescription$ Whenever a player or permanent becomes the target of an ability you control, draw a card. This ability triggers only once each turn.",
+        "name": "Ability"
+       }
+      ],
+      "layout": "normal",
+      "script": "cardsfolder/l/loki_god_of_mischief.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     },
+     "Narcomoeba": {
+      "card": "Narcomoeba",
+      "faces": [
+       "Narcomoeba"
+      ],
+      "findings": [],
+      "layout": "normal",
+      "script": "cardsfolder/n/narcomoeba.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     },
+     "Nomads en-Kor": {
+      "card": "Nomads en-Kor",
+      "faces": [
+       "Nomads en-Kor"
+      ],
+      "findings": [
+       {
+        "detail": "Event$ DamageDone | ValidTarget$ Creature.EffectSource | ReplaceWith$ EnKorDmg | DamageTarget$ Remembered | Description$ The next 1 damage that would be dealt to EFFECTSOURCE this turn is dealt to target creature you control instead.",
+        "kind": "replacement",
+        "line": "A:AB$ Effect | Cost$ 0 | Name$ en-Kor Redirection | ValidTgts$ Creature.YouCtrl | TgtPrompt$ Select target creature you control to redirect the damage to | ReplacementEffects$ EnKor | Duration$ UntilHostLeavesPlayOrEOT | RememberObjects$ Targeted | ExileOnMoved$ Battlefield | SpellDescription$ The next 1 damage that would be dealt to CARDNAME this turn is dealt to target creature you control instead.",
+        "name": "Effect:DamageDone"
+       },
+       {
+        "detail": "Effect Duration$ UntilHostLeavesPlayOrEOT",
+        "kind": "ability_param",
+        "line": "A:AB$ Effect | Cost$ 0 | Name$ en-Kor Redirection | ValidTgts$ Creature.YouCtrl | TgtPrompt$ Select target creature you control to redirect the damage to | ReplacementEffects$ EnKor | Duration$ UntilHostLeavesPlayOrEOT | RememberObjects$ Targeted | ExileOnMoved$ Battlefield | SpellDescription$ The next 1 damage that would be dealt to CARDNAME this turn is dealt to target creature you control instead.",
+        "name": "Effect.Duration"
+       },
+       {
+        "detail": "Effect ExileOnMoved$ Battlefield",
+        "kind": "ability_param",
+        "line": "A:AB$ Effect | Cost$ 0 | Name$ en-Kor Redirection | ValidTgts$ Creature.YouCtrl | TgtPrompt$ Select target creature you control to redirect the damage to | ReplacementEffects$ EnKor | Duration$ UntilHostLeavesPlayOrEOT | RememberObjects$ Targeted | ExileOnMoved$ Battlefield | SpellDescription$ The next 1 damage that would be dealt to CARDNAME this turn is dealt to target creature you control instead.",
+        "name": "Effect.ExileOnMoved"
+       },
+       {
+        "detail": "ValidTarget$ Creature.EffectSource",
+        "kind": "filter",
+        "line": "SVar:EnKor:Event$ DamageDone | ValidTarget$ Creature.EffectSource | ReplaceWith$ EnKorDmg | DamageTarget$ Remembered | Description$ The next 1 damage that would be dealt to EFFECTSOURCE this turn is dealt to target creature you control instead.",
+        "name": "EffectSource"
+       }
+      ],
+      "layout": "normal",
+      "script": "cardsfolder/n/nomads_en_kor.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     },
+     "Orim's Chant": {
+      "card": "Orim's Chant",
+      "faces": [
+       "Orim's Chant"
+      ],
+      "findings": [
+       {
+        "detail": "Effect Condition$ Kicked",
+        "kind": "ability_param",
+        "line": "A:SP$ Effect | Name$ Orim's Chant's Effect — No Spells | IsCurse$ True | StaticAbilities$ CantBeCast | ValidTgts$ Player | RememberObjects$ Targeted | SubAbility$ CantAttackWhenKicked | AILogic$ BeginningOfOppTurn | SpellDescription$ Target player can't cast spells this turn.",
+        "name": "Effect.Condition"
+       },
+       {
+        "detail": "Mode$ CantAttack | ValidCard$ Creature | Description$ Creatures can't attack this turn.",
+        "kind": "static_form",
+        "line": "A:SP$ Effect | Name$ Orim's Chant's Effect — No Spells | IsCurse$ True | StaticAbilities$ CantBeCast | ValidTgts$ Player | RememberObjects$ Targeted | SubAbility$ CantAttackWhenKicked | AILogic$ BeginningOfOppTurn | SpellDescription$ Target player can't cast spells this turn.",
+        "name": "Effect.CantAttack"
+       },
+       {
+        "detail": "Mode$ CantBeCast | ValidCard$ Card | Caster$ Player.IsRemembered | Description$ Target player can't cast spells this turn.",
+        "kind": "static_form",
+        "line": "A:SP$ Effect | Name$ Orim's Chant's Effect — No Spells | IsCurse$ True | StaticAbilities$ CantBeCast | ValidTgts$ Player | RememberObjects$ Targeted | SubAbility$ CantAttackWhenKicked | AILogic$ BeginningOfOppTurn | SpellDescription$ Target player can't cast spells this turn.",
+        "name": "Effect.CantBeCast"
+       }
+      ],
+      "layout": "normal",
+      "script": "cardsfolder/o/orims_chant.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     },
+     "Pact of Negation": {
+      "card": "Pact of Negation",
+      "faces": [
+       "Pact of Negation"
+      ],
+      "findings": [
+       {
+        "detail": "resolves as a no-op",
+        "kind": "category",
+        "line": "A:SP$ Counter | TargetType$ Spell | TgtPrompt$ Select target spell | ValidTgts$ Card | SubAbility$ DBDelTrig | SpellDescription$ Counter target spell. At the beginning of your next upkeep, pay {3}{U}{U}. If you don't, you lose the game.",
+        "name": "LosesGame"
+       },
+       {
+        "detail": "UnlessCost$ 3 U U is not offered",
+        "kind": "ability_param",
+        "line": "A:SP$ Counter | TargetType$ Spell | TgtPrompt$ Select target spell | ValidTgts$ Card | SubAbility$ DBDelTrig | SpellDescription$ Counter target spell. At the beginning of your next upkeep, pay {3}{U}{U}. If you don't, you lose the game.",
+        "name": "LosesGame.UnlessCost"
+       }
+      ],
+      "layout": "normal",
+      "script": "cardsfolder/p/pact_of_negation.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     },
+     "Shuko": {
+      "card": "Shuko",
+      "faces": [
+       "Shuko"
+      ],
+      "findings": [],
+      "layout": "normal",
+      "script": "cardsfolder/s/shuko.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     },
+     "Step Through": {
+      "card": "Step Through",
+      "faces": [
+       "Step Through"
+      ],
+      "findings": [],
+      "layout": "normal",
+      "script": "cardsfolder/s/step_through.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     }
+    },
+    "no_script": []
+   },
+   "inputs": {
+    "deck": "50ced5d58acc59d571fb539e275aa95727c29baf347a46bcdcad632fab22cc61",
+    "engine": "bf5c11e9e63dfc2c0b19ab49153f56049e248738d250dcbcd5b96ace0b1fae5c",
+    "scripts": "b193f7cb0ecc02bd3c6355f0f211ab368a9277ee05b231a1945947615dcd25a7",
+    "tokens": "119135989ee4df0e56ae6d0bb9d3b166b4a23740745a2376cf7d77eb995b55e2",
+    "vocab": "55bfeea727fb789a2a98deac845bfff5ca1e5e69bef426e81181b703e040f438"
+   },
+   "result": "ok",
+   "summary": "9 new card(s), 5 with findings (13 findings), 0 without a script",
+   "time": "2026-12-07T14:50:55"
+  },
+  "provision": {
+   "detail": {
+    "fetched": [
+     "Cephalid Illusionist",
+     "Dread Return",
+     "Loki, God of Mischief",
+     "Narcomoeba",
+     "Nomads en-Kor",
+     "Orim's Chant",
+     "Pact of Negation",
+     "Shuko",
+     "Step Through"
+    ],
+    "on_forge_master": [],
+    "tokens": [],
+    "tokens_fetched": [],
+    "tokens_missing": [],
+    "unobtainable": []
+   },
+   "inputs": {
+    "deck": "50ced5d58acc59d571fb539e275aa95727c29baf347a46bcdcad632fab22cc61",
+    "scripts": "b193f7cb0ecc02bd3c6355f0f211ab368a9277ee05b231a1945947615dcd25a7",
+    "vocab": "55bfeea727fb789a2a98deac845bfff5ca1e5e69bef426e81181b703e040f438"
+   },
+   "result": "ok",
+   "summary": "9 fetched, 0 not at the Forge pin (0 on master), 0 token(s) (0 fetched, 0 missing)",
+   "time": "2026-12-07T14:50:14"
+  },
+  "scrape": {
+   "detail": {
+    "deck": "50ced5d58acc59d571fb539e275aa95727c29baf347a46bcdcad632fab22cc61"
+   },
+   "inputs": {},
+   "result": "ok",
+   "summary": "Cephalid Breakfast, 0.8% (combo), 60 main + 15 side",
+   "time": "2026-12-07T14:49:59"
+  }
+ }
+}

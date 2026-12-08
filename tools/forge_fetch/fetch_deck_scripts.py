@@ -6,7 +6,7 @@ names (skipping quantities and the SIDEBOARD: marker), and runs each through
 fetch_script.fetch_script (add-only; never overwrites without --force).
 
 provision_decks.py (the SessionStart hook, CI) fetches the scripts of the vocab and
-of the top-level, league/, heldout/ and candidates/ decks; run this over any other
+of the top-level, league/ and candidates/ decks; run this over any other
 deck folder to provision its scripts.
 
 Usage:

@@ -88,6 +88,10 @@ struct CardTables {
         std::vector<uint8_t> present;
         std::vector<std::string> names;
         std::vector<PrintedRows> printed;
+        // Per ability row the mana its card_ability cost names (a number its generic amount, each
+        // other mana symbol 1, X 0; -1: no card_ability row), from the CARDS frame like the names:
+        // the plan input's reserve margin (plan.h).
+        std::vector<int32_t> ability_mana;
         // Lookup (rebuilt by build_index): per key its ability row.
         std::map<std::string, int64_t> key_index;
 
@@ -119,8 +123,9 @@ bool build_card_tables(const rmstate::Schema &schema, const rmstate::DecodedFram
 bool build_card_tables(const rmstate::Schema &schema, const rmstate::DecodedFrame &cards, uint64_t card_rows,
     uint64_t vocab_hash, CardTables *out, std::string *err);
 
-// The presence flags, names and printed rows of `out` (card_rows set) from the whole-vocab CARDS frame;
-// build_card_tables calls it, a reader of the exported files calls it with the cards file's frame.
+// The presence flags, names, printed rows and ability mana of `out` (card_rows and the ability
+// index set) from the whole-vocab CARDS frame; build_card_tables calls it, a reader of the exported
+// files calls it with the cards file's frame.
 void build_printed_rows(const rmstate::Schema &schema, const rmstate::DecodedFrame &cards, CardTables *out);
 
 // The tables as RMTB files, stamped with `spec_hash`.

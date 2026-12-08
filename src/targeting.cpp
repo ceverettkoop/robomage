@@ -595,19 +595,23 @@ bool mode_choosable(const Ability &modal, size_t idx, std::shared_ptr<Orderer> o
     return !target_candidates(probe, orderer, chooser).empty();
 }
 
-int charm_max_picks(const AbilityDef &def) {
-    return def.charm_num < 1 ? 1 : def.charm_num;
+int charm_max_picks(const Ability &modal, Zone::Ownership chooser) {
+    const AbilityDef &def = *modal.def;
+    const int most = def.charm_num_expr.empty() ? def.charm_num
+                                                : evaluate_svar(def.charm_num_expr, chooser, modal.source.lki_entity());
+    return most < 1 ? 1 : most;
 }
 
-int charm_min_picks(const AbilityDef &def) {
-    if (def.charm_min_num < 0) return charm_max_picks(def);
-    return std::max(1, std::min(def.charm_min_num, charm_max_picks(def)));
+int charm_min_picks(const Ability &modal, Zone::Ownership chooser) {
+    const int most = charm_max_picks(modal, chooser);
+    if (modal.def->charm_min_num < 0) return most;
+    return std::max(1, std::min(modal.def->charm_min_num, most));
 }
 
 bool has_choosable_modes(const Ability &modal, std::shared_ptr<Orderer> orderer,
                          Zone::Ownership chooser, bool x_announced) {
     // Under CanRepeatModes$ (CR 700.2d) one choosable mode can fill every pick.
-    const int needed = modal.def->charm_repeat_modes ? 1 : charm_min_picks(*modal.def);
+    const int needed = modal.def->charm_repeat_modes ? 1 : charm_min_picks(modal, chooser);
     int choosable = 0;
     for (size_t i = 0; i < modal.charm_printed_count(); i++)
         if (mode_choosable(modal, i, orderer, chooser, x_announced) && ++choosable >= needed)

@@ -87,6 +87,17 @@ struct Behaviour {
         uint64_t spec_hash = 0;
 };
 
+// A plan step an agent took before a decision (docs/featurizer.md §3.8, under --feature-plan): its
+// menu is row 0 "no plan" then one row per candidate card (`cards`, their card ids in row order),
+// `row` the row chosen (`card` its card id, -1 for row 0) and the behaviour it was drawn from (μ
+// over the plan step's rows, the policy's version and evaluations, the plan step's tensors).
+struct PlanChoice {
+        size_t row = 0;
+        int64_t card = -1;
+        std::vector<int64_t> cards;
+        Behaviour behaviour;
+};
+
 class Agent {
     public:
         virtual ~Agent() = default;
@@ -101,6 +112,13 @@ class Agent {
         // decides it: the agent, or a script ahead of it), so an agent that keeps memory across
         // the seat's frames sees each of them once (nn: under --feature-history). Default: nothing.
         virtual void observe(const Decision &d) { (void)d; }
+        // After observe, at a decision this agent decides with no script ahead of it: the plan step
+        // it took before the decision (an nn: agent under --feature-plan at a plan point), or
+        // nullptr. A failure returns nullptr with failure() set (the run ends with it).
+        virtual const PlanChoice *plan(const Decision &d) {
+            (void)d;
+            return nullptr;
+        }
         // Before each match the agent plays (agents_install; an actor's agents play many): drops
         // whatever it kept from an earlier match (an in-process nn: model reloads its file when the
         // file changed). False with `err` ends the run with a fatal error.

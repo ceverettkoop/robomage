@@ -19,6 +19,7 @@
 #include "../queries/counters.h"
 #include "../queries/players.h"
 #include "../queries/types.h"
+#include "../str_util.h"
 #include "../systems/orderer.h"
 
 extern Coordinator global_coordinator;
@@ -122,9 +123,9 @@ bool parse_empower(AbilityDef &ab, const std::string &key, const std::string &va
         return true;
     }
     if (key == "Num") {
-        if (value.empty() || !std::all_of(value.begin(), value.end(), [](unsigned char c) { return std::isdigit(c); }))
-            return false;
-        ab.amount = static_cast<size_t>(std::stoi(value));
+        int n = 0;
+        if (value.empty() || value[0] == '-' || !parse_int_literal(value, n)) return false;
+        ab.amount = static_cast<size_t>(n);
         return true;
     }
     return false;

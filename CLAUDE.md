@@ -118,7 +118,7 @@ the script themselves, which writes the stamp).
   and ImPlot (`third_party/`) on GLFW and OpenGL 3 (`pkg-config glfw3`), no engine TU; not part of
   plain `make`. `rmwork --selftest` and `--selftest-data` run headless; `--screenshot FILE.png` (under
   `xvfb-run -a -s "-screen 0 1600x1000x24"` without a display) renders and writes a PNG (with `--open
-  LOG --decision N --view a|b|omni`, `--episode`, `--run DIR`, `--open-picker`, `--game-combo`, `--tool
+  LOG --decision N --view a|b|omni`, `--plan-step K` (the decision of the match's K-th plan step), `--episode`, `--run DIR`, `--open-picker`, `--game-combo`, `--tool
   NAME`, `--choices-hover N`, `--tree-expand`, `--open-zone SEAT:ZONE`, Attribution's `--explain`, `--attr-target
   v|tv|logp|margin`, `--attr-level state|tensors`, `--attr-expand TEXT|TEXT`, `--tokens-type NAME`, Policy Compare's
   `--compare-ref NAME`, `--compare-metric kl|tv`, `--compare-argmax-only`, `--compare-add MODEL|MODEL` (served, the replay
@@ -174,19 +174,20 @@ background** and make the live output inspectable by the user:
 
   | Tier | Checks |
   |---|---|
-  | `vocab` | `--check-decks`: every top-level / `league/` / `heldout/` deck card loads and is in the vocab; the text tokenizer against `tests/embed/tokens_golden.jsonl` (when the model's vocab is cached); the layout registry `src/featurize/registry.json` current, compiled in and append-only against HEAD (`rmfeat --registry-check`); the card digest `src/featurize/card_digest.json` (every card's table rows as recorded, the table drift report: `rmfeat --digest-check`); the parse report over the vocab (`--parse-report @vocab`) against `tests/parse_report/vocab.json` (`--record` rewrites it); `tools/onboard/onboard.py check` over the candidate decks (a stale status file warns) |
+  | `vocab` | `--check-decks`: every top-level / `league/` deck card loads and is in the vocab; the text tokenizer against `tests/embed/tokens_golden.jsonl` (when the model's vocab is cached); the layout registry `src/featurize/registry.json` current, compiled in and append-only against HEAD (`rmfeat --registry-check`); the card digest `src/featurize/card_digest.json` (every card's table rows as recorded, the table drift report: `rmfeat --digest-check`); the parse report over the vocab (`--parse-report @vocab`) against `tests/parse_report/vocab.json` (`--record` rewrites it); `tools/onboard/onboard.py check` over the candidate decks (a stale status file warns) |
   | `concede` | the `-2` / `-3` concession sentinels over RMSTATE sessions and at parked queries; results and `--replay` |
   | `scenarios` | every rules-regression scenario (`tests/scenarios/*.json`) |
   | `cli` | the human CLI's golden transcripts: each scripted stdin session (`tests/cli/<name>.json`), stdout byte-identical to `<name>.out` |
   | `replay` | each corpus decision log (`tests/corpus/<name>.rmlog`) replayed, output byte-identical to `<name>.replay` |
   | `state` | the state format's self-checks over the replayed corpus, explore fuzz games and the scenarios; re-encoding, decoder refusals, stream sessions vs dumps, name-a-card menus, include isolation |
-  | `featurize` | the card tables and FEATURE_SPEC from `--cards-frame`, exported and read back; the corpus's and explore games' dumps featurized (deterministic, shapes and indices against the spec, row-order invariance, the actor entry point's refusal, learner targets); the layout registry's append-only property (a card and a keyword appended, an enum reordered: the same layout and tensors; capacities refused); `--selfcheck-featurize`; `rmfeat` vs in-process; `python/pycheck.py` on the files; the open-vocabulary fixtures' gate sources featurized to their recorded inputs (`tests/open_vocab/inputs.json`, `pycheck.py --part open_vocab`); Attribution's perturbations (`rmfeat --perturb --check` on an explore game's dump, every third frame of each seat: the empty change byte-identical, every change within the spec's shapes and indices, removed tokens' relations gone and the rest renumbered, every unit naming a row of the seat's frame; the `mean` and `resample` baselines over `--slot-stats`) |
-  | `traj` | the trajectory writer (`--trajectory-out`, `docs/trajectory_format.md`): in-process runs (bo1 with the omniscient part, bo3, concessions, a capped seat-A-only run) and their `--replay`: identical episodes, the replies the decision log's, tensors those of the dump's frames featurized, μ a distribution with mass at the reply, one episode per game with the `GAME_RESULT` footers; `python/rmtraj.py` vs the C++ reader; a `rm_driver.py --rmlog-dir` scripted match re-featurized; the teacher channel (`--teacher-a/-b`, `python/teacher.py`): at `--teacher-mix 1` the decisions are `rm_driver.py` scripted:hard's and the teacher's stream is the `--machine` stream byte for byte, at mix 0 the decision log is unchanged, at mix 0.5 the coin, the μ mixture and the replay; the labels `teacher.py`'s on the recorded streams; broken teachers fatal |
+  | `featurize` | the card tables and FEATURE_SPEC from `--cards-frame`, exported and read back; the corpus's and explore games' dumps featurized (deterministic, shapes and indices against the spec, row-order invariance, the actor entry point's refusal, learner targets); the layout registry's append-only property (a card and a keyword appended, an enum reordered: the same layout and tensors; capacities refused); `--selfcheck-featurize`; `rmfeat` vs in-process; the plan input (`--feature-plan`, `rmfeat --plan`: off byte-identical, the plan
+token while a plan is in force, its ends, plan steps, candidates, reserve margins on sculpted games); `python/pycheck.py` on the files; the open-vocabulary fixtures' gate sources featurized to their recorded inputs (`tests/open_vocab/inputs.json`, `pycheck.py --part open_vocab`); Attribution's perturbations (`rmfeat --perturb --check` on an explore game's dump, every third frame of each seat: the empty change byte-identical, every change within the spec's shapes and indices, removed tokens' relations gone and the rest renumbered, every unit naming a row of the seat's frame; the `mean` and `resample` baselines over `--slot-stats`) |
+  | `traj` | the trajectory writer (`--trajectory-out`, `docs/trajectory_format.md`): in-process runs (bo1 with the omniscient part, bo3, concessions, a capped seat-A-only run) and their `--replay`: identical episodes, the replies the decision log's, tensors those of the dump's frames featurized, μ a distribution with mass at the reply, one episode per game with the `GAME_RESULT` footers; `python/rmtraj.py` vs the C++ reader; a `rm_driver.py --rmlog-dir` scripted match re-featurized; the teacher channel (`--teacher-a/-b`, `python/teacher.py`): at `--teacher-mix 1` the decisions are `rm_driver.py` scripted:hard's and the teacher's stream is the `--machine` stream byte for byte, at mix 0 the decision log is unchanged, at mix 0.5 the coin, the μ mixture and the replay; the labels `teacher.py`'s on the recorded streams; broken teachers fatal; the plan input (`--feature-plan`): explore games writing version 4 episodes with no plan step, replayed identically and read by `rmtraj.py`, a log with a `PLAN` annotation added replaying as before and refused by a `--replay --feature-plan` |
   | `actorloop` | the continuous actor (`--actor`, `docs/actor.md`): six matches of a two-entry schedule (bo1 swapping sides, bo3 swapping decks), the status and results files against the episodes' footers, every match's decision log replayed alone to the same episodes, a rerun with the same run seed and actor id writing the same logs; the per-game cap (end reason `cap`, the actor goes on); a taught entry over three matches, labels a fresh `teacher.py`'s on each replay; a schedule rewritten mid-run picked up at the next match, then SIGTERM mid-match: exit 0, `QUIT` in the log, no partial episode; sideboard exploration (`sb_explore` for every agent at p 1): μ = `q` recomputed from replayed frames, the results lines' `sb`, swap counts covering 0–10, card weights moving the frequencies, replays and reruns identical, p 0 changing nothing, the schedule's refusals |
-  | `actor` | the policy projection's (`thresh=` / `disc=`) unit checks; then opt-in (`bin/<config>/robomage_nn` and `$ROBOMAGE_TORCH_PYTHON`, else skipped): the reference policy (`tools/nn/`) built; the checkpoint migration's acceptance (`learn/open_vocab_acceptance.py gate`: S0's fixture checkpoints migrated, against S0's outputs; skipped without the originals under `runs/`); `nn:` vs explore bo3 matches (one under `temp=0.02:thresh=0.03:disc=16`, its behaviour distributions checked), `.pt2` and TorchScript playing the same argmax match, exact re-featurization of a `--replay`, the three exports' agreement, `nn:` trajectories against `dump=` / `evals=`; `nn:remote:` through `rmserve` (concurrent actors, batches across clients) and through `tools/nn/serve_check.py` playing the in-process games, evaluations within 1e-5, handshake refusals, a killed server failing the actor; `robomage_nn --actor` reloading a replaced `nn:<model>` between matches; a continuous `--actor` smoke run (the random-initialised reference policy on both seats, one taught at mix 0.5, bo3: μ, labels, status and results checked, every match replayed to the same episodes); `nn:` self-play with `sb_explore` at p 0.5 (exploring steps' μ = `q` with the evaluation kept, other steps' μ = π); the recent-event history case (`--feature-history 32`, the reference policy over `rmfeat --history` tables): an `nn:` self-play bo3 match, exact re-featurization of its `--replay` with history tokens, its episodes and a `--replay --trajectory-out` the same, `--selfcheck-featurize` clean over the replay, exports refused across the option (`spec_hash`) |
+  | `actor` | the policy projection's (`thresh=` / `disc=`) unit checks; then opt-in (`bin/<config>/robomage_nn` and `$ROBOMAGE_TORCH_PYTHON`, else skipped): the reference policy (`tools/nn/`) built; the checkpoint migration's acceptance (`learn/open_vocab_acceptance.py gate`: S0's fixture checkpoints migrated, against S0's outputs; skipped without the originals under `runs/`); `nn:` vs explore bo3 matches (one under `temp=0.02:thresh=0.03:disc=16`, its behaviour distributions checked), `.pt2` and TorchScript playing the same argmax match, exact re-featurization of a `--replay`, the three exports' agreement, `nn:` trajectories against `dump=` / `evals=`; `nn:remote:` through `rmserve` (concurrent actors, batches across clients) and through `tools/nn/serve_check.py` playing the in-process games, evaluations within 1e-5, handshake refusals, a killed server failing the actor; `robomage_nn --actor` reloading a replaced `nn:<model>` between matches; a continuous `--actor` smoke run (the random-initialised reference policy on both seats, one taught at mix 0.5, bo3: μ, labels, status and results checked, every match replayed to the same episodes); `nn:` self-play with `sb_explore` at p 0.5 (exploring steps' μ = `q` with the evaluation kept, other steps' μ = π); the recent-event history case (`--feature-history 32`, the reference policy over `rmfeat --history` tables): an `nn:` self-play bo3 match, exact re-featurization of its `--replay` with history tokens, its episodes and a `--replay --trajectory-out` the same, `--selfcheck-featurize` clean over the replay, exports refused across the option (`spec_hash`); the plan input case (`--feature-plan`, the reference policy over `rmfeat --plan` tables): an `nn:` self-play bo3 making plans, its `PLAN` annotations, episodes' plan steps (μ, rows, `plan_card`), trace, narrative and `NN-STATS` counts agreeing, a rerun the same log, a plain `--replay` the same match, a `--replay --feature-plan` the same episodes, `rmfeat --plan-policy log:` re-featurizing it exactly, `rmtraj.py` reading the plan steps, `nn:remote:` through `rmserve` the same argmax match, exports refused across the option, `--actor --feature-plan` results counters summing to the plans, a plan ended at a game's end |
   | `workbench` | opt-in (`bin/<config>/rmwork`, `make workbench`, else skipped): `rmwork --selftest` (headless: every preset in both modes docked as the preset says, each mode keeping its layout, the settings file round trip, the key bindings, every UI font and the bars at 11 and 20 px, every colour theme and its contrast, named layouts, key rebinding, the later stages' settings, the card images on a synthetic cache); `rmwork --selftest-data --engine <engine>` (Replay's data on corpus logs and a bo3 match the engine replays: decision counts, every viewer's frames decoding, bo3 games and sideboarding, the narrative and each seat's own log, the replay cache, episodes joined, navigation, the error paths; the Table and the other tools against every frame in every view, nothing shown that the view cannot see; the evaluations' tools on the bo3 match's episodes with evaluations added; the match index cached beside the dump; Play: the engine's arguments per opponent, games against explore, random and the scripted agent played to their end through the session, only the human seat's frames kept, the stops, F2 and F6 (on recorded frames and live), targets and mana payment answered by clicks on the Table (sculpted games, and in Replay none), concessions, a bo3 sideboarded through the Sideboard tool (the guide's plan, a planned swap sent, a menu mismatch stopped), the decision log in Replay against the seat's frames, the engine's failures; the Table drawn with images from a synthetic cache); Attribution (`docs/workbench_plan.md` §2.8) with a stand-in RMIP server: units' evaluations, the cache, the Table layer, links, the State Tree's impact, the Tokens tool's heat, cancel, Shapley, a live Play decision explained and found again in Replay; Policy Compare (§2.10) with the stand-in server: no policy and one, three re-evaluated policies' KL, TV and argmax at every decision against the merged records, the agreement, the ranked list and its jump, a row's link, every view, two catalog checkpoints brought in (served, re-evaluated, the newest the reference); opt-in as `actor` (`robomage_nn`, `$ROBOMAGE_TORCH_PYTHON`), `rmwork --selftest-evals <reference policy>` (an `nn:` self-play bo3's real evaluations through the same tools: every decision evaluated, π a distribution; Attribution through rmserve, its cost printed; Policy Compare: the reference policy served twice agreeing everywhere, KL 0; Simulate's matches of the reference policy against itself and the scripted agent); Simulate (§2.9) in all three: the settings, arguments, judging, tally and summary units, the dialog and window, explore / random / scripted matches and an alternating batch whose results equal the engine's `--replay` of each log, a stand-in engine's failure and a cancel mid-batch, a match opened in Replay; `tools/scryfall/fetch_images.py --selftest` (the printing rule on canned Scryfall JSON, a token's printing from its maker's token set first) |
   | `knowledge` | `rmknow --selftest` / `--exactness`, soundness under `--selfcheck-knowledge`, isolation and truth |
-  | `fuzz` | C++ explore vs explore over the playable decks' matchups (`league/` and `heldout/`) (bo1, plus bo3 `explore:patient` and bo1 `--no-auto-mana`); draws are findings; then each fixture deck (`decks/tests/mech_*.dk`) against itself under `--coverage`: a key of its `.expect` with no hits is an error (summed counts `ci_out/coverage/<stem>.txt`; `docs/ci.md`) |
+  | `fuzz` | C++ explore vs explore over the playable decks' matchups (the pool `league/`) (bo1, plus bo3 `explore:patient` and bo1 `--no-auto-mana`); draws are findings; then each fixture deck (`decks/tests/mech_*.dk`) against itself under `--coverage`: a key of its `.expect` with no hits is an error (summed counts `ci_out/coverage/<stem>.txt`; `docs/ci.md`) |
   | `bench` | per-decision cost of a fixed explore workload by stage: engine alone, + frames, + knowledge, + featurizer, and (opt-in, as `actor`) evaluation in process and through `rmserve` (no threshold) |
   | `smoke` | scripted hard vs hard through `python/rm_driver.py`, and `python/pycheck.py` (incl. `python/rmtb.py` on C++-written RMTB samples, the sideboard guides and `scripted:hard+sb` bo3 matches at their targets) |
 
@@ -505,7 +506,7 @@ the file header holds the bump recipe; `--ref master` previews live Forge).
 - Accented names aren't transliterated for the filename/uid (`name_to_uid` drops non-ASCII) —
   fetch those by ASCII stem by hand. Vocab matching IS accent-insensitive (`ascii_fold_card_name`).
 - `tools/forge_fetch/provision_decks.py` (run by CI and by the SessionStart hook, remote sessions
-  only) fetches every vocab card plus the top-level/`league/`/`heldout/`/`candidates/` deck cards and their tokens,
+  only) fetches every vocab card plus the top-level/`league/`/`candidates/` deck cards and their tokens,
   including engine-synthesized ones (Amass → `b_0_0_<subtype>_army`, Investigate →
   `c_a_clue_draw`, Mobilize → `r_1_1_warrior`, Empower of Jace → `u_empower_jace`,
   `src/effects/effect_empower.cpp`'s `kEmpowerTokens`). A card that synthesizes a NEW token kind needs its
@@ -515,9 +516,18 @@ the file header holds the bump recipe; `--ref master` previews live Forge).
 
 A whole deck goes through the onboarding pipeline (`python3 tools/onboard/onboard.py`,
 `tools/onboard/README.md`): scrape, diff, provision, parse report, capability, the engine work, the
-vocab append below (its stage 7), text rows, checks and fuzz, designation to `league/` or `heldout/`,
-and the baseline (`rmtrain bench --decks`, the current policy's zero-shot benchmark on it). A
-`league/` deck joins a training run with `rmtrain add-decks` (`docs/rmtrain.md` §1.1).
+vocab append below (its stage 7), text rows, checks and fuzz, designation (the deck `git mv`'d into the pool `league/`, its
+designation written to the manifest), and the baseline (`rmtrain bench --decks`, the current policy's
+zero-shot benchmark on it). A training deck joins a run with `rmtrain add-decks` (`docs/rmtrain.md` §1.1).
+
+**Deck designation.** `bin/resources/decks/league/` is the pool of every playable deck (the directory
+keeps its old name); which pool decks are held out (never trained on) is the manifest
+`bin/resources/decks/designation.json` (`{"heldout": [stems]}`), every other pool deck being in the
+training league. It is the single source of truth: `rmtrain` (`league.decks`' refusal, `bench --decks
+league,heldout` and its groups; `learn/rmlearn/designation.py`) and `onboard.py` read it, nothing
+infers a designation from a path, and a rotation is an edit of that file alone (`onboard.py designate
+--deck <stem> --to league|heldout --force` records it in the status file too). No test names a
+designation; `onboard.py check` (the `vocab` tier) checks every manifest stem is a pool deck.
 `robomage --parse-report <card>` (`src/parse_report.h`) lists what the parser does not model in a
 card's script; a new card should report clean before it enters the vocab.
 
@@ -733,7 +743,9 @@ sections above are not repeated here.
   `c`'s ability `i` at row `c × abilities_per_card + i`, then the key band), `feature_spec`
   (FEATURE_SPEC: token types, slots, relations, per-table column plans at the registry's positions,
   `spec_json` / `spec_hash`), `featurizer` (`featurize_seat`, the actor
-  entry point, refusing a non-seat frame; `featurize_viewer`, learner-side; the tensors file),
+  entry point, refusing a non-seat frame; `featurize_plan_step`; `featurize_viewer`, learner-side; the
+  tensors file), `plan` (the plan input's `PlanState`: a seat's reserve plan across its frames, plan
+  points, candidates, the reserve margins; `docs/featurizer.md` §3.8),
   `targets` (learner targets from the omniscient frame), `frame_stream` (a recorded stream frame by
   frame), `setup` (`Featurization`: the cards file and text table loaded, the tables exported with
   their `manifest.json` and `registry.json`, `manifest()`),
@@ -751,7 +763,7 @@ sections above are not repeated here.
   from the actor entry point equal under the scramble and permutation checks' frames, the
   omniscient frame refused; `SELFCHECK-FEATURIZE:` summary
 - `src/deck_check.{h,cpp}` — `--check-decks` (`--check-decks-dir`, a directory or one `.dk`): every
-  top-level / `league/` / `heldout/` deck card loads and is in the vocab; plays no game
+  top-level / `league/` deck card loads and is in the vocab; plays no game
 - `src/parse_report.{h,cpp}` — `--parse-report <card|@vocab|@file>`: each card's script parsed afresh
   with the parser's findings (`ParseFinding`, `parse_card_findings` in `src/parse.h`: unhandled
   categories, unread params, unbound trigger modes, unapplied statics and replacements, unknown
@@ -769,7 +781,9 @@ sections above are not repeated here.
   play-time thresholding and discretisation, the `nn:` agent's `thresh=` / `disc=`; `play_spec.h`: the `--play` resolver
   and its global script; `trace.h`: `--trace-decisions`; `register_agent_kind`: a kind a binary
   adds, `nn:` in `robomage_nn`). `driver.h` is the engine side:
-  `--agent-a/-b`, `--play`, `--actions` (imply `--machine`), the human seats, the provider, the trace;
+  `--agent-a/-b`, `--play`, `--actions` (imply `--machine`), the human seats, the provider, the trace,
+  under `--feature-plan` the seats' plan steps (checked, logged as `PLAN` annotations, replayed;
+  `docs/game_running.md`);
   `trajectory.h` too: the trajectory writer (`--trajectory-out DIR`, `--trajectory-seats`,
   `--trajectory-omniscient`), one episode file per game from the recorded seats' decoded frames, the
   deciding agent's `last_behaviour` (μ, versions, evaluations) and the game boundaries;
@@ -801,8 +815,10 @@ handshake JSON, the shared region, request / response layouts.
   one `tier_*.cpp` per tier group, `proc.*` (engine subprocesses, started with `posix_spawn`, and the
   job pool), `scenarios.{h,cpp}` (the scenario keys and runner), `knowledge_lines.*` (the
   `expect_dump*` lines), `corpus.*`,
-  `traj.*` (episode reading and comparisons, the `traj`, `actorloop` and `actor` tiers),
+  `traj.*` (episode reading and comparisons, the `traj`, `actorloop` and `actor` tiers), `traj_plan.cpp` /
+  `tier_actor_plan.cpp` (the plan input's `traj` and `actor` cases),
   `featurize_layout.*` (the layout registry's append-only property, `featurize` tier),
+  `featurize_plan.*` (the plan input's checks, `featurize` tier),
   `registry_check.*` (the registry's and the card digest's checks, `vocab` tier), `coverage_check.*` (the
   fixture decks' `.expect` keys against their summed `--coverage` counts, `fuzz` tier), `scan.cpp` (error/warning classification); flags `--tier`, `-j`, `--seed`, `--binary`,
   `--out-dir` (default `ci_out/`), `--fuzz-games`, `--smoke-games`, `--matchups`, `--mode`,
@@ -820,7 +836,7 @@ handshake JSON, the shared region, request / response layouts.
   DUMP --viewer A|B [--check [--every N]] [--decision N --out FILE] [--baseline B --reference FILE]` (a
   decision's Attribution units and their changes; `--check`: the `featurize` tier's perturbation checks),
   `--slot-stats DUMP… --out FILE` (the slot statistics, keyed by `spec_hash`); `--tables DIR`, `--text-table
-  FILE`, `--registry FILE`
+  FILE`, `--registry FILE`, `--history N`, `--plan` (the plan input) with `--plan-policy none|first`
 - `tools/rmembed/` — `bin/<config>/rmembed` (`make rmembed`, libtorch): the BERT encoder in the
   libtorch C++ API and its safetensors reader; writes the oracle-text table
 - `tools/embed/` — `MODEL_PIN` (the text model's repo, commit, pooling, prefix), `fetch_model.py`
@@ -875,7 +891,7 @@ handshake JSON, the shared region, request / response layouts.
   TV against a reference, the agreement overall, per seat and per turn, the ranked disagreements), `policy_compare_view`
   (the tool: π side by side at the decision, the divergence and value plots, the agreement, the ranked list jumping the
   cursor; its catalog popup bringing checkpoints in: served through `App::serve_model`, the replay re-evaluated with
-  them, `App::compare_bring_in`), `selftest_policy_compare` (its checks in all three self-tests), `new_game_dialog`
+  them, `App::compare_bring_in`), `selftest_policy_compare` (its checks in all three self-tests), the plan input (§2.11): `plans` (ImGui-free: a match's plan steps from the log's `PLAN` lines and the episodes, each seat's plan in force, the reserved card's handle per view, the menu rows' `reserve_margin` and how each plan ended, from `featurize::PlanState` over the seat frames; what a view may see of them; the Table's badges, the Game Log's lines), `plan_view` (the Inspector's and Choices' plan step, plan in force and Margin column), `model_spec` (an export's spec from the tables it was built on: Play and Simulate add `--feature-plan`), `selftest_plans` (its checks in `--selftest` and `--selftest-data`), `new_game_dialog`
   (decks, opponents, models, the choices kept as `new_game` in `settings.json`), `policy_catalog` (the runs directory's policies newest first, ImGui-free: a row per run's `final`, fixed point and other named checkpoint with its export formats, dated by `metrics.jsonl` else the files' times, `runs/latest` pinned first, periodic checkpoints, the seed and the live export hidden, old layouts' copies never; then the zipped exports; New Game's models and the Add row's suggestions; `selftest_policy_catalog` its checks), the Models tool (§4.1 item 4): `model_manager` (ImGui-free: the policy rows' filter, run and
   sort with `latest` first, each row's compatibility, its model manifest against the engine's tables' from `--cards-frame`, on
   `CompatChecker`'s thread), `model_manager_view` (the tool: the server strip, the table, Play against, Serve, Copy path),
@@ -961,8 +977,8 @@ handshake JSON, the shared region, request / response layouts.
   `.dk` scraper (stdlib only, its own README; `--manifest` records the scrape)
 - `tools/onboard/` — the deck onboarding pipeline (its README):
   `onboard.py <stage|all|report|check>` over `bin/resources/decks/candidates/` (scraped decks, every
-  deck's committed `<stem>.status.json`, the generated capability report `REPORT.md`), `league/`
-  (training) and `heldout/` (never trained on); `mechanic_sizes.json` (findings grouped into mechanics,
+  deck's committed `<stem>.status.json`, the generated capability report `REPORT.md`), the pool
+  `league/` and the designation manifest `designation.json` (training or held out); `mechanic_sizes.json` (findings grouped into mechanics,
   with size estimates)
 
 **Learner (`learn/`, torch, its own venv; `learn/README.md`)**
@@ -976,12 +992,41 @@ handshake JSON, the shared region, request / response layouts.
   ([`docs/rmtrain.md`](docs/rmtrain.md)); checks `learn/check_rmtrain.py` (`--smoke`: a tiny run)
 - `learn/rmlearn/migrate.py` — checkpoints of an earlier layout onto the current one, by name (`--run`: a
   run's `ckpt/`, the originals kept in `ckpt.v1/`; `docs/rmtrain.md` §1.2); `learn/open_vocab_acceptance.py`
-  — its acceptance against S0's fixtures (`full`, the gate's `gate`, `inputs`)
+  — its acceptance against S0's fixtures (`full`, the gate's `gate`, `inputs`). `--plan-input`: a network
+  without the plan input widened to it (`model.widen_plan_input`, bit for bit the same at every engine
+  decision) and exported on the plan spec (`docs/rmtrain.md` §1.3; a run's `model.plan_input` widens a
+  `run.start_from` checkpoint itself); `learn/plan_input_acceptance.py` — its acceptance on recorded matches
+- `learn/rmlearn/plans.py` — the plan input's tallies: the training actors' recent plans (`rmtrain status`)
+  and a benchmark's plans per policy, deck and card (results lines and the logs' `PLAN` lines)
 - `learn/ablate.py` (`rmlearn/ablation.py`, `rmlearn/ablation_plot.py`) — ablations of a network's card
   inputs over a seeded sample of a run's recorded decisions: `identity` (a card's id row replaced by the
   unknown-card vector), `properties` (groups of card / text / ability / part table columns replaced),
   `report` and `plot` over a result directory (`<run>/ablation/<kind>-<checkpoint>`); the GPU's only
   process while it runs (`learn/README.md`)
+- `learn/weight_map.py` — the weight map of a network snapshot, `docs/weight_map.md`: every tensor and
+  what indexes it, the reserved and unfed input positions, each hidden unit's status (live, faint, off),
+  the attention heads and relation biases, the pointer head's units by action category, linear probes,
+  the change since `--previous`; per-position detail in `<run>/weight_map/<checkpoint>.json`. Run it
+  after every new snapshot (a run's final network) and commit the document; its §9, the editing notes
+  (the direct weight edits tried and their results), is kept by hand and carried over
+- `learn/weight_edits/` — direct weight edits, run from the repository root with the learner's venv:
+  the toolset `wedit/` (selectors by card, category and scenario, states on recorded decisions, linear
+  reads, locating, installing and checking an edit; `docs/weight_map.md` §9 "The toolset") and its
+  command `locate.py` (the weights associated with a card, category or scenario); `lab.py` (the
+  snapshot, its tables and labels, recorded decisions, saving an edited network; the run, output
+  directory and edit file from `WEDIT_RUN` / `WEDIT_OUT` / `WEDIT_EDIT`); the `hold2` edit's task scripts
+  and `hold2.json` (the timing rules being written into the weights: the card class, hold, release, the
+  link exemptions, the pass limits of each task); the plan input's seed edit `reserve.json` and its
+  stages (`reserve_games.py` the self-play sets, `reserve_open.py` the opened control, `reserve_units.py`
+  the rules' pointer-head units, the release unit's refit and the keep rule (installed in the pointer head's
+  direct block, `model.install_keep`), `reserve_check.py` the exact,
+  plan-step, learner and game checks, `reserve_diagnose.py` each plan followed to its end, `reserve_keep.py`
+  the keep rule's flips, the release unit at end steps and the report; `reserve_common.py` shared; outputs
+  under `runs/plan-input/`); the second seed, `reserve_direct.py` with `reserve_direct.json` (hold, release
+  and respond written into the direct block of `plan-reserve-12h-2`'s final network, `model.install_rule`:
+  the grid's networks, the chosen one as `seeded2.pt`, the exact check and the report; outputs under
+  `runs/plan-input/seed2/`); datasets, fitted units and edited
+  networks stay under `runs/weight-edits/` (git-ignored); results go into `docs/weight_map.md` §9
 
 **Python (`python/`, stdlib only)**
 - `scripted_core.py` — the rule-based scripted agent's decisions (`ScriptedCore`, all `scripted:*`
@@ -1029,6 +1074,8 @@ handshake JSON, the shared region, request / response layouts.
 contract), `trajectory_format.md` (trajectory episodes), `actor.md` (the continuous actor, its
 schedule, status and results files), `inference_protocol.md` (remote evaluation),
 `rules_deviations.md`, `sideboard_guides.md` (the league sideboard guides; `python/pycheck.py` parses its
-tables), `rmtrain.md` (the training program), `mtg_comprehensive_rules.md` (the rules reference); plans:
+tables), `rmtrain.md` (the training program), `weight_map.md` (the current snapshot's weights: layout, unused
+positions, known relationships, the edits tried; generated by `learn/weight_map.py`),
+`mtg_comprehensive_rules.md` (the rules reference); plans:
 `league48h_plan.md` (the next training run), `league26_24h_plan.md` (the same run in 24 hours),
-`workbench_plan.md` (the analysis-and-play GUI), `llm_play_plan.md` (deferred).
+`workbench_plan.md` (the analysis-and-play GUI), `plan_input_plan.md` (a plan input for reserving mana: built, seeded by a weight edit and trained twice; results in its §8), `llm_play_plan.md` (deferred).

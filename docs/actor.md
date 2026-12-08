@@ -184,6 +184,8 @@ before a game writes no line for that game. One JSON object per line:
 | `policy_versions_a`, `policy_versions_b` | the distinct versions of the seat's behaviour policy in the game (arrays; the random agent's 0, none for `explore`) |
 | `rmlog` | the match's decision log |
 | `sb` | games 2 and 3 only: the sideboarding phase before the game, per seat (A / B, engine seats), for every agent kind: `{"A": {"explored": bool, "swaps": n, "in": [card, …], "out": [card, …]}, "B": {…}}`, `explored` whether the phase's sb_explore coin landed (false for a seat that does not explore), `swaps` the completed swaps (the cuts), `in` / `out` the cards moved in order, named as the frames name them (including a one-row menu the engine took) |
+| `plans_a`, `plans_b` | under `--feature-plan` only, for each seat an `nn:` agent plays (omitted otherwise): the plans the seat made in the game (plan steps choosing a reserve row, `docs/trajectory_format.md` §1.2) |
+| `plans_cast_end_step_<x>`, `plans_cast_response_<x>`, `plans_cast_own_turn_<x>`, `plans_dropped_<x>`, `plans_left_hand_<x>` | with `plans_<x>` (`<x>` = `a` / `b`): how the game's plans ended (`docs/featurizer.md` §3.8): the reserved card cast at the opponent's end step with an empty stack, cast at another time of the opponent's turn, cast in the seat's own turn; dropped (the next main phase came, or the game ended: a plan never outlives its game); the card left the hand otherwise. They sum to `plans_<x>` |
 | `episode` | the game's episode file, or null (an eval match, no recorded seat) |
 | `seconds` | the game's wall time |
 

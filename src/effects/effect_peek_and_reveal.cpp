@@ -16,6 +16,7 @@
 #include "../components/zone.h"
 #include "../ecs/coordinator.h"
 #include "../input_logger.h"
+#include "../parse.h"
 #include "../queries/characteristics.h"
 #include "../queries/players.h"
 #include "../queries/visibility.h"
@@ -148,7 +149,7 @@ bool parse_peek_and_reveal(AbilityDef &ab, const std::string &key, const std::st
     if (key == "NoReveal") { effect_params<PeekParams>(ab).no_reveal = (value == "True"); return true; }
     if (key == "RevealOptional") { effect_params<PeekParams>(ab).reveal_optional = (value == "True"); return true; }
     if (key == "ImprintRevealed") { effect_params<PeekParams>(ab).imprint_revealed = (value == "True"); return true; }
-    if (key == "PeekAmount") { effect_params<PeekParams>(ab).peek_amount = std::stoi(value); return true; }
+    if (key == "PeekAmount") { script_int(value, effect_params<PeekParams>(ab).peek_amount, key); return true; }
     return false;
 }
 

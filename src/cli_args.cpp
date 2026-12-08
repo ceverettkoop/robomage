@@ -234,6 +234,8 @@ static const CliOption OPTIONS[] = {
     {"--feature-history", nullptr, true, false,
         [](const char *v) { feature_history_events = static_cast<uint32_t>(std::strtoul(v, nullptr, 10)); },
         nullptr},
+    // The plan input of the engine's featurizers (state_format/cards_file.h; docs/featurizer.md §3.8).
+    {"--feature-plan", nullptr, false, false, [](const char *) { feature_plan = true; }, nullptr},
     // Write every game's trajectory episode (agents/trajectory.h): the directory, the recorded
     // seats and the learner-side omniscient featurization.
     {"--trajectory-out", nullptr, true, false, [](const char *v) { trajectory_out_dir = v; }, nullptr},

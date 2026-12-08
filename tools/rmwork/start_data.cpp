@@ -303,7 +303,7 @@ RecentGame read_recent_game(const std::string &log, bool play, const StartScanRe
     // The replay cache's narrative of this log, under the engine replays run with.
     const EngineIdentity engine = engine_identity(r.replay_engine);
     if (!engine.found) return g;
-    const CacheEntry e = cache_entry(r.cache_root, replay_cache_key(bytes, engine));
+    const CacheEntry e = cache_entry(r.cache_root, replay_cache_key(bytes, engine, replay_arguments(info)));
     if (!cache_entry_complete(e) || !read_tail(e.narrative, NARRATIVE_TAIL, &text)) return g;
     const LogResult cached = parse_result_lines(text);
     if (!cached.known(g.bo3)) return g;

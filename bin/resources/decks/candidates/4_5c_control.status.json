@@ -1,0 +1,225 @@
+{
+ "deck": "4_5c_control",
+ "location": "candidates",
+ "source": {
+  "archetype_id": 766,
+  "deck_id": 920530,
+  "deck_url": "https://mtgtop8.com/event?d=920530&f=LE",
+  "format": "LE",
+  "meta_share": 0.7,
+  "name": "4/5c Control",
+  "rank": 32,
+  "scraped": "2026-12-07",
+  "section": "control",
+  "site": "mtgtop8",
+  "url": "https://mtgtop8.com/format?f=LE&meta=39",
+  "window": "Last 2 Months"
+ },
+ "stages": {
+  "capability": {
+   "detail": {
+    "clean": [
+     "Commercial District",
+     "Dress Down",
+     "Phlage, Titan of Fire's Fury",
+     "Xander's Lounge"
+    ],
+    "mechanics": {
+     "static_param:Amount": {
+      "cards": [
+       "Leyline Binding"
+      ],
+      "findings": [
+       "static_param:Amount"
+      ],
+      "size": "S"
+     },
+     "svar_expr:Count$Domain": {
+      "cards": [
+       "Leyline Binding"
+      ],
+      "findings": [
+       "svar_expr:Count$Domain"
+      ],
+      "size": "S"
+     }
+    },
+    "needs": {
+     "Leyline Binding": [
+      "static_param:Amount",
+      "svar_expr:Count$Domain"
+     ]
+    },
+    "new_cards": [
+     "Commercial District",
+     "Dress Down",
+     "Leyline Binding",
+     "Phlage, Titan of Fire's Fury",
+     "Xander's Lounge"
+    ],
+    "size_points": 2
+   },
+   "inputs": {
+    "deck": "398668a05a39658a2a7323ab847b2420180d7662d2d2162f7ebf9df9073c193d",
+    "engine": "bf5c11e9e63dfc2c0b19ab49153f56049e248738d250dcbcd5b96ace0b1fae5c",
+    "scripts": "cbd3dbfb486a469d380841674979e81e05960a49b8f15ba2e8e92fd337f7a602",
+    "sizes": "afea8b660ea0f4ca457114c4122ab6bd6554643d2b02ce243c4211c95d6d80d7",
+    "tokens": "119135989ee4df0e56ae6d0bb9d3b166b4a23740745a2376cf7d77eb995b55e2",
+    "vocab": "55bfeea727fb789a2a98deac845bfff5ca1e5e69bef426e81181b703e040f438"
+   },
+   "result": "ok",
+   "summary": "5 new card(s): 4 clean, 1 need 2 mechanic(s) (2 points)",
+   "time": "2026-12-07T14:50:56"
+  },
+  "diff": {
+   "detail": {
+    "distinct": 41,
+    "in_vocab": 36,
+    "no_script": [],
+    "not_in_vocab": [
+     "Commercial District",
+     "Dress Down",
+     "Leyline Binding",
+     "Phlage, Titan of Fire's Fury",
+     "Xander's Lounge"
+    ]
+   },
+   "inputs": {
+    "deck": "398668a05a39658a2a7323ab847b2420180d7662d2d2162f7ebf9df9073c193d",
+    "scripts": "cbd3dbfb486a469d380841674979e81e05960a49b8f15ba2e8e92fd337f7a602",
+    "vocab": "55bfeea727fb789a2a98deac845bfff5ca1e5e69bef426e81181b703e040f438"
+   },
+   "result": "ok",
+   "summary": "41 cards: 36 in vocab, 5 new (0 without a script)",
+   "time": "2026-12-07T14:50:55"
+  },
+  "parse": {
+   "detail": {
+    "cards": {
+     "Commercial District": {
+      "card": "Commercial District",
+      "faces": [
+       "Commercial District"
+      ],
+      "findings": [],
+      "layout": "normal",
+      "script": "cardsfolder/c/commercial_district.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     },
+     "Dress Down": {
+      "card": "Dress Down",
+      "faces": [
+       "Dress Down"
+      ],
+      "findings": [],
+      "layout": "normal",
+      "script": "cardsfolder/d/dress_down.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     },
+     "Leyline Binding": {
+      "card": "Leyline Binding",
+      "faces": [
+       "Leyline Binding"
+      ],
+      "findings": [
+       {
+        "detail": "ReduceCost Amount$ X",
+        "kind": "static_param",
+        "line": "S:Mode$ ReduceCost | ValidCard$ Card.Self | Type$ Spell | Amount$ X | EffectZone$ All | Description$ Domain — This spell costs {1} less to cast for each basic land type among lands you control.",
+        "name": "Amount"
+       },
+       {
+        "detail": "X = Count$Domain",
+        "kind": "svar_expr",
+        "line": "SVar:X:Count$Domain",
+        "name": "Count$Domain"
+       }
+      ],
+      "layout": "normal",
+      "script": "cardsfolder/l/leyline_binding.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     },
+     "Phlage, Titan of Fire's Fury": {
+      "card": "Phlage, Titan of Fire's Fury",
+      "faces": [
+       "Phlage, Titan of Fire's Fury"
+      ],
+      "findings": [],
+      "layout": "normal",
+      "script": "cardsfolder/p/phlage_titan_of_fires_fury.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     },
+     "Xander's Lounge": {
+      "card": "Xander's Lounge",
+      "faces": [
+       "Xander's Lounge"
+      ],
+      "findings": [],
+      "layout": "normal",
+      "script": "cardsfolder/x/xanders_lounge.txt",
+      "tokens": [],
+      "vocab": [
+       -1
+      ]
+     }
+    },
+    "no_script": []
+   },
+   "inputs": {
+    "deck": "398668a05a39658a2a7323ab847b2420180d7662d2d2162f7ebf9df9073c193d",
+    "engine": "bf5c11e9e63dfc2c0b19ab49153f56049e248738d250dcbcd5b96ace0b1fae5c",
+    "scripts": "cbd3dbfb486a469d380841674979e81e05960a49b8f15ba2e8e92fd337f7a602",
+    "tokens": "119135989ee4df0e56ae6d0bb9d3b166b4a23740745a2376cf7d77eb995b55e2",
+    "vocab": "55bfeea727fb789a2a98deac845bfff5ca1e5e69bef426e81181b703e040f438"
+   },
+   "result": "ok",
+   "summary": "5 new card(s), 1 with findings (2 findings), 0 without a script",
+   "time": "2026-12-07T14:50:55"
+  },
+  "provision": {
+   "detail": {
+    "fetched": [
+     "Commercial District",
+     "Dress Down",
+     "Leyline Binding",
+     "Phlage, Titan of Fire's Fury",
+     "Xander's Lounge"
+    ],
+    "on_forge_master": [],
+    "tokens": [],
+    "tokens_fetched": [],
+    "tokens_missing": [],
+    "unobtainable": []
+   },
+   "inputs": {
+    "deck": "398668a05a39658a2a7323ab847b2420180d7662d2d2162f7ebf9df9073c193d",
+    "scripts": "cbd3dbfb486a469d380841674979e81e05960a49b8f15ba2e8e92fd337f7a602",
+    "vocab": "55bfeea727fb789a2a98deac845bfff5ca1e5e69bef426e81181b703e040f438"
+   },
+   "result": "ok",
+   "summary": "5 fetched, 0 not at the Forge pin (0 on master), 0 token(s) (0 fetched, 0 missing)",
+   "time": "2026-12-07T14:50:06"
+  },
+  "scrape": {
+   "detail": {
+    "deck": "398668a05a39658a2a7323ab847b2420180d7662d2d2162f7ebf9df9073c193d"
+   },
+   "inputs": {},
+   "result": "ok",
+   "summary": "4/5c Control, 0.7% (control), 60 main + 15 side",
+   "time": "2026-12-07T14:49:59"
+  }
+ }
+}

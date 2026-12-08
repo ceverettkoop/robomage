@@ -1,0 +1,225 @@
+{
+ "name": "reserve",
+ "base": "runs/plan-input/base-widened.pt",
+ "what": "The plan input's seed (docs/plan_input_plan.md \u00a76): the widened hold2-12h final network opened (the plan inputs set, the plan types' keys opened: the control) and five rules in pointer-head units keyed on them (the seeded network).",
+ "open": {
+  "seed": 0,
+  "key_bias": -5.0,
+  "fit_key_bias": false,
+  "plan_norm": 40.0,
+  "option_norm": 40.0,
+  "kind_norm": 8.0,
+  "margin_norm": 4.0,
+  "marker_heads": [
+   0
+  ],
+  "marker_rel": 6.0,
+  "option_heads": [
+   0
+  ],
+  "option_rel": 4.0,
+  "lr": 0.01,
+  "iters": 6000,
+  "thresholds": {
+   "T": 2.0,
+   "tau": 0.5,
+   "Tm": 1.0,
+   "tau_m": 0.25,
+   "Tq": 2.0,
+   "flip_margin": 0.2
+  },
+  "weights": {
+   "kl": 300.0,
+   "value": 100.0,
+   "uniform": 10.0,
+   "flip": 1000.0,
+   "dlog": 0.0
+  },
+  "data": {
+   "fit": {
+    "plan": 30000,
+    "steps": 6000,
+    "noplan": 8000,
+    "opp": 4000
+   },
+   "held": {
+    "plan": 6000,
+    "steps": 3000,
+    "noplan": 4000,
+    "opp": 4000
+   }
+  },
+  "objective": "probes",
+  "probe": {
+   "on": 6.0,
+   "on_max": 10.0,
+   "off_plan": 6.0,
+   "off_free": 16.0,
+   "weight": 0.01,
+   "free_weight": 4.0,
+   "free_rows": 16384,
+   "l2": 0.0001,
+   "lr": 0.003,
+   "rule_weight": {
+    "keep": 0.1
+   }
+  },
+  "margin_scale": 0.25,
+  "fitted": "fitted-try6.pt"
+ },
+ "rules": {
+  "choose": {
+   "rows": "a plan step's candidate rows",
+   "change": "a logit near the none row's: about half of plan steps with a candidate reserve under sampled play"
+  },
+  "hold": {
+   "rows": "the reserved card's cast row",
+   "when": "the seat's own turn, a plan in force",
+   "logits": -3.0
+  },
+  "keep": {
+   "rows": "any other row that spends mana with reserve_margin < 0",
+   "when": "the seat's own turn, a plan in force",
+   "logits": -3.0
+  },
+  "release": {
+   "rows": "the reserved card's cast row",
+   "when": "the opponent's end step, empty stack, a plan in force",
+   "logits": "fitted: the cast row the argmax in most such decisions"
+  },
+  "respond": {
+   "rows": "the reserved card's cast row",
+   "when": "the opponent's turn, an opponent's object on the stack, a plan in force",
+   "logits": 2.0
+  }
+ },
+ "limits": {
+  "control": {
+   "kl_mean": 0.001,
+   "argmax_flips": 0.005,
+   "value_change_mean": 0.005,
+   "noplan_bit_identical": true
+  },
+  "seeded": {
+   "noplan_bit_identical_decisions": 50000
+  },
+  "bench": {
+   "control_vs_mirror": 0.01,
+   "seeded_vs_mirror_min": -0.01,
+   "matches": 2400
+  },
+  "plans": {
+   "cast_end_step_or_response_min": 0.5,
+   "reserved_casts_per_game_within": 0.1
+  }
+ },
+ "units": {
+  "collect": {
+   "near": {
+    "fit": {
+     "plan": 40000,
+     "steps": 12000,
+     "noplan": 30000
+    },
+    "held": {
+     "plan": 15000,
+     "steps": 5000,
+     "noplan": 15000
+    }
+   },
+   "sampled": {
+    "fit": {
+     "plan": 15000,
+     "steps": 8000,
+     "noplan": 5000
+    },
+    "held": {
+     "plan": 8000,
+     "steps": 4000,
+     "noplan": 5000
+    }
+   },
+   "keep3_argmax": {
+    "fit": {
+     "plan": 20000,
+     "steps": 4000,
+     "noplan": 10000
+    },
+    "held": {
+     "plan": 6000,
+     "steps": 2000,
+     "noplan": 4000
+    }
+   }
+  },
+  "probe": {
+   "on": 6.0,
+   "on_max": 8.0,
+   "give_up": 8.0,
+   "off_plan": 6.0,
+   "off_free": 20.0,
+   "free_weight": 10.0,
+   "l2": 0.0001,
+   "lr": 0.001,
+   "iters": 3000,
+   "hard_weight": 1.0,
+   "off_hard": 0.5
+  },
+  "hold": -3.0,
+  "keep": -3.0,
+  "respond": 2.0,
+  "release_frac": 0.8,
+  "release_refit_sets": "near,sampled,keep3_argmax",
+  "keep_weight": -3.0,
+  "choose_sampled": 0.5,
+  "choose_argmax": [
+   0.25,
+   0.75
+  ],
+  "slots": [
+   60,
+   79,
+   90,
+   94,
+   104,
+   108,
+   141,
+   142
+  ],
+  "choose_tol": 0.02,
+  "opp_group": {
+   "units": 5,
+   "lr": 0.001,
+   "iters": 4000,
+   "release_margin": 0.1,
+   "release_over": 3.0,
+   "w_release": 1.0,
+   "w_respond": 1.0,
+   "w_hard": 4.0,
+   "w_other": 1.0,
+   "w_free": 10.0,
+   "off_free": 20.0,
+   "l2": 0.0001
+  },
+  "probe_release": {
+   "off_free": 26.0,
+   "free_weight": 20.0,
+   "mined_weight": 4.0,
+   "off_mined": 10.0,
+   "blocks": [
+    0,
+    1,
+    3
+   ]
+  },
+  "probe_respond": {
+   "off_free": 26.0,
+   "free_weight": 20.0
+  },
+  "release_v_max": 1.0,
+  "mine": {
+   "decisions": 250000,
+   "above": -20.0
+  }
+ }
+}

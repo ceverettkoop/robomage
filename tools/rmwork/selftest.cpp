@@ -27,6 +27,7 @@
 #include "selftest_policy_compare.h"
 #include "selftest_priority.h"
 #include "selftest_reevaluation.h"
+#include "selftest_plans.h"
 #include "selftest_simulation.h"
 #include "selftest_start.h"
 #include "selftest_table.h"
@@ -910,7 +911,7 @@ static void check_later_settings(Tally *t, const std::string &tmp) {
     s.stops.own.fill(false);
     s.stops.opponent[2] = s.stops.opponent[8] = true;
     s.image_cache = "/cache/images";
-    s.new_game.deck = "heldout/storm";
+    s.new_game.deck = "league/storm";
     s.new_game.seat = 1;
     s.new_game.opponent = "model";
     s.new_game.model = "/runs/a/exports/m9.pt2";
@@ -926,7 +927,7 @@ static void check_later_settings(Tally *t, const std::string &tmp) {
         "the engine, models, stops, image and new-game settings do not round-trip: " + err);
     check(t,
         back.new_game.seat == 1 && back.new_game.bo3 && back.new_game.seed == 424242 && !back.new_game.auto_mana &&
-            back.new_game.model_read && back.new_game.opponent == "model" && back.new_game.deck == "heldout/storm",
+            back.new_game.model_read && back.new_game.opponent == "model" && back.new_game.deck == "league/storm",
         "the read-back New Game choices differ");
     check(t,
         back.models.policies.size() == 2 && back.models.policies[1].id == "b.2-x_" && !back.stops.own[1] &&
@@ -1256,6 +1257,7 @@ int run_selftest() {
     check_inference_server_units([&t](bool ok, const std::string &what) { check(&t, ok, what); });
     check_model_manager_units([&t](bool ok, const std::string &what) { check(&t, ok, what); }, tmp);
     check_simulation_units([&t](bool ok, const std::string &what) { check(&t, ok, what); }, tmp);
+    check_plan_spec_units([&t](bool ok, const std::string &what) { check(&t, ok, what); }, tmp);
     begin_headless();
     check_theme_contrast(&t);
     check_image_units([&t](bool ok, const std::string &what) { check(&t, ok, "Images: " + what); }, tmp);

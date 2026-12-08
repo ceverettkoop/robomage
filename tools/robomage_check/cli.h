@@ -11,7 +11,7 @@
 // std-only RMSTATE decoder and the agents' frame reader and Python-compatible generator. Tiers
 // (default: all of them, in this order):
 //
-//   vocab      the engine's --check-decks over the top-level, league/ and heldout/ decks; the parse
+//   vocab      the engine's --check-decks over the top-level and league/ (pool) decks; the parse
 //              report over the vocab against tests/parse_report/vocab.json (--record rewrites it);
 //              tools/onboard/onboard.py check over the candidates (stale status files warn)
 //   concede    the CR 104.3a concession sentinels (-2 / -3) at bo1 / bo3 decisions over the RMSTATE
@@ -25,7 +25,7 @@
 //              scenarios; dump re-encoding, decoder refusals, RMSTATE sessions, name-a-card menus
 //   knowledge  rmknow --selftest / --exactness; explore games under --selfcheck-knowledge; RMSTATE
 //              sessions against their dumps; rmknow --isolation and --truth
-//   fuzz       C++ explore vs explore over the playable decks' matchups (league/ and heldout/: bo1,
+//   fuzz       C++ explore vs explore over the playable decks' matchups (the pool league/: bo1,
 //              bo3 explore:patient matches and --no-auto-mana games; --matchups "deck:*" plays one deck
 //              against every playable deck in every leg); draws are findings. Then each fixture deck
 //              (decks/tests/mech_*.dk) against itself under --coverage: a key of its .expect with no

@@ -56,6 +56,12 @@ CostParts parse_ward_cost(const std::string &arg);
 // Records a finding against the script line in scope, while a findings parse runs.
 void parse_finding(const char *kind, const std::string &name, const std::string &detail);
 
+// Reads `value`, script text that must be a literal integer, into `out` (parse_int_literal,
+// str_util.h). Any other text leaves `out` as it was, is recorded as a "number" finding naming
+// `name` (the param or keyword it was given for), and returns false: no part of it is taken as a
+// number, and no text aborts the parse.
+bool script_int(const std::string &value, int &out, const std::string &name);
+
 // ── Parser findings (--parse-report, parse_report.h) ─────────────────────────────────────────
 //
 // Something a script says that the parser met and does not model: an ability category with no

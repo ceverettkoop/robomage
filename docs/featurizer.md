@@ -62,9 +62,10 @@ per tensor its values over every decision concatenated along the first dimension
 
 Every `STATE` table with id 20-49 or 90-95 is a token type, except `strings` and the tables a fold
 takes whole (§3.6: `own_deck`, `k_seen`, `k_known_hand`); plus the synthetic `ledger` and, with the
-history option, `hist_event` / `hist_card` (§3.7). A type's `tok_type` is its registry position
+history option, `hist_event` / `hist_card` (§3.7), and with the plan option `plan` / `plan_option`
+(§3.8). A type's `tok_type` is its registry position
 (§6.1), matched by name; tokens come in id order. Current ids: the table types in ascending table id
-(0-31), `ledger` 32, `hist_event` 33, `hist_card` 34, `pool_mana` 35; a new type takes the next free
+(0-31), `ledger` 32, `hist_event` 33, `hist_card` 34, `pool_mana` 35, `plan` 36, `plan_option` 37; a new type takes the next free
 id. A table's rows are its tokens in frame order, except where a fold filters them (`k_pool_card`)
 or keeps only an object's differences from its card (`object_subtype`, `object_keyword`).
 Single-row tables (`header`, `turn`, `pending`, `pending_cost`, `match`, `k_meta`) are one token
@@ -118,6 +119,7 @@ part by its tag); an ability reference `ab_card`, `ab_index`, `ab_key` (§3.3).
 | `object.card` | also a second `tok_card` slot: the current face (the back face's vocab id when `transformed`), since card tables are per face |
 | `object_counter.kind`, `player_counter.kind`, `object_keyword.text`, `player_effect.filter`, an abref's `ab_key` | categorical: 1 + FNV-1a 64 of the text mod 256 buckets (empty text = none) |
 | `menu.description` | dropped |
+| `menu.reserve_margin` | derived, with the plan option only (§3.8): not a frame column |
 
 ### 3.5 Learner-side: the omniscient featurization and targets
 
@@ -237,6 +239,64 @@ tokens.
 - **Learner side.** `featurize_seat` refuses a history spec without the seat's event history;
   `featurize_viewer` without one emits no history tokens. BC's `event_dropout` p
   (`learn/rmlearn/bc.py`) masks each event token (and its card tokens) with probability p.
+
+### 3.8 The plan input (an option, off by default)
+
+A plan holds one instant-speed card of the seat's hand in reserve, so a policy can keep mana for it
+(`docs/plan_input_plan.md`). The plan is the deciding agent's, not the engine's: the option
+(`FeatureOptions::plan`; `rmfeat --plan`; the engine's `--feature-plan`, accepted wherever
+`--feature-history` is) adds the inputs, and whoever featurizes keeps the seat's plan.
+
+- **Off**, every output is byte-identical to no option. **On**, the spec gains two token types, the
+  menu's `reserve_margin` slot (and its §3.4 override) and a `plan` key, so `spec_hash` differs;
+  `layout_hash` does not (the same consequences as §3.7's).
+- **Plan state** (`featurize::PlanState`, `src/featurize/plan.h`): kept per seat and match, fed the
+  seat's frames at its own decisions in order (`observe`), as the RMSTATE stream and the in-process
+  feed give them. A caller holding the seat's other frames too (a dump's frames at the other seat's
+  decisions: `rmfeat`, the workbench, `--selfcheck-featurize`) passes those to `skip`, which keeps
+  only their `event_card` links and `game_start` events for the next `observe`, so every caller gets
+  the plan the seat's own frames give. A plan in force ends at the first observed frame of another
+  game, of a sideboarding phase or with a `game_start` event (`GAME_BOUNDARY`); when the reserved card
+  (its handle followed through the frame's `event_card` old → new links) is no object of the seat's
+  hand (`LEFT_HAND`); at a frame of a later turn of the seat's own at or after its precombat main
+  phase (`NEXT_MAIN`).
+- **Plan point and step.** The seat's first priority decision of its own precombat main phase with
+  an empty stack (a `PASS_PRIORITY` row, the turn's priority window open, no pending or stack row) is
+  a plan point when the seat has a candidate: a card in its hand that is an Instant or has Flash,
+  with mana value at most its `potential_total` plus 1 when a land is in its hand and it has a land
+  drop left; one per distinct card (the lowest handle), in (card id, handle) order. There the agent
+  takes a **plan step** before the decision (`featurize_plan_step`): the frame's tokens with the
+  menu's replaced by `plan_option` tokens, row 0 "none" and one per candidate; its answer
+  (`PlanState::set_plan`, row k the k-th candidate) is the plan in force, made at that decision.
+- **Token types**, synthetic (kind `plan`): `plan`, one token while a plan is in force (never at a
+  plan step): numeric `age` (`log1p` of the decisions of the game since the plan was made),
+  `own_turn` (`turn.active` is the seat), categorical `kind` (enum `plan_kind`: `RESERVE`), the
+  relation `plan.card` to the reserved card's object; `plan_option`: `kind` (none for row 0,
+  `RESERVE` for a candidate), the relation `plan_option.card` to the candidate's object.
+- **`menu.reserve_margin`** (numeric, `signed_log1p`): while a plan is in force, for a row that
+  spends mana, `potential_total` less the row's mana less the reserved card's mana value, clipped to
+  ±3 (`RESERVE_MARGIN_CLIP`); else 0. A `CAST_SPELL` row's mana is its source object's mana value,
+  an `ACTIVATE_ABILITY` row's the mana its ability's `card_ability.cost` names
+  (`CardTables::ability_mana`: a number its generic amount, each other mana symbol 1, X 0; an
+  ability with no card row 0); any other row's none. Colour, cost changes, alternative and
+  additional costs and X are not read (the plan's open point).
+- **Refusals.** `featurize_seat` refuses a plan spec without the seat's plan state;
+  `featurize_plan_step` a frame that is not the state's last observed plan point; `set_plan` a frame
+  that is no plan point, a row past the candidates or a second answer. `featurize_viewer` without a
+  plan state emits no plan tokens. `rmfeat --plan-policy first` (and `--selfcheck-featurize`)
+  reserves the first candidate at each plan point, a stand-in policy for the checks; `--plan-policy
+  log:RMLOG` applies a decision log's `PLAN` annotations (`docs/game_running.md`).
+- **Who makes plans.** The `nn:` agent (in process and `nn:remote:`): at its plan point it evaluates
+  the plan step with its policy, draws a row with its options and generator, and featurizes the
+  decision with that plan in force. The engine's driver keeps each seat's plan state too: it checks
+  the agent's plan step, writes it to the decision log as a `PLAN` annotation, narrates and tallies
+  it, and under `--replay --feature-plan` applies the log's annotations; the trajectory writer
+  records each plan step as a step of its own (`docs/trajectory_format.md` §1.2). Other agents and
+  `--featurize-seats` keep the state and make no plan.
+- **How a plan ended** (`PlanOutcome`, for the logs and the actor's counters): cast at the opponent's
+  end step with an empty stack, cast at another time of the opponent's turn, cast in the seat's own
+  turn (the seat's reply casting the reserved card while the plan was in force), the card left the
+  hand otherwise, or dropped (`NEXT_MAIN`, `GAME_BOUNDARY`, or the game's end).
 
 ## 4. The card tables
 
@@ -413,7 +473,8 @@ overrides; the §3.6 folds (per type its `kind`: `table`, `filtered`, `delta` wi
 table, `ledger`, `history`; a synthetic type's `table` is null); the card, text, ability and part
 tables' rows, widths and column names (every position, reserved included; the ability table with
 `abilities_per_card`, `key_base`); `ab_keys` and `ab_key_rows`; with history (§3.7), a final
-`history` key (caps, the two types, dropped columns). `spec_hash` (FNV-1a 64 of the document bytes)
+`history` key (caps, the two types, dropped columns); with the plan option (§3.8), a final `plan` key
+(the kinds, the two types, the margin's slot and clip, the candidates' rule). `spec_hash` (FNV-1a 64 of the document bytes)
 is the exact identity, in every exported file and model; `layout_hash` names the layout alone
 (§6.1).
 
@@ -649,6 +710,17 @@ available.
   history give the same tensors, which less their history tokens are the off tensors, history
   tokens within the caps, each card token related to one event; episodes written with
   `--feature-history` equal `rmfeat --featurize --history` over the dump;
+- plan (§3.8, `tools/robomage_check/featurize_plan.h`): off, no `plan` key, type or `reserve_margin`;
+  on, the off types first and another hash, `rmfeat --spec --plan` the same document; a corpus game's
+  seat decisions featurized with plan states that make no plan are the off tensors, and with the
+  first candidate reserved at each plan point: deterministic, within the spec, the plan token there
+  exactly while a plan is in force with its one `plan.card` relation, otherwise the off tensors but
+  for the margins, every plan step well formed and row-order invariant, no candidate the seat cannot
+  pay for; the episodes of `--feature-plan` and `rmfeat --featurize --plan --plan-policy first` the
+  same; sculpted games: a known hand's candidates and margins, the plan ending at the next precombat
+  main phase and when the reserved card is cast, on rewritten frames the handle followed through an
+  old → new link, the game boundary and the clip; the refusals; `--selfcheck-featurize
+  --feature-plan` clean with plan steps;
 - isolation (§3.5): an `nn:` seat's tensors equal `rmfeat`'s for that seat's stream, unchanged by the
   scramble self-check; the actor entry point refuses an omniscient or other-seat frame;
 - Attribution's perturbations (`src/featurize/perturb.h`, `rmfeat --perturb --check`; the workbench's
