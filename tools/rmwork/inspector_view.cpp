@@ -306,9 +306,12 @@ void InspectorView::draw(ToolData &data, LinkState *links) {
         ImGui::TableSetupColumn("#", ImGuiTableColumnFlags_WidthFixed, ImGui::CalcTextSize("\xE2\x96\xBA 00").x);
         ImGui::TableSetupColumn("Menu row", ImGuiTableColumnFlags_WidthStretch);
         std::vector<std::vector<double>> pis;
+        const float other = ImGui::CalcTextSize("\xE2\x96\xBA 00").x + (mu ? ImGui::CalcTextSize("0.000").x + 4 : 0) +
+                            (margins ? ImGui::CalcTextSize("Margin").x + 4 : 0);
+        const float bar = policy_bar_width(static_cast<int>(recs.size()), other, ImGui::CalcTextSize("Activate Manifold").x);
         for (const featurize::PolicyEvalRecord *r : recs) {
             const std::string h = "\xCF\x80 " + policy_label(r->id, r->version);
-            ImGui::TableSetupColumn(h.c_str(), ImGuiTableColumnFlags_WidthFixed, 60 + ImGui::CalcTextSize(" 0.00").x);
+            ImGui::TableSetupColumn(h.c_str(), ImGuiTableColumnFlags_WidthFixed, bar + 4 + ImGui::CalcTextSize(" 0.00").x);
             pis.push_back(policy_pi(*r));
         }
         if (mu)
@@ -334,9 +337,7 @@ void InspectorView::draw(ToolData &data, LinkState *links) {
             ImGui::TextWrapped("%s", menu.rows[r].text.c_str());
             for (const std::vector<double> &pi : pis) {
                 ImGui::TableNextColumn();
-                value_bar(static_cast<float>(pi[r]), 56, tok().ACCENT);
-                ImGui::SameLine(0, 4);
-                ImGui::TextUnformatted(number(pi[r], 2).c_str());
+                policy_cell(pi[r], bar, tok().ACCENT);
             }
             if (mu) {
                 ImGui::TableNextColumn();

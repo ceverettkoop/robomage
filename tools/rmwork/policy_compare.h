@@ -17,6 +17,14 @@
 // same rows. What a viewer sees follows docs/workbench.md §1: a seat view the decisions its own seat decided, the
 // omniscient view every decision.
 //
+// A plan step (the plan input, docs/workbench.md §9) is compared the same way over its plan rows ("no
+// plan", then the candidates): the policies are those that evaluated it (the episode's recorded ones, a
+// re-evaluation's with a policy on the plan input's spec, plans.h: plan_step_records), each with its π
+// over the plan rows, its V, argmax plan and KL / TV against the reference. The plan steps the viewer
+// sees are compared beside the decisions, never mixed into the decisions' agreement: a policy's plan
+// agreement counts the plan steps both it and the reference evaluated and those where their argmax plans
+// are one row; the ranked disagreements hold both, a plan step marked as one.
+//
 // At a decision each compared policy has its value (the deciding seat's scale), its π, its argmax
 // (the first row of the largest π) and, against the reference, KL(ref‖p) = Σ π_ref (log π_ref − log π_p)
 // in nats and TV = ½ Σ |π_ref − π_p|. Agreement counts the decisions both the reference and the policy
@@ -36,7 +44,11 @@ const char *compare_metric_name(CompareMetric m);
 double kl_divergence(const std::vector<float> &log_p, const std::vector<float> &log_q);
 // ½ Σ |p − q|.
 double total_variation(const std::vector<float> &log_p, const std::vector<float> &log_q);
-// The first row of the largest log π, -1 for none.
+// Rows whose log π is within this (absolute, and relative to the largest) of the largest are tied: the
+// nn: agent's argmax rule (src/actor/nn_agent.cpp), so two rows a policy weighs the same (two ways of
+// casting one card) are one preference whatever the float drift between two evaluations.
+inline constexpr double ARGMAX_TIE = 1e-5;
+// The first row tied for the largest log π, -1 for none.
 int argmax_row(const std::vector<float> &log_p);
 
 // The policies viewer `view` can compare: those with a series of a seat it sees, ascending by id.
@@ -70,11 +82,17 @@ struct DecisionCompare {
         int ref = -1;                   // the reference's index in `at`
         double max_kl = 0, max_tv = 0;  // the largest of the other policies'
         bool differs = false;           // some other policy's argmax is not the reference's
+        bool plan_step = false;         // the plan step before the decision: the rows are its plan rows
 };
 
 // The policies `policies` at decision `index` of `m` against `ref`; false when the decision has no
 // episode step or the reference did not evaluate it over its menu.
 bool compare_decision(
+    const Match &m, size_t index, const std::vector<int64_t> &policies, int64_t ref, DecisionCompare *out);
+
+// The same at the plan step before decision `index` (its plan rows, `chosen` the recorded plan's row);
+// false when the decision has no evaluated plan step or the reference did not evaluate it.
+bool compare_plan_step(
     const Match &m, size_t index, const std::vector<int64_t> &policies, int64_t ref, DecisionCompare *out);
 
 struct Agreement {
@@ -92,6 +110,7 @@ struct PolicyAgreement {
         Agreement all;
         std::array<Agreement, 2> seat;
         std::vector<Agreement> bands;  // per MatchComparison::bands entry
+        Agreement plan;                // over the plan steps (n − agree: where the argmax plan differs)
 };
 
 struct MatchComparison {
@@ -101,9 +120,12 @@ struct MatchComparison {
         int64_t ref = -1;
         std::vector<DecisionCompare> decisions;  // the viewer's decisions the reference evaluated, in order
         std::vector<PolicyAgreement> agreement;  // per compared policy but the reference, in order
+        std::vector<DecisionCompare> plan_steps;  // the viewer's plan steps the reference evaluated, in order
         std::vector<TurnBand> bands;             // the match's turn bands (evaluations.h)
         // The decision `index`'s entry, nullptr when it has none.
         const DecisionCompare *find(size_t index) const;
+        // The plan step before decision `index`, nullptr when none is compared.
+        const DecisionCompare *find_plan(size_t index) const;
         // The index of `policy` in `policies`, -1 when it is not compared.
         int position(int64_t policy) const;
         bool ready() const { return ref >= 0 && policies.size() >= 2; }
@@ -113,8 +135,9 @@ struct MatchComparison {
 MatchComparison compare_match(const Match &m, int view, const std::vector<int64_t> &policies, int64_t ref);
 
 struct RankedDecision {
-        size_t index = 0;    // the decision
-        int64_t policy = 0;  // the policy that diverges most there (among those ranked)
+        size_t index = 0;        // the decision
+        bool plan_step = false;  // its plan step, not the decision
+        int64_t policy = 0;      // the policy that diverges most there (among those ranked)
         double score = 0;    // its KL or TV
         double kl = 0, tv = 0;
         bool differs = false;  // its argmax is not the reference's
@@ -124,7 +147,8 @@ struct RankedDecision {
 
 // The decisions where `policy` (-1: every compared policy but the reference, each decision ranked by
 // the one that diverges most) diverges most from the reference by `metric`, largest first (ties in
-// decision order), only those where its argmax differs when `argmax_only`; at most `n`.
+// decision order), only those where its argmax differs when `argmax_only`; at most `n`. The plan steps are
+// ranked among the decisions (a plan step before its decision on a tie).
 std::vector<RankedDecision> rank_disagreements(
     const MatchComparison &c, int64_t policy, CompareMetric metric, bool argmax_only, size_t n);
 

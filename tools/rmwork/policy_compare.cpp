@@ -3,6 +3,9 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <functional>
+
+#include "plans.h"
 
 namespace {
 
@@ -13,6 +16,8 @@ const double LOG_FLOOR = -30.0;
 
 static bool sees(int view, int seat);
 static int band_of(const std::vector<rmwork::TurnBand> &bands, size_t index, size_t *from);
+static bool compare_records(const std::function<const featurize::PolicyEvalRecord *(int64_t)> &find, size_t rows,
+    const std::vector<int64_t> &policies, int64_t ref, rmwork::DecisionCompare *out);
 
 static bool sees(int view, int seat) {
     return view == rmwork::VIEW_OMNI || view == seat;
@@ -24,6 +29,41 @@ static int band_of(const std::vector<rmwork::TurnBand> &bands, size_t index, siz
     if (*from < bands.size() && bands[*from].first <= index && index <= bands[*from].last)
         return static_cast<int>(*from);
     return -1;
+}
+
+// `policies` at one menu (`find` gives a policy's record over its `rows` rows, nullptr none) against `ref`.
+static bool compare_records(const std::function<const featurize::PolicyEvalRecord *(int64_t)> &find, size_t rows,
+    const std::vector<int64_t> &policies, int64_t ref, rmwork::DecisionCompare *out) {
+    using namespace rmwork;
+    const featurize::PolicyEvalRecord *r = find(ref);
+    if (!r || rows == 0 || r->log_pi.size() != rows) return false;
+    out->rows = rows;
+    for (int64_t id : policies) {
+        PolicyAt p;
+        p.policy = id;
+        const featurize::PolicyEvalRecord *q = find(id);
+        if (q && q->log_pi.size() == rows) {
+            p.has = true;
+            p.version = q->version;
+            p.value = q->value;
+            p.pi = policy_pi(*q);
+            p.argmax = argmax_row(q->log_pi);
+            p.kl = kl_divergence(r->log_pi, q->log_pi);
+            p.tv = total_variation(r->log_pi, q->log_pi);
+            p.agrees = p.argmax == argmax_row(r->log_pi);
+        }
+        if (id == ref) {
+            out->ref = static_cast<int>(out->at.size());
+            p.kl = p.tv = 0;
+            p.agrees = true;
+        } else if (p.has) {
+            out->max_kl = std::max(out->max_kl, p.kl);
+            out->max_tv = std::max(out->max_tv, p.tv);
+            out->differs = out->differs || !p.agrees;
+        }
+        out->at.push_back(std::move(p));
+    }
+    return out->ref >= 0;
 }
 
 namespace rmwork {
@@ -53,10 +93,13 @@ double total_variation(const std::vector<float> &log_p, const std::vector<float>
 }
 
 int argmax_row(const std::vector<float> &log_p) {
-    int best = -1;
+    if (log_p.empty()) return -1;
+    double mx = log_p[0];
+    for (float v : log_p) mx = std::max(mx, static_cast<double>(v));
+    const double floor = mx - ARGMAX_TIE * (1.0 + std::fabs(mx));
     for (size_t i = 0; i < log_p.size(); ++i)
-        if (best < 0 || log_p[i] > log_p[static_cast<size_t>(best)]) best = static_cast<int>(i);
-    return best;
+        if (log_p[i] >= floor) return static_cast<int>(i);
+    return -1;
 }
 
 std::vector<int64_t> comparable_policies(const MatchValues &v, int view) {
@@ -79,43 +122,45 @@ bool compare_decision(
     *out = DecisionCompare();
     if (index >= m.decisions.size()) return false;
     const DecisionInfo &d = m.decisions[index];
-    if (d.episode_step < 0 || static_cast<size_t>(d.episode_step) >= m.episode_steps.size()) return false;
+    if (d.episode_step < 0 || static_cast<size_t>(d.episode_step) >= m.episode_steps.size() || d.menu_rows <= 0)
+        return false;
     const EpisodeStepInfo &e = m.episode_steps[static_cast<size_t>(d.episode_step)];
-    const featurize::PolicyEvalRecord *r = find_policy(e, ref);
-    if (!r || d.menu_rows <= 0 || r->log_pi.size() != static_cast<size_t>(d.menu_rows)) return false;
     out->index = index;
     out->seat = d.decider;
     out->game = d.game;
     out->sideboarding = d.sideboarding;
     out->turn = d.turn;
-    out->rows = static_cast<size_t>(d.menu_rows);
     out->chosen = d.reply >= 0 && d.reply < d.menu_rows ? d.reply : -1;
-    for (int64_t id : policies) {
-        PolicyAt p;
-        p.policy = id;
-        const featurize::PolicyEvalRecord *q = find_policy(e, id);
-        if (q && q->id == id && q->log_pi.size() == out->rows) {
-            p.has = true;
-            p.version = q->version;
-            p.value = q->value;
-            p.pi = policy_pi(*q);
-            p.argmax = argmax_row(q->log_pi);
-            p.kl = kl_divergence(r->log_pi, q->log_pi);
-            p.tv = total_variation(r->log_pi, q->log_pi);
-            p.agrees = p.argmax == argmax_row(r->log_pi);
-        }
-        if (id == ref) {
-            out->ref = static_cast<int>(out->at.size());
-            p.kl = p.tv = 0;
-            p.agrees = true;
-        } else if (p.has) {
-            out->max_kl = std::max(out->max_kl, p.kl);
-            out->max_tv = std::max(out->max_tv, p.tv);
-            out->differs = out->differs || !p.agrees;
-        }
-        out->at.push_back(std::move(p));
-    }
-    return out->ref >= 0;
+    return compare_records(
+        [&e](int64_t id) {
+            const featurize::PolicyEvalRecord *q = find_policy(e, id);
+            return q && q->id == id ? q : nullptr;
+        },
+        static_cast<size_t>(d.menu_rows), policies, ref, out);
+}
+
+bool compare_plan_step(
+    const Match &m, size_t index, const std::vector<int64_t> &policies, int64_t ref, DecisionCompare *out) {
+    *out = DecisionCompare();
+    if (index >= m.decisions.size()) return false;
+    const std::vector<featurize::PlanCandidate> *cands = plan_point_candidates(m, index);
+    if (!cands) return false;
+    const std::vector<const featurize::PolicyEvalRecord *> records = plan_step_records(m, index);
+    const DecisionInfo &d = m.decisions[index];
+    out->index = index;
+    out->plan_step = true;
+    out->seat = d.decider;
+    out->game = d.game;
+    out->sideboarding = d.sideboarding;
+    out->turn = d.turn;
+    out->chosen = static_cast<int>(plan_step_chosen(m, index));
+    return compare_records(
+        [&records](int64_t id) {
+            for (const featurize::PolicyEvalRecord *q : records)
+                if (q->id == id) return q;
+            return static_cast<const featurize::PolicyEvalRecord *>(nullptr);
+        },
+        cands->size() + 1, policies, ref, out);
 }
 
 void Agreement::add(const PolicyAt &p) {
@@ -123,6 +168,12 @@ void Agreement::add(const PolicyAt &p) {
     agree += p.agrees ? 1 : 0;
     kl += p.kl;
     tv += p.tv;
+}
+
+const DecisionCompare *MatchComparison::find_plan(size_t index) const {
+    auto it = std::lower_bound(
+        plan_steps.begin(), plan_steps.end(), index, [](const DecisionCompare &d, size_t i) { return d.index < i; });
+    return it != plan_steps.end() && it->index == index ? &*it : nullptr;
 }
 
 const DecisionCompare *MatchComparison::find(size_t index) const {
@@ -156,6 +207,15 @@ MatchComparison compare_match(const Match &m, int view, const std::vector<int64_
     for (size_t i = 0; i < m.decisions.size(); ++i) {
         if (!sees(view, m.decisions[i].decider)) continue;
         DecisionCompare d;
+        if (compare_plan_step(m, i, policies, ref, &d)) {
+            size_t k = 0;
+            for (const PolicyAt &p : d.at) {
+                if (p.policy == ref) continue;
+                PolicyAgreement &a = c.agreement[k++];
+                if (p.has) a.plan.add(p);
+            }
+            c.plan_steps.push_back(std::move(d));
+        }
         if (!compare_decision(m, i, policies, ref, &d)) continue;
         const int band = band_of(c.bands, i, &band_from);
         size_t k = 0;
@@ -175,7 +235,7 @@ MatchComparison compare_match(const Match &m, int view, const std::vector<int64_
 std::vector<RankedDecision> rank_disagreements(
     const MatchComparison &c, int64_t policy, CompareMetric metric, bool argmax_only, size_t n) {
     std::vector<RankedDecision> out;
-    for (const DecisionCompare &d : c.decisions) {
+    const auto rank = [&](const DecisionCompare &d) {
         const PolicyAt *best = nullptr;
         double best_score = 0;
         for (const PolicyAt &p : d.at) {
@@ -187,10 +247,11 @@ std::vector<RankedDecision> rank_disagreements(
                 best_score = score;
             }
         }
-        if (!best) continue;
+        if (!best) return;
         const PolicyAt &r = d.at[static_cast<size_t>(d.ref)];
         RankedDecision x;
         x.index = d.index;
+        x.plan_step = d.plan_step;
         x.policy = best->policy;
         x.score = best_score;
         x.kl = best->kl;
@@ -201,7 +262,14 @@ std::vector<RankedDecision> rank_disagreements(
         if (best->argmax >= 0 && static_cast<size_t>(best->argmax) < r.pi.size())
             x.shift = best->pi[static_cast<size_t>(best->argmax)] - r.pi[static_cast<size_t>(best->argmax)];
         out.push_back(x);
+    };
+    // In decision order, a plan step before its decision.
+    size_t ps = 0;
+    for (const DecisionCompare &d : c.decisions) {
+        for (; ps < c.plan_steps.size() && c.plan_steps[ps].index <= d.index; ++ps) rank(c.plan_steps[ps]);
+        rank(d);
     }
+    for (; ps < c.plan_steps.size(); ++ps) rank(c.plan_steps[ps]);
     std::stable_sort(
         out.begin(), out.end(), [](const RankedDecision &a, const RankedDecision &b) { return a.score > b.score; });
     if (out.size() > n) out.resize(n);

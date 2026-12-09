@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "../../src/featurize/episode.h"
+#include "../../src/featurize/plan.h"
 
 // ── Model's Read while playing: the human seat's decisions evaluated through rmserve ─────────────
 //
@@ -26,6 +27,14 @@
 // over the menu rows (take()). It never sees another viewer's frame. The featurizer runs without
 // recent-event history; a server whose model wants it refuses the handshake (a spec hash mismatch).
 //
+// The spec (docs/featurizer.md §3.8). A handshake names one spec, so the policies on the plan input's
+// spec (ModelReadConfig::plan_policies: those whose export's tables say so, model_spec.h) have a
+// connection and featurizer inputs of their own beside the plain ones'. For them the seat's plan state
+// follows the stream (PlanState::observe at each decision; the human makes no plan, so none is ever in
+// force), and at each of the human's plan points the plan step is evaluated too (featurize_plan_step):
+// the result carries the candidates and each plan policy's value and log π over the plan rows, the
+// model's plan there as a hint. Both read the human seat's own frames only.
+//
 // A socket path with no socket behind it is "not connected" (the game goes on without it); a
 // refused handshake, a server that goes away or a failing evaluation is a failure the session
 // reports, after which nothing more is evaluated.
@@ -34,7 +43,10 @@ namespace rmwork {
 
 struct ModelReadConfig {
         std::string socket;              // the inference server's socket
-        std::vector<uint32_t> policies;  // the policy ids to ask for (policy 0 when empty)
+        // The policy ids to ask for on the plain spec (policy 0 when both lists are empty), and those on
+        // the plan input's spec.
+        std::vector<uint32_t> policies;
+        std::vector<uint32_t> plan_policies;
         std::string engine;              // writes the cards file
         std::string workdir;             // the engine's working directory (its resources/)
         std::string cards_path;          // where the cards file goes
@@ -46,7 +58,11 @@ std::vector<uint32_t> model_read_policies(const std::vector<std::string> &ids);
 
 struct ModelReadResult {
         size_t decision = 0;  // the live match's decision index
-        std::vector<featurize::PolicyEvalRecord> policies;
+        std::vector<featurize::PolicyEvalRecord> policies;  // the plain policies', then the plan policies'
+        // At a plan point of the seat: its candidates and the plan policies' evaluations of the plan step
+        // (π over "no plan", then the candidates).
+        std::vector<featurize::PlanCandidate> plan_candidates;
+        std::vector<featurize::PolicyEvalRecord> plan_policies;
 };
 
 class ModelReader {
@@ -87,6 +103,7 @@ class ModelReader {
                 long decision = -1;
         };
         void run();
+        struct Impl;
         bool connect(std::string *why, bool *no_server);
         void fail(State s, const std::string &why);
 
@@ -100,7 +117,6 @@ class ModelReader {
         std::deque<Item> queue_;
         std::vector<ModelReadResult> results_;
         std::string error_;
-        struct Impl;
         std::unique_ptr<Impl> impl_;
 };
 

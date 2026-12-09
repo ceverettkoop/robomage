@@ -130,6 +130,7 @@ struct Settings {
         std::string image_cache;          // the card-image cache; "" = default_image_cache()
         bool card_images = true;          // cards drawn as their images where the cache has them
         std::vector<std::string> recent;  // files and run directories opened, the latest first
+        std::string episodes_dir;         // the directory the Episodes window last indexed; "" none
         NewGameSettings new_game;
         SimulateSettings simulate = default_simulate_settings();
         bool start_page = true;  // the start page shows at start and when the open game or replay is closed

@@ -20,11 +20,14 @@
 // radio for the reference; every one ticked at first, the reference the last), "Add checkpoints…" and
 // the metric (KL or TV). Then, top to bottom: the cursor's decision (per menu row each policy's π as a
 // bar in its colour, its argmax ● and the chosen row ►; per policy V, KL and TV against the reference;
-// hovering a row links it as Choices does); the plots over the match (KL or TV against the reference per
+// hovering a row links it as Choices does), and above it, at a plan step the compared policies evaluated
+// (the plan input, docs/workbench.md §9), the plan step the same way over its plan rows (► the plan
+// made); the plots over the match (KL or TV against the reference per
 // policy, argmax differences marked, and V on Player A's scale; the cursor, a click or a drag scrubs); per
-// policy the agreement (overall, per seat, mean KL and TV, a strip per turn); the ranked disagreements
-// (a policy or all, "argmax differs only"), each row naming the reference's and the policy's preferred
-// rows, a click going to its decision. The comparison is rebuilt when the match's evaluations, the
+// policy the agreement (overall, per seat, mean KL and TV, the plan steps where its argmax plan is not
+// the reference's, a strip per turn); the ranked disagreements (a policy or all, "argmax differs only";
+// plan steps among the decisions, marked "plan"), each row naming the reference's and the policy's
+// preferred rows, a click going to its decision. The comparison is rebuilt when the match's evaluations, the
 // viewer or the choices change.
 //
 // "Add checkpoints…" opens a popup of the policy catalog (policy_catalog.h: the rows that play an
@@ -95,6 +98,8 @@ class PolicyCompareView {
         // The cursor's decision as the comparison has it (nullptr when it has none: the viewer does not
         // see it, or the reference did not evaluate it), as at the last update.
         const DecisionCompare *current() const { return current_; }
+        // The plan step before the cursor's decision as the comparison has it (nullptr when it has none).
+        const DecisionCompare *current_plan() const { return current_plan_; }
         // Checks and screenshots: hover menu row `row` of the decision panel every frame (-1 off); at the
         // next draw, act as if ranked row `k` were clicked (-1 none); open the catalog popup at the next draw.
         void force_hover(int row) { force_hover_ = row; }
@@ -117,6 +122,10 @@ class PolicyCompareView {
     private:
         void draw_header(const CompareContext &c, CompareRequest *req);
         void draw_decision(const CompareContext &c, float height);
+        // One menu's table: per row each policy's π, above them V and the KL / TV row. `texts` the rows',
+        // `chosen` the row marked ►, `link` whether a row links as a menu row, `height` 0 as tall as its rows.
+        void draw_table(const CompareContext &c, const char *id, const DecisionCompare &dc,
+            const std::vector<std::string> &texts, int chosen, bool link, float height);
         void draw_plots(const CompareContext &c, float height);
         void draw_agreement(const CompareContext &c);
         void draw_ranked(const CompareContext &c);
@@ -127,7 +136,7 @@ class PolicyCompareView {
         float agreement_height() const;
         float decision_height() const;
         const std::vector<std::string> &menu_texts(const Match &m, size_t index, int view);
-        std::string row_text(const Match &m, size_t index, int view, int row);
+        std::string row_text(const Match &m, size_t index, int view, int row, bool plan_step = false);
         std::string label_of(int64_t policy) const;
         ImU32 color_of(int64_t policy) const;
         std::string model_of(const std::vector<ServedPolicy> &served, int64_t policy) const;
@@ -144,6 +153,7 @@ class PolicyCompareView {
         MatchComparison cmp_;
         std::vector<RankedDecision> ranked_;
         const DecisionCompare *current_ = nullptr;
+        const DecisionCompare *current_plan_ = nullptr;
         std::map<int64_t, uint64_t> versions_;  // per policy its version (MatchValues::versions)
         std::string key_;                       // what the comparison was built from
         std::string rank_key_;

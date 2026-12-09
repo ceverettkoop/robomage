@@ -19,7 +19,8 @@
 // featurized tensors (featurizer.h), never the frame:
 //
 //   TOKEN      one token removed: as if its frame row were not in the frame. A menu token is never
-//              removed (that would change the menu)
+//              removed (that would change the menu), nor a plan step's plan_option token, which stands in
+//              for one. The plan token (a plan in force, docs/featurizer.md §3.8) is one: the plan removed
 //   GROUP      several tokens removed at once: one player's zone (B's lands, A's hand, the stack, a
 //              player's knowledge or card ledger), a player with the rows that are the player's, or a
 //              table's rows that belong to no object or player
@@ -49,7 +50,8 @@
 // Each unit carries what it maps to in the frame: its tokens' frame rows (table id, row), the object or
 // stack handle a token is (or belongs to: a child row's first handle), the player (absolute seat), the
 // zone group, and labels at the state level ("Ragavan (B, battlefield)", "Player A · life",
-// "object.tapped (all 23 objects)", "Counterspell ×2") and at the tensors level ("object[12]",
+// "object.tapped (all 23 objects)", "Counterspell ×2", "plan: reserve Brainstorm (A, hand)", "plan row 1:
+// reserve Brainstorm (A, hand)") and at the tensors level ("object[12]",
 // "num[17] object.power (signed_log1p)", "tok_card[0] card 412", "combat.blocker").
 
 namespace featurize {

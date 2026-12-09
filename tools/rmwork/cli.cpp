@@ -37,12 +37,21 @@ struct CliOptions {
         std::string open_log;
         std::vector<std::string> episodes;
         std::string run_dir;
+        // The Episodes window.
+        std::string episodes_dir;     // --episodes' directory
+        std::string episodes_filter;  // --episodes-filter
+        std::string episodes_sort;    // --episodes-sort: a column key, ":desc" after it for descending
+        std::string episodes_only;    // --episodes-only: draws, capped, plans (comma-separated)
+        int episodes_select = 0;      // --episodes-select: the row selected (1-based; 0 none)
+        int episodes_open = 0;        // --episodes-open: the row opened in Replay (1-based; 0 none)
+        bool episodes_report = false;
         int decision = 0;   // 1-based; 0 = the first
         int plan_step = 0;  // 1-based; 0 = none
         int view = -1;
         std::string engine;
         bool selftest_data = false;
         std::string selftest_evals;  // --selftest-evals' model ("" none)
+        std::string plan_model;      // its --plan-model ("" none)
         bool open_picker = false;
         bool game_combo = false;
         int table_hover_stack = -1;
@@ -58,6 +67,8 @@ struct CliOptions {
         bool explain = false;
         std::string compare_ref, compare_metric, compare_add;
         bool compare_argmax_only = false, compare_picker = false, compare_report = false;
+        bool reeval_report = false;
+        bool attr_plan_step = false;
         // Play.
         std::string new_game;  // the --new-game spec ("" none)
         long play_decisions = 0;
@@ -94,6 +105,9 @@ static bool parse_simulate(const std::string &spec, rmwork::SimulateSettings *g,
 static void open_simulate(rmwork::App &app, const CliOptions &opt);
 static std::vector<std::string> split_list(const std::string &text, char sep);
 static void open_data(rmwork::App &app, const CliOptions &opt);
+static bool parse_episodes_sort(const std::string &text, rmwork::IndexSort *sort, bool *descending);
+static void open_episodes(rmwork::App &app, const CliOptions &opt);
+static void print_episodes_report(rmwork::App &app);
 static void open_play(rmwork::App &app, const CliOptions &opt);
 static bool start_page_at_start(const CliOptions &opt, const rmwork::Settings &s);
 static int run_app(const CliOptions &opt, const rmwork::ConfigPaths &paths, bool persist);
@@ -119,14 +133,19 @@ static void usage() {
         "[--open-settings] [--settings-tab TAB] [--capture-key ACTION] [--save-layout] [--manage-layouts]\n"
         "         [--layout NAME] [--theme NAME] [--font FAMILY] [--font-weight W] [--font-size N]\n"
         "         [--card-faces images|text] [--printings-card NAME]\n"
-        "       rmwork [--open LOG.rmlog] [--episode FILE.rmtraj]… [--run DIR] [--decision N] [--plan-step K] [--view a|b|omni]\n"
+        "       rmwork [--open LOG.rmlog] [--episode FILE.rmtraj]… [--run DIR] [--decision N] [--plan-step K] [--view "
+        "a|b|omni]\n"
         "         [--engine PATH] [--open-picker] [--game-combo] [--table-hover-stack N] [--table-magnify NAME]\n"
         "         [--table-hover-card NAME]\n"
         "         [--tool NAME]… [--choices-hover N] [--tree-expand] [--open-zone SEAT:ZONE]… [--zone-magnify NAME]\n"
         "         [--attr-target v|tv|logp|margin] [--attr-level state|tensors] [--attr-expand TEXT]\n"
         "         [--tokens-type NAME] [--explain] [--compare-ref NAME] [--compare-metric kl|tv]\n"
         "         [--compare-argmax-only] [--compare-add MODEL|MODEL] [--compare-picker] [--compare-report]\n"
+        "         [--reeval-report] [--attr-plan-step]\n"
         "         (with --screenshot too)\n"
+        "       rmwork [--episodes DIR [--episodes-filter TEXT] [--episodes-sort COLUMN[:desc]]\n"
+        "              [--episodes-only draws,capped,plans] [--episodes-select N] [--episodes-open N]\n"
+        "              [--episodes-report]] (with --screenshot too)\n"
         "       rmwork [--new-game SPEC [--play-decisions N]\n"
         "              [--play-until "
         "stack|combat|attack|block|damage|sideboard|target|mana|pick|mulligan|bottom|mode|x|\n"
@@ -136,11 +155,12 @@ static void usage() {
         "              [--game-over]]\n"
         "         [--sideboard-plan SPEC]\n"
         "         [--open-new-game] [--table-hover-step N] [--engine PATH] (with --screenshot too)\n"
-        "       rmwork [--simulate SPEC] [--open-simulate] [--open-simulation DIR] [--engine PATH] (with --screenshot too)\n"
+        "       rmwork [--simulate SPEC] [--open-simulate] [--open-simulation DIR] [--engine PATH] (with --screenshot "
+        "too)\n"
         "       rmwork [--start-page] (with --screenshot too)\n"
         "       rmwork --selftest\n"
         "       rmwork --selftest-data [--engine PATH]\n"
-        "       rmwork --selftest-evals MODEL [--engine PATH]\n"
+        "       rmwork --selftest-evals MODEL [--plan-model MODEL] [--engine PATH]\n"
         "The Robomage workbench (docs/workbench.md). Settings: $XDG_CONFIG_HOME/robomage/settings.json\n"
         "(default ~/.config/robomage), the layout beside it in workbench/imgui.ini.\n"
         "  --mode MODE        start in Play or Replay\n"
@@ -169,6 +189,17 @@ static void usage() {
         "                     $XDG_CACHE_HOME/robomage/workbench/replays)\n"
         "  --episode FILE     open a trajectory episode (with its decision log); repeatable\n"
         "  --run DIR          list a run directory's decision logs\n"
+        "  --episodes DIR     index the recorded matches under DIR (every *.rmtraj at any depth, with its decision\n"
+        "                     log) in the Episodes window\n"
+        "  --episodes-filter TEXT  the Episodes window's filter: words of a match's name, decks, agents or result\n"
+        "  --episodes-sort COLUMN[:desc]  its order: name, deck_a, deck_b, agents, result, games, decisions,\n"
+        "                     versions or seed, ascending unless :desc\n"
+        "  --episodes-only LIST  keep the matches with a drawn game (draws), a capped game (capped), a plan step\n"
+        "                     (plans); comma-separated\n"
+        "  --episodes-select N  select row N (1-based) of the list as filtered and sorted\n"
+        "  --episodes-open N  once the directory is indexed, open row N's match in Replay\n"
+        "  --episodes-report  when the window closes (after --screenshot), print the index's statistics over the\n"
+        "                     rows shown: the summary, the scan's time, the decks' table\n"
         "  --decision N       show decision N (1-based) of the opened log\n"
         "  --plan-step K      show the decision of the opened log's K-th plan step (1-based; the plan input)\n"
         "  --view V           Replay's viewer: a, b or omni\n"
@@ -191,8 +222,8 @@ static void usage() {
         "                     rival)\n"
         "  --attr-level L     Attribution's labels: state (the game's names) or tensors (the spec's)\n"
         "  --attr-expand TEXT once the attribution is done, expand the first row whose label contains TEXT (its\n"
-        "                     children evaluated: a token's cells, the Tokens tool's heat); '|'-separated, each\n"
-        "                     once the one before it is evaluated\n"
+        "                     children evaluated: a token's cells, the Tokens tool's heat) and scroll the list to\n"
+        "                     it; '|'-separated, each once the one before it is evaluated\n"
         "  --tokens-type NAME the Tokens tool: show token type NAME (object, player, ledger, …)\n"
         "  --explain          attribute the opened decision (Attribution) without opening its tool: the Table\n"
         "                     layer\n"
@@ -204,6 +235,10 @@ static void usage() {
         "  --compare-picker   open Policy Compare's catalog popup (Add checkpoints…)\n"
         "  --compare-report   when the window closes (after --screenshot), print Policy Compare's comparison of the\n"
         "                     open replay: each policy's agreement with the reference, the top disagreements\n"
+        "  --reeval-report    when the window closes (after --screenshot), print how the open replay's re-evaluated\n"
+        "                     series compare with its recorded ones: per pair of policies the decisions and plan\n"
+        "                     steps both evaluated and the largest difference of V and log \xCF\x80 (REEVAL-MAX last)\n"
+        "  --attr-plan-step   Attribution and Tokens: the decision's plan step where it has one (the Plan step tick)\n"
         "  --new-game SPEC    start a Play game: the New Game dialog's last choices changed by comma-separated items\n"
         "                     opp=explore|random|scripted|model|server, model=EXPORT, server=SOCKET, deck=DECK,\n"
         "                     opp-deck=DECK, seat=a|b, format=bo1|bo3, seed=N, auto-mana=on|off, read=on|off\n"
@@ -260,7 +295,10 @@ static void usage() {
         "                     RMWORK-SELFTEST-DATA: N checks, M failures\n"
         "  --selftest-evals MODEL  headless checks of the evaluations' tools on an nn: match the robomage_nn\n"
         "                     beside the engine plays with MODEL on both seats (make actor); prints\n"
-        "                     RMWORK-SELFTEST-EVALS: N checks, M failures\n");
+        "                     RMWORK-SELFTEST-EVALS: N checks, M failures\n"
+        "  --plan-model MODEL with --selftest-evals: also an nn: match of MODEL (a policy on the plan input's spec,\n"
+        "                     its tables beside it) under --feature-plan, re-evaluated: every decision and plan\n"
+        "                     step against the episodes\n");
 }
 
 static bool parse_size(const std::string &text, int *w, int *h) {
@@ -290,12 +328,48 @@ static bool parse_args(int argc, char **argv, CliOptions *opt, int *exit_code) {
             opt->selftest_data = true;
         } else if (a == "--selftest-evals" && has_value) {
             opt->selftest_evals = argv[++i];
+        } else if (a == "--plan-model" && has_value) {
+            opt->plan_model = argv[++i];
         } else if (a == "--open" && has_value) {
             opt->open_log = argv[++i];
         } else if (a == "--episode" && has_value) {
             opt->episodes.push_back(argv[++i]);
         } else if (a == "--run" && has_value) {
             opt->run_dir = argv[++i];
+        } else if (a == "--episodes" && has_value) {
+            opt->episodes_dir = argv[++i];
+        } else if (a == "--episodes-filter" && has_value) {
+            opt->episodes_filter = argv[++i];
+        } else if (a == "--episodes-sort" && has_value) {
+            opt->episodes_sort = argv[++i];
+            rmwork::IndexSort sort;
+            bool descending = false;
+            if (!parse_episodes_sort(opt->episodes_sort, &sort, &descending)) {
+                std::fprintf(stderr,
+                    "rmwork: --episodes-sort is name, deck_a, deck_b, agents, result, games, decisions, versions or "
+                    "seed (with :desc for descending), not '%s'\n",
+                    argv[i]);
+                *exit_code = 2;
+                return false;
+            }
+        } else if (a == "--episodes-only" && has_value) {
+            opt->episodes_only = argv[++i];
+            for (const std::string &item : split_list(opt->episodes_only, ',')) {
+                if (item == "draws" || item == "capped" || item == "plans") continue;
+                std::fprintf(stderr, "rmwork: --episodes-only takes draws, capped and plans, not '%s'\n", item.c_str());
+                *exit_code = 2;
+                return false;
+            }
+        } else if ((a == "--episodes-select" || a == "--episodes-open") && has_value) {
+            const int n = std::atoi(argv[++i]);
+            if (n < 1) {
+                std::fprintf(stderr, "rmwork: %s is a row number from 1\n", a.c_str());
+                *exit_code = 2;
+                return false;
+            }
+            (a == "--episodes-select" ? opt->episodes_select : opt->episodes_open) = n;
+        } else if (a == "--episodes-report") {
+            opt->episodes_report = true;
         } else if (a == "--decision" && has_value) {
             opt->decision = std::atoi(argv[++i]);
             if (opt->decision < 1) {
@@ -391,6 +465,10 @@ static bool parse_args(int argc, char **argv, CliOptions *opt, int *exit_code) {
             opt->compare_picker = true;
         } else if (a == "--compare-report") {
             opt->compare_report = true;
+        } else if (a == "--reeval-report") {
+            opt->reeval_report = true;
+        } else if (a == "--attr-plan-step") {
+            opt->attr_plan_step = true;
         } else if (a == "--new-game" && has_value) {
             opt->new_game = argv[++i];
         } else if (a == "--play-decisions" && has_value) {
@@ -773,6 +851,7 @@ static void open_data(rmwork::App &app, const CliOptions &opt) {
                                                                       : rmwork::AttrTarget::MARGIN);
     if (!opt.attr_level.empty()) app.attribution_view().set_tensors_level(opt.attr_level == "tensors");
     app.force_attr_expand(split_list(opt.attr_expand, '|'));
+    app.attribution_view().set_plan_step(opt.attr_plan_step);
     if (opt.explain) app.request_attribution();
     app.tokens_view().force_type(opt.tokens_type);
     rmwork::PolicyCompareView &cmp = app.compare_view();
@@ -794,6 +873,54 @@ static void open_data(rmwork::App &app, const CliOptions &opt) {
     app.compare_bring_in_when_loaded(add);
 }
 
+// "decisions:desc" -> DECISIONS, descending.
+static bool parse_episodes_sort(const std::string &text, rmwork::IndexSort *sort, bool *descending) {
+    const size_t colon = text.find(':');
+    const std::string order = colon == std::string::npos ? "" : text.substr(colon + 1);
+    if (!order.empty() && order != "desc" && order != "asc") return false;
+    *descending = order == "desc";
+    return rmwork::parse_index_sort(text.substr(0, colon), sort);
+}
+
+// The Episodes window's flags: the directory indexed, the filter, the order, a row selected or opened.
+static void open_episodes(rmwork::App &app, const CliOptions &opt) {
+    if (opt.episodes_dir.empty()) return;
+    rmwork::EpisodeBrowser &b = app.episode_browser();
+    rmwork::IndexFilter f;
+    f.text = opt.episodes_filter;
+    for (const std::string &item : split_list(opt.episodes_only, ',')) {
+        if (item == "draws") f.draws_only = true;
+        if (item == "capped") f.capped_only = true;
+        if (item == "plans") f.plans_only = true;
+    }
+    b.set_filter(f);
+    rmwork::IndexSort sort = rmwork::IndexSort::NAME;
+    bool descending = false;
+    if (!opt.episodes_sort.empty() && parse_episodes_sort(opt.episodes_sort, &sort, &descending))
+        b.set_sort(sort, descending);
+    app.open_episode_directory(opt.episodes_dir);
+    app.episode_rows_when_indexed(opt.episodes_select - 1, opt.episodes_open - 1);
+}
+
+// --episodes-report: the statistics of the rows shown, as the window's panel has them.
+static void print_episodes_report(rmwork::App &app) {
+    rmwork::EpisodeBrowser &b = app.episode_browser();
+    const rmwork::EpisodeIndex &x = b.index();
+    std::printf("EPISODES: %s\n", x.root.c_str());
+    std::printf(
+        "scan: %zu matches, %zu episodes of %zu files in %zu directories, %.3f s, %llu bytes read, %zu left "
+        "out\n",
+        x.matches.size(), x.episodes, x.files_seen, x.directories, x.seconds,
+        static_cast<unsigned long long>(x.bytes_read), x.problems.size());
+    std::printf("rows: %zu (filter \"%s\", sort %s%s)\n", b.rows().size(), b.filter().text.c_str(),
+        rmwork::index_sort_key(b.sort()), b.descending() ? ":desc" : "");
+    for (const std::string &line : b.summary_lines()) std::printf("%s\n", line.c_str());
+    for (const rmwork::DeckStats &d : b.stats().decks)
+        std::printf("deck %-32s games %5d won %5.1f%%  as A %d/%d  as B %d/%d\n", d.deck.c_str(), d.games,
+            d.win_rate() * 100, d.seat_wins[0], d.seat_games[0], d.seat_wins[1], d.seat_games[1]);
+    std::fputs(b.problems_text(20).c_str(), stdout);
+}
+
 // The start page shows at start when asked for, else when its setting is on and no flag opens a game,
 // replay or run, or names a mode, preset, layout or tool to look at.
 static bool start_page_at_start(const CliOptions &opt, const rmwork::Settings &s) {
@@ -801,7 +928,7 @@ static bool start_page_at_start(const CliOptions &opt, const rmwork::Settings &s
     const bool names = !opt.mode.empty() || !opt.preset.empty() || !opt.layout.empty() || opt.save_layout ||
                        opt.manage_layouts || !opt.focus_tools.empty() || !opt.open_log.empty() ||
                        !opt.episodes.empty() || !opt.run_dir.empty() || !opt.new_game.empty() ||
-                       !opt.simulate.empty() || !opt.open_simulation.empty();
+                       !opt.simulate.empty() || !opt.open_simulation.empty() || !opt.episodes_dir.empty();
     return s.start_page && !names;
 }
 
@@ -832,6 +959,7 @@ static int run_app(const CliOptions &opt, const rmwork::ConfigPaths &paths, bool
     open_data(app, opt);
     open_play(app, opt);
     open_simulate(app, opt);
+    open_episodes(app, opt);
     if (start_page_at_start(opt, app.settings())) app.show_start_page(true);
     if (!opt.layout.empty() && !app.request_named_layout(opt.layout))
         app.report_error("No such layout",
@@ -839,6 +967,9 @@ static int run_app(const CliOptions &opt, const rmwork::ConfigPaths &paths, bool
                 "\". View lists the saved layouts.",
             "");
     const int status = run_window(app, opt.window);
+    if (opt.episodes_report) print_episodes_report(app);
+    if (opt.reeval_report && app.replay().match())
+        std::fputs(reevaluation_report(*app.replay().match()).c_str(), stdout);
     if (opt.compare_report)
         std::fputs(app.compare_view()
                        .report(app.replay(), app.tools().data(), served_policies(app.settings().models), 12)
@@ -855,7 +986,7 @@ int workbench_main(int argc, char **argv) {
     if (!parse_args(argc, argv, &opt, &exit_code)) return exit_code;
     if (opt.selftest) return run_selftest();
     if (opt.selftest_data) return run_selftest_data(opt.engine);
-    if (!opt.selftest_evals.empty()) return run_selftest_evals(opt.engine, opt.selftest_evals);
+    if (!opt.selftest_evals.empty()) return run_selftest_evals(opt.engine, opt.selftest_evals, opt.plan_model);
 
     create_ui_context();
     const ConfigPaths paths = config_paths(opt.config_dir);

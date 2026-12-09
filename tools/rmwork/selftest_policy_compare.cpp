@@ -130,6 +130,7 @@ void check_policy_compare_units(const CheckFn &check) {
     check(near(total_variation(half, skew), 0.4, 1e-6) && near(total_variation(skew, half), 0.4, 1e-6),
         "Policy Compare: TV is not 0.4 between (0.5, 0.5) and (0.9, 0.1)");
     check(argmax_row(half) == 0 && argmax_row(skew) == 0 && argmax_row({-2.0f, -0.1f, -0.1f}) == 1 &&
+              argmax_row({-2.0f, -0.100002f, -0.1f}) == 1 && argmax_row({-2.0f, -0.11f, -0.1f}) == 2 &&
               argmax_row({}) == -1,
         "Policy Compare: the argmax is not the first row of the largest \xCF\x80");
     check(std::isfinite(kl_divergence(half, {0.0f, -1e30f})), "Policy Compare: KL is not finite at a row q excludes");

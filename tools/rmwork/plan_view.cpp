@@ -18,17 +18,17 @@ static std::string number(double v, int decimals) {
 namespace rmwork {
 
 void draw_plan_step(const DecisionPlanView &v, const char *id) {
-    if (!v.step) return;
+    if (!v.step && !v.point) return;
     const size_t n = v.step_rows.size();
-    std::vector<const featurize::PolicyEvalRecord *> recs;
-    if (v.episode)
-        for (const featurize::PolicyEvalRecord &r : v.episode->policies)
-            if (r.log_pi.size() == n) recs.push_back(&r);
+    const std::vector<const featurize::PolicyEvalRecord *> &recs = v.records;
     const bool mu = v.episode && v.episode->has_mu && v.episode->mu.size() == n;
     ImGui::PushStyleColor(ImGuiCol_Text, tok().GOOD);
-    ImGui::Text("Plan step \xC2\xB7 %s", v.step->seat == 1 ? "Player B" : "Player A");
+    ImGui::Text("%s \xC2\xB7 %s", v.step ? "Plan step" : "Plan point", v.seat == 1 ? "Player B" : "Player A");
     ImGui::PopStyleColor();
-    if (!v.episode) {
+    if (!v.step) {
+        ImGui::SameLine(0, 10);
+        ImGui::TextDisabled("(no plan step was taken here: what the evaluated policies would plan)");
+    } else if (!v.episode) {
         ImGui::SameLine(0, 10);
         ImGui::TextDisabled("(the decision log's annotation; no episode)");
     }
@@ -37,15 +37,17 @@ void draw_plan_step(const DecisionPlanView &v, const char *id) {
     ImGui::TableSetupColumn("#", ImGuiTableColumnFlags_WidthFixed, ImGui::CalcTextSize("\xE2\x96\xBA 00").x);
     ImGui::TableSetupColumn("Plan", ImGuiTableColumnFlags_WidthStretch);
     std::vector<std::vector<double>> pis;
+    const float other = ImGui::CalcTextSize("\xE2\x96\xBA 00").x + (mu ? ImGui::CalcTextSize("0.000").x + 4 : 0);
+    const float bar = policy_bar_width(static_cast<int>(recs.size()), other, ImGui::CalcTextSize("Reserve Force of Will").x);
     for (const featurize::PolicyEvalRecord *r : recs) {
         const std::string h = "\xCF\x80 " + policy_label(r->id, r->version);
-        ImGui::TableSetupColumn(h.c_str(), ImGuiTableColumnFlags_WidthFixed, 60 + ImGui::CalcTextSize(" 0.00").x);
+        ImGui::TableSetupColumn(h.c_str(), ImGuiTableColumnFlags_WidthFixed, bar + 4 + ImGui::CalcTextSize(" 0.00").x);
         pis.push_back(policy_pi(*r));
     }
     if (mu) ImGui::TableSetupColumn("\xCE\xBC", ImGuiTableColumnFlags_WidthFixed, ImGui::CalcTextSize("0.000").x + 4);
     ImGui::TableHeadersRow();
     for (size_t r = 0; r < n; ++r) {
-        const bool chosen = static_cast<int64_t>(r) == v.step->row;
+        const bool chosen = v.step && static_cast<int64_t>(r) == v.step->row;
         ImGui::TableNextRow();
         if (chosen) ImGui::TableSetBgColor(ImGuiTableBgTarget_RowBg1, tok().SEL);
         ImGui::TableNextColumn();
@@ -54,9 +56,7 @@ void draw_plan_step(const DecisionPlanView &v, const char *id) {
         ImGui::TextUnformatted(v.step_rows[r].c_str());
         for (const std::vector<double> &pi : pis) {
             ImGui::TableNextColumn();
-            value_bar(static_cast<float>(pi[r]), 56, tok().GOOD);
-            ImGui::SameLine(0, 4);
-            ImGui::TextUnformatted(number(pi[r], 2).c_str());
+            policy_cell(pi[r], bar, tok().GOOD);
         }
         if (mu) {
             ImGui::TableNextColumn();

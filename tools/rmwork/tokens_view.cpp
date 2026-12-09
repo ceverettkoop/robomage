@@ -35,30 +35,57 @@ bool TokensView::refresh(const TokensContext &c, std::string *why) {
             list_ = *c.att->units();
             slots_ = c.att->slots();
             features_ = c.features;
+            plan_step_shown_ = c.att->has_key() && c.att->key().plan_step;
         }
         return true;
     }
     if (!c.features) {
-        *why =
-            "The featurizer's inputs come with the first evaluation through the inference server (Attribution's "
-            "Explain, or a re-evaluation): none has run yet.";
+        *why = !c.load_error.empty() ? "The featurizer's inputs did not load: " + c.load_error
+               : c.loading           ? "Loading the featurizer's inputs from the engine\xE2\x80\xA6"
+                                     : "The featurizer's inputs are not loaded.";
+        key_.clear();
         return false;
     }
     const std::string key = "own/" + std::to_string(c.data->generation()) + "/" + std::to_string(c.seat) + "/" +
-                            std::to_string(reinterpret_cast<uintptr_t>(c.features.get()));
+                            std::to_string(reinterpret_cast<uintptr_t>(c.features.get())) +
+                            (c.plan_step ? "/step" : "");
     if (key == key_) return true;
     std::string err;
     const auto frame = f.match->frame(f.index, c.seat, &err);
     std::vector<featurize::TokenSource> sources;
+    const featurize::FeatureSpec &spec = c.features->spec;
+    // On the plan input's spec the seat's plan state: the plan step at a plan point when asked, else the
+    // decision (a frame of another seat's decision: the state as the seat's last decision left it is not
+    // known here, so it reads with no plan).
+    featurize::PlanState plan;
+    bool step = false;
+    const bool own = f.info && f.info->decider == c.seat;
+    if (frame && spec.plan.on() && own && c.plan_state) {
+        featurize::PlanState before;
+        if (!c.plan_state(spec, true, &before, &err)) {
+            *why = "The seat's plan state: " + err;
+            key_.clear();
+            return false;
+        }
+        step = c.plan_step && before.plan_point();
+        if (step) {
+            plan = before;
+        } else if (!c.plan_state(spec, false, &plan, &err)) {
+            *why = "The seat's plan state: " + err;
+            key_.clear();
+            return false;
+        }
+    }
     if (!frame ||
         !featurize::featurize_traced(
-            c.features->spec, c.features->tables, *frame, nullptr, &tensors_, &sources, &err) ||
-        !featurize::list_units(c.features->spec, c.features->tables, f.match->stream(c.seat).schema(), *frame, tensors_,
-            sources, &list_, &err)) {
+            spec, c.features->tables, *frame, nullptr, &plan, step, &tensors_, &sources, &err) ||
+        !featurize::list_units(
+            spec, c.features->tables, f.match->stream(c.seat).schema(), *frame, tensors_, sources, &list_, &err)) {
         *why = "The frame does not featurize: " + err;
         key_.clear();
         return false;
     }
+    plan_step_shown_ = step;
     features_ = c.features;
     slots_ = featurize::type_slots(c.features->spec);
     key_ = key;
@@ -116,9 +143,11 @@ void TokensView::draw(const TokensContext &c) {
     }
     std::string why;
     if (!refresh(c, &why)) {
-        centered_text_block("Tokens not read", why.c_str(), width);
+        problem_ = why;
+        centered_text_block(c.loading ? "Tokens" : "Tokens not read", why.c_str(), width);
         return;
     }
+    problem_.clear();
     const featurize::FeatureSpec *spec = c.att && c.att->tensors() ? c.att->spec()
                                          : features_               ? &features_->spec
                                                                    : nullptr;
@@ -148,8 +177,9 @@ void TokensView::draw(const TokensContext &c) {
     }
     ImGui::SameLine();
     const bool heat = c.att && c.tints && c.tints->on;
-    ImGui::TextDisabled("%zu tokens \xC2\xB7 %zu relations \xC2\xB7 %zu menu rows%s", tensors_.n(), tensors_.r(),
-        tensors_.a(), heat ? (" \xC2\xB7 heat: " + c.tints->legend).c_str() : "");
+    ImGui::TextDisabled("%zu tokens \xC2\xB7 %zu relations \xC2\xB7 %zu %s rows%s%s", tensors_.n(), tensors_.r(),
+        tensors_.a(), plan_step_shown_ ? "plan" : "menu", spec->plan.on() ? " \xC2\xB7 the plan input's spec" : "",
+        heat ? (" \xC2\xB7 heat: " + c.tints->legend).c_str() : "");
     const std::vector<featurize::SlotDef> &slots = slots_[static_cast<size_t>(type_)];
     const int columns = 1 + static_cast<int>(slots.size());
     if (columns > 512) return;

@@ -36,7 +36,7 @@ std::vector<ServedPolicy> ReevaluateDialog::chosen() const {
     return out;
 }
 
-ReevaluateDialog::Choice ReevaluateDialog::draw(ReevalRequest *out, bool *on_open) {
+ReevaluateDialog::Choice ReevaluateDialog::draw(ReevalRequest *out, bool *on_open, const std::vector<Series> &series) {
     if (want_open_) {
         ImGui::OpenPopup(POPUP);
         want_open_ = false;
@@ -68,6 +68,23 @@ ReevaluateDialog::Choice ReevaluateDialog::draw(ReevalRequest *out, bool *on_ope
                 if (!on) unticked_.push_back(id);
             }
             ImGui::SetItemTooltip("%s", policies_[i].model.c_str());
+            ImGui::PopID();
+        }
+    }
+    if (!series.empty()) {
+        ImGui::Spacing();
+        ImGui::TextDisabled("Re-evaluated series of this replay");
+        for (const Series &x : series) {
+            ImGui::PushID(static_cast<int>(x.id));
+            const bool forced = force_remove_ == x.id;
+            if (ImGui::SmallButton("Remove") || forced) {
+                removed_ = x.id;
+                force_remove_ = -1;
+                choice = Choice::REMOVE;
+            }
+            ImGui::SetItemTooltip("Take the series out of the replay's evaluations and delete its cache entries");
+            ImGui::SameLine(0, 8);
+            ImGui::TextUnformatted(x.label.c_str());
             ImGui::PopID();
         }
     }

@@ -203,6 +203,11 @@ row-order check (§7) shuffles folded tables too and finds every token by origin
 
 ### 3.7 Recent-event history (an option, off by default)
 
+**Deprecated.** A paired pair of runs with and without it found no gain from the history (difference
+in differences +0.002 ± 0.008) at about 20% more wall time per learner step, and no run since uses it.
+The option stays for the checkpoints trained with it; new features (the plan input, the workbench's
+re-evaluation, Attribution and Policy Compare) are not built for it.
+
 By default event tables are left out (the network has no recurrence; memory is the sidecar's
 facts). The option (`FeatureOptions::history_events` N > 0; `rmfeat --history N`; the engine's
 `--feature-history N` for the trajectory writer, `nn:`, `--featurize-seats` and

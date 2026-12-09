@@ -4,21 +4,28 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <thread>
 
 #include "../../src/agents/decision_view.h"
+#include "../../src/featurize/featurizer.h"
+#include "../../src/featurize/plan.h"
 #include "../../src/state_format/decode.h"
 #include "autopass.h"
+#include "evaluations.h"
 #include "files.h"
 #include "new_game_dialog.h"
+#include "plans.h"
 #include "rmlog.h"
 #include "selftest_choices.h"
 #include "selftest_decisions.h"
+#include "selftest_fake_server.h"
 #include "selftest_priority.h"
 #include "selftest_sideboard.h"
 #include "selftest_start.h"
+#include "value_views.h"
 
 namespace {
 
@@ -60,6 +67,8 @@ static void check_step_bar(const CheckFn &check, rmwork::App &app, const Frames 
 static void check_concede(const CheckFn &check, rmwork::App &app, const Frames &frames);
 static void check_scripted(const CheckFn &check, rmwork::App &app, const Frames &frames);
 static void check_failures(
+    const CheckFn &check, rmwork::App &app, const Frames &frames, const rmwork::PlayTestEnv &env);
+static void check_model_read_plan(
     const CheckFn &check, rmwork::App &app, const Frames &frames, const rmwork::PlayTestEnv &env);
 
 // `v` holds `a` immediately followed by `b`.
@@ -669,6 +678,114 @@ static void check_failures(
     app.set_engine_override(env.engine);
 }
 
+// Model's Read with a served policy on the plan input's spec (a stand-in server, the policy's tables
+// with the plan key): every decision of the human's evaluated in the seat's frame featurized with the
+// seat's plan state, no plan ever in force (the human makes none); at each of the seat's plan points the
+// plan step evaluated too, shown as the model's plan ("Would plan") to the human's seat alone.
+static void check_model_read_plan(
+    const CheckFn &check, rmwork::App &app, const Frames &frames, const rmwork::PlayTestEnv &env) {
+    using namespace rmwork;
+    const std::string run = env.tmp + "/read_plan_run", model = run + "/ckpt/final.ts.pt";
+    std::string err;
+    make_dirs(run + "/tables");
+    make_dirs(run + "/ckpt");
+    write_file_atomic(
+        run + "/tables/spec.json", "{\"format\": \"feature_spec\", \"plan\": {\"kinds\": [\"RESERVE\"]}}", &err);
+    write_file_atomic(model, "plan model", &err);
+    FakeServer fake;
+    FakeServer::Options o;
+    o.versions = {{0, 7}};
+    const std::string sock = env.tmp + "/mr.sock";
+    if (!fake.start(sock, o)) {
+        check(false, "Model's Read plan: the stand-in server does not listen at " + sock);
+        return;
+    }
+    const ModelSettings saved = app.settings().models;
+    ModelSettings ms;
+    ms.socket = sock;
+    ms.policies.push_back({"0", model});
+    app.set_models(ms);
+    NewGameSettings g = game("explore", "league/ur_tempo", "league/ur_tempo", 0, false, 3);
+    g.model_read = true;
+    if (!play_game(check, app, frames, g, "Model's Read plan")) {
+        app.set_models(saved);
+        return;
+    }
+    PlaySession &s = app.play();
+    const Match *m = s.match();
+    run_until(
+        frames,
+        [&] {
+            return m->episode_steps.size() >= m->decisions.size() ||
+                   s.model_read().state() == ModelReader::State::FAILED;
+        },
+        60);
+    check(m->episode_steps.size() == m->decisions.size(),
+        "Model's Read plan: " + std::to_string(m->episode_steps.size()) + " of " + std::to_string(m->decisions.size()) +
+            " decisions read (" + s.model_read().status_text() + " " + s.model_read().error() + ")");
+    featurize::Featurization f;
+    if (!load_plan_features(env.engine, env.workdir, env.tmp + "/read_plan_cards.rmst", &f, &err)) {
+        check(false, "Model's Read plan: the check's featurizer inputs: " + err);
+        app.set_models(saved);
+        return;
+    }
+    featurize::PlanState ps;
+    size_t wrong = 0, points = 0, point_wrong = 0, leaked = 0, hints = 0;
+    for (size_t i = 0; i < m->decisions.size() && i < m->episode_steps.size(); ++i) {
+        const auto frame = m->frame(i, 0, &err);
+        if (!frame) {
+            ++wrong;
+            continue;
+        }
+        ps.observe(f.spec, *frame);
+        const DecisionPlanView v = decision_plan_view(*m, i, 0);
+        if (decision_plan_view(*m, i, 1).any() || !plan_hint(*m, i, 1, 0).empty()) ++leaked;
+        if (ps.plan_point()) {
+            ++points;
+            featurize::Tensors t;
+            const std::vector<const featurize::PolicyEvalRecord *> recs = plan_step_records(*m, i);
+            if (!featurize::featurize_plan_step(f.spec, f.tables, *frame, nullptr, ps, &t, &err) || recs.size() != 1 ||
+                recs[0]->id != 0 || std::fabs(recs[0]->value - FakeServer::value_of(t, 0)) > 1e-6f ||
+                recs[0]->log_pi.size() != ps.candidates().size() + 1 || v.step || !v.point ||
+                v.step_rows.size() != recs[0]->log_pi.size())
+                ++point_wrong;
+            if (!plan_hint(*m, i, 0, 0).empty()) ++hints;
+        } else if (v.point || !plan_step_records(*m, i).empty()) {
+            ++point_wrong;
+        }
+        featurize::Tensors t;
+        const int e = m->decisions[i].episode_step;
+        const featurize::PolicyEvalRecord *r =
+            e >= 0 ? find_policy(m->episode_steps[static_cast<size_t>(e)], 0) : nullptr;
+        if (!featurize::featurize_seat(f.spec, f.tables, *frame, nullptr, &ps, &t, &err) || !r ||
+            std::fabs(r->value - FakeServer::value_of(t, 0)) > 1e-6f)
+            ++wrong;
+    }
+    check(wrong == 0, "Model's Read plan: " + std::to_string(wrong) +
+                          " decisions' values are not those of the seat's frame on the plan input's spec");
+    check(points > 0 && point_wrong == 0 && hints == points,
+        "Model's Read plan: " + std::to_string(points) + " plan points of the human's, " + std::to_string(point_wrong) +
+            " without the plan step's evaluation, " + std::to_string(hints) + " plan lines");
+    check(leaked == 0,
+        "Model's Read plan: the opponent's view sees the plan at " + std::to_string(leaked) + " decisions");
+    check(fake.counts().specs.size() == 1 && !ps.in_force(), "Model's Read plan: the server met " +
+                                                                 std::to_string(fake.counts().specs.size()) +
+                                                                 " specs (or a plan is in force)");
+    std::printf(
+        "rmwork: Model's Read plan: %zu decisions, the model's plan at %zu plan points\n", m->decisions.size(), points);
+    // The tool draws the line at a plan point.
+    for (size_t i = 0; i < m->decisions.size(); ++i)
+        if (m->plans.point(i)) {
+            app.set_tool_open(Mode::PLAY, Tool::MODEL, true);
+            app.focus_tool(Tool::MODEL);
+            app.session().go_to(i);
+            frames(3);
+            break;
+        }
+    press_key(frames, ImGuiKey_Escape);
+    app.set_models(saved);
+}
+
 namespace rmwork {
 
 void check_play(const CheckFn &check, App &app, const std::function<void(int)> &frames, const PlayTestEnv &env) {
@@ -681,6 +798,7 @@ void check_play(const CheckFn &check, App &app, const std::function<void(int)> &
     check_bo3(check, app, frames);
     check_start_games(check, app, frames);
     check_sideboard(check, app, frames, env);
+    check_model_read_plan(check, app, frames, env);
     check_live_passing(check, app, frames);
     check_step_bar(check, app, frames);
     check_table_decisions(check, app, frames);

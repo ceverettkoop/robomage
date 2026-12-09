@@ -137,6 +137,7 @@ void AttributionView::draw_header(const AttributionContext &c) {
     if (c.seat >= 0) head += std::string(" \xC2\xB7 ") + seat_name(c.seat) + "'s frame";
     if (c.current && a.has_key() && a.frame() && !a.base()) head += " \xC2\xB7 evaluating";
     if (c.current && a.base() && a.base()->log_pi.empty()) head += " \xC2\xB7 no menu: V only";
+    if (c.current && a.has_key() && a.key().plan_step) head += " \xC2\xB7 the plan step";
     if (c.current && a.from_cache()) head += " \xC2\xB7 from the cache";
     ImGui::TextUnformatted(head.c_str());
     ImGui::SameLine();
@@ -148,6 +149,15 @@ void AttributionView::draw_header(const AttributionContext &c) {
     if (c.layer) {
         ImGui::SameLine();
         ImGui::Checkbox("Table layer", c.layer);
+    }
+    if (!c.plan_rows.empty() || plan_step_) {
+        ImGui::SameLine();
+        ImGui::BeginDisabled(c.plan_rows.empty());
+        ImGui::Checkbox("Plan step", &plan_step_);
+        ImGui::EndDisabled();
+        ImGui::SetItemTooltip("%s",
+            c.plan_rows.empty() ? "This decision is no plan point of the seat: the decision is attributed"
+                                : "Attribute the plan step taken before this decision: \xCF\x80 over the plan rows");
     }
     if (c.current && a.running()) {
         ImGui::SameLine();
@@ -203,10 +213,13 @@ void AttributionView::draw_header(const AttributionContext &c) {
     if (!c.current || !a.base()) return;
     // The focus and rival rows.
     const MenuModel &menu = c.data->models().menu;
-    const auto row_text = [&menu](int r) {
+    const bool step = a.key().plan_step;
+    const auto row_text = [&menu, &c, step](int r) {
         if (r < 0) return std::string("\xE2\x80\x94");
-        std::string t = "row " + std::to_string(r);
-        if (menu.shown && static_cast<size_t>(r) < menu.rows.size())
+        std::string t = (step ? "plan row " : "row ") + std::to_string(r);
+        if (step && static_cast<size_t>(r) < c.plan_rows.size())
+            t += " \"" + c.plan_rows[static_cast<size_t>(r)] + "\"";
+        else if (!step && menu.shown && static_cast<size_t>(r) < menu.rows.size())
             t += " \"" + menu.rows[static_cast<size_t>(r)].text + "\"";
         return t;
     };
@@ -283,6 +296,10 @@ void AttributionView::draw_row(const AttributionContext &c, int index, double sc
     const bool open = open_.count(r.key) > 0;
     ImGui::TableNextRow();
     ImGui::TableNextColumn();
+    if (!scroll_to_.empty() && r.key == scroll_to_) {
+        ImGui::SetScrollHereY(0.3f);
+        if (--scroll_frames_ <= 0) scroll_to_.clear();
+    }
     ImGui::PushID(index);
     const float em = ImGui::CalcTextSize("M").x;
     // The linked object or player: the object the unit is of (in the viewer's frame), the player.

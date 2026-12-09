@@ -7,6 +7,7 @@
 
 #include "../../src/featurize/setup.h"
 #include "match.h"
+#include "plan_track.h"
 #include "table_model.h"
 
 // ── The plan input's plans in a recorded match (docs/featurizer.md §3.8, docs/workbench.md §9) ───────
@@ -48,6 +49,28 @@ bool load_plan_features(const std::string &engine, const std::string &workdir, c
 // MatchPlans::error) when `f` has no plan input, its schema is not the dump's or a frame does not decode.
 bool build_match_plans(Match *m, const featurize::Featurization &f, std::string *err);
 
+// The plans the match recorded, as a plan track applies them (plan_track.h): per seat the row of each
+// plan step that was set on the seat's plan state (PlanStepInfo::applied). A match whose plans were not
+// built (MatchPlans::error) gives the log's annotations and the episodes' plan steps by their decision keys.
+PlanRows recorded_plan_rows(const Match &m);
+
+// A Match's seat frames for a plan track (Match::frame).
+class MatchPlanFrames : public PlanFrames {
+    public:
+        explicit MatchPlanFrames(const Match &m) : m_(m) {}
+        size_t decisions() const override { return m_.decisions.size(); }
+        int decider(size_t i) const override { return m_.decisions[i].decider; }
+        bool has(size_t i, int seat) const override {
+            return m_.decisions[i].frames[static_cast<size_t>(seat)].valid();
+        }
+        std::shared_ptr<const rmstate::DecodedFrame> frame(size_t i, int seat, std::string *err) override {
+            return m_.frame(i, seat, err);
+        }
+
+    private:
+        const Match &m_;
+};
+
 // How a plan ended, worded as the engine's narrative: "cast at the opponent's end step", "dropped at
 // the next main phase", …; "" while it is in force.
 std::string plan_outcome_text(const PlanInfo &p);
@@ -65,14 +88,37 @@ long plan_end_decision(const Match &m, const PlanInfo &p);
 std::string plan_in_force_text(const Match &m, size_t index, int seat);
 // The plan step's row text: "No plan", "Reserve Brainstorm".
 std::string plan_row_text(const Match &m, const PlanStepInfo &s, size_t row);
+// The same for a plan point's rows by its candidates.
+std::string plan_row_text(
+    const Match &m, int seat, const std::vector<featurize::PlanCandidate> &candidates, size_t row);
+
+// The plan rows of decision `index` (no plan, then the candidates) when it has a recorded plan step or
+// an evaluated plan point of its deciding seat; nullptr otherwise.
+const std::vector<featurize::PlanCandidate> *plan_point_candidates(const Match &m, size_t index);
+// Every evaluation of decision `index`'s plan step over its rows: the episode's recorded ones, then
+// those that came after the match was built (MatchPlans::points). Empty when it has none.
+std::vector<const featurize::PolicyEvalRecord *> plan_step_records(const Match &m, size_t index);
+// The plan step's recorded row (the plan the seat made), -1 when none was recorded there.
+int64_t plan_step_chosen(const Match &m, size_t index);
+// Sets policy `id`'s record at the plan point of decision `index` (seat `seat`, its candidates),
+// replacing the policy's record there. Bumps Match::evaluations_changed.
+void merge_plan_evaluation(Match *m, size_t index, int seat, const std::vector<featurize::PlanCandidate> &candidates,
+    int64_t id, const featurize::PolicyEvalRecord &record);
 
 // What viewer `view` sees of decision `index`'s plans. A plan is its seat's own: a seat view sees
 // only its own seat's plans, the omniscient view both seats'; the plan step (its candidates are hand
-// cards) is seen by the viewers that see the decision (the deciding seat, the omniscient viewer).
+// cards) and a plan point's later evaluations are seen by the viewers that see the decision (the
+// deciding seat, the omniscient viewer).
 struct DecisionPlanView {
         const PlanStepInfo *step = nullptr;            // the plan step before the decision, when seen
         const EpisodePlanStep *episode = nullptr;      // its episode's step (μ, evaluations), when joined
+        // The plan point's evaluations made after the match was built (a re-evaluation's, Model's Read's),
+        // when seen; with no `step` the decision is a plan point at which no plan step was recorded.
+        const PlanPointEvals *point = nullptr;
+        int seat = -1;                                 // the plan step's or plan point's seat
         std::vector<std::string> step_rows;            // its rows' texts (plan_row_text)
+        // Every evaluation over those rows, the recorded ones first (plan_step_records).
+        std::vector<const featurize::PolicyEvalRecord *> records;
         std::array<std::string, 2> in_force;           // per seat seen: plan_in_force_text, "" none
         // The deciding seat's reserve margins per menu row and the mana each would spend (empty unless
         // a plan of the decider's is in force and the viewer sees the decision).
@@ -80,7 +126,7 @@ struct DecisionPlanView {
         std::vector<uint32_t> spend;
         // Whether row `r` spends mana and leaves less than the reserved card needs.
         bool breaks(size_t r) const { return r < margins.size() && r < spend.size() && spend[r] > 0 && margins[r] < 0; }
-        bool any() const { return step || !in_force[0].empty() || !in_force[1].empty(); }
+        bool any() const { return step || point || !in_force[0].empty() || !in_force[1].empty(); }
 };
 DecisionPlanView decision_plan_view(const Match &m, size_t index, int view);
 // Marks on `model` (viewer `view`'s Table at decision `index`): the reserved cards the viewer sees

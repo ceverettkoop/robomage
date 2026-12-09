@@ -470,8 +470,8 @@ void check_plan_spec_units(const CheckFn &check, const std::string &tmp) {
         "Plan spec: another spec is not incompatible");
 }
 
-void check_plans_data(const CheckFn &check, App &app, const std::function<void(int)> &frames,
-    const PlanTestEnv &env, const std::string &plain_log) {
+void check_plans_data(const CheckFn &check, App &app, const std::function<void(int)> &frames, const PlanTestEnv &env,
+    const std::string &plain_log, PlanTestLogs *logs) {
     make_dirs(env.tmp);
     const std::string log0 = env.tmp + "/explore.rmlog", log1 = env.tmp + "/planned.rmlog";
     std::string err;
@@ -502,6 +502,11 @@ void check_plans_data(const CheckFn &check, App &app, const std::function<void(i
     check(replayed, "plans: the engine's --replay --feature-plan of the annotated log: " + err);
     const std::vector<std::string> eps = episodes_in(traj);
     check(eps.size() == 1, "plans: " + std::to_string(eps.size()) + " episodes of the annotated log's replay");
+    if (logs && replayed) {
+        logs->explore = log0;
+        logs->planned = log1;
+        logs->episodes = eps;
+    }
     app.set_load_target(-1, -1, 0);
     if (!open_wait(app, frames, log1, eps)) {
         check(false, "plans: the annotated log does not open: " + app.error_message());

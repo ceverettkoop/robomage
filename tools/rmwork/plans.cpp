@@ -168,17 +168,114 @@ std::string plan_row_text(const Match &m, const PlanStepInfo &s, size_t row) {
     return "Reserve " + plan_card_name(m, s.seat, s.candidates[row - 1].card);
 }
 
+std::string plan_row_text(
+    const Match &m, int seat, const std::vector<featurize::PlanCandidate> &candidates, size_t row) {
+    if (row == 0) return "No plan";
+    if (row > candidates.size()) return "Reserve (row " + std::to_string(row) + ")";
+    return "Reserve " + plan_card_name(m, seat, candidates[row - 1].card);
+}
+
+PlanRows recorded_plan_rows(const Match &m) {
+    PlanRows rows;
+    if (m.plans.built) {
+        for (const PlanStepInfo &s : m.plans.steps)
+            if (s.applied && s.seat >= 0 && s.seat <= 1) rows[static_cast<size_t>(s.seat)][s.decision] = s.row;
+        return rows;
+    }
+    if (m.log.plans.empty() && m.plans.episode_steps.empty()) return rows;
+    std::map<PlanKey, size_t> at;
+    for (size_t i = 0; i < m.decisions.size(); ++i) {
+        const DecisionInfo &d = m.decisions[i];
+        at[PlanKey(d.decider, d.game, d.sideboarding, d.decision)] = i;
+    }
+    for (const EpisodePlanStep &e : m.plans.episode_steps) {
+        const auto it = at.find(PlanKey(e.seat, e.game, e.sideboarding, e.decision));
+        if (it != at.end() && e.seat >= 0 && e.seat <= 1) rows[static_cast<size_t>(e.seat)][it->second] = e.chosen;
+    }
+    for (const RmlogPlan &a : m.log.plans) {
+        const auto it = at.find(PlanKey(a.seat, a.game, a.sideboarding, a.decision));
+        if (it != at.end() && a.seat >= 0 && a.seat <= 1) rows[static_cast<size_t>(a.seat)][it->second] = a.row;
+    }
+    return rows;
+}
+
+const std::vector<featurize::PlanCandidate> *plan_point_candidates(const Match &m, size_t index) {
+    const DecisionPlans *d = m.plans.of(index);
+    if (d && d->step >= 0) {
+        const PlanStepInfo &s = m.plans.steps[static_cast<size_t>(d->step)];
+        // A step recorded at no plan point has no rows.
+        if (s.applied || !s.candidates.empty()) return &s.candidates;
+    }
+    const PlanPointEvals *p = m.plans.point(index);
+    return p ? &p->candidates : nullptr;
+}
+
+std::vector<const featurize::PolicyEvalRecord *> plan_step_records(const Match &m, size_t index) {
+    std::vector<const featurize::PolicyEvalRecord *> out;
+    const std::vector<featurize::PlanCandidate> *c = plan_point_candidates(m, index);
+    if (!c) return out;
+    const size_t rows = c->size() + 1;
+    const DecisionPlans *d = m.plans.of(index);
+    if (d && d->step >= 0) {
+        const PlanStepInfo &s = m.plans.steps[static_cast<size_t>(d->step)];
+        if (s.episode_step >= 0)
+            for (const featurize::PolicyEvalRecord &r :
+                m.plans.episode_steps[static_cast<size_t>(s.episode_step)].policies)
+                if (r.log_pi.size() == rows) out.push_back(&r);
+    }
+    if (const PlanPointEvals *p = m.plans.point(index))
+        for (const featurize::PolicyEvalRecord &r : p->policies)
+            if (r.log_pi.size() == rows) out.push_back(&r);
+    return out;
+}
+
+int64_t plan_step_chosen(const Match &m, size_t index) {
+    const DecisionPlans *d = m.plans.of(index);
+    return d && d->step >= 0 ? m.plans.steps[static_cast<size_t>(d->step)].row : -1;
+}
+
+void merge_plan_evaluation(Match *m, size_t index, int seat, const std::vector<featurize::PlanCandidate> &candidates,
+    int64_t id, const featurize::PolicyEvalRecord &record) {
+    PlanPointEvals &p = m->plans.points[index];
+    p.seat = seat;
+    p.candidates = candidates;
+    featurize::PolicyEvalRecord r = record;
+    r.id = id;
+    auto it = std::find_if(
+        p.policies.begin(), p.policies.end(), [id](const featurize::PolicyEvalRecord &x) { return x.id == id; });
+    if (it != p.policies.end()) {
+        *it = std::move(r);
+    } else {
+        auto at = std::find_if(
+            p.policies.begin(), p.policies.end(), [id](const featurize::PolicyEvalRecord &x) { return x.id > id; });
+        p.policies.insert(at, std::move(r));
+    }
+    ++m->evaluations_changed;
+}
+
 DecisionPlanView decision_plan_view(const Match &m, size_t index, int view) {
     DecisionPlanView out;
-    const DecisionPlans *d = m.plans.of(index);
-    if (!d || index >= m.decisions.size()) return out;
+    if (index >= m.decisions.size()) return out;
     const int decider = m.decisions[index].decider;
     const bool sees_decision = view == VIEW_OMNI || view == decider;
-    if (sees_decision && d->step >= 0) {
-        out.step = &m.plans.steps[static_cast<size_t>(d->step)];
-        if (out.step->episode_step >= 0) out.episode = &m.plans.episode_steps[static_cast<size_t>(out.step->episode_step)];
-        for (size_t r = 0; r <= out.step->candidates.size(); ++r) out.step_rows.push_back(plan_row_text(m, *out.step, r));
+    const DecisionPlans *d = m.plans.of(index);
+    if (sees_decision) {
+        if (d && d->step >= 0) {
+            out.step = &m.plans.steps[static_cast<size_t>(d->step)];
+            out.seat = out.step->seat;
+            if (out.step->episode_step >= 0)
+                out.episode = &m.plans.episode_steps[static_cast<size_t>(out.step->episode_step)];
+        }
+        out.point = m.plans.point(index);
+        if (out.point && out.seat < 0) out.seat = out.point->seat;
+        if (const std::vector<featurize::PlanCandidate> *c = plan_point_candidates(m, index)) {
+            for (size_t r = 0; r <= c->size(); ++r) out.step_rows.push_back(plan_row_text(m, out.seat, *c, r));
+            out.records = plan_step_records(m, index);
+        } else if (out.step) {
+            out.step_rows.push_back(plan_row_text(m, *out.step, 0));
+        }
     }
+    if (!d) return out;
     for (int s = 0; s < 2; ++s)
         if (view == VIEW_OMNI || view == s) out.in_force[static_cast<size_t>(s)] = plan_in_force_text(m, index, s);
     if (sees_decision && decider >= 0 && d->in_force[static_cast<size_t>(decider)] >= 0) {
@@ -302,7 +399,10 @@ bool build_match_plans(Match *m, const featurize::Featurization &f, std::string 
                                              ", the plan step's row " + std::to_string(step.card));
                     } else if (!ps.set_plan(static_cast<size_t>(step.row), &why)) {
                         P.problems.push_back(where + ": " + why);
-                    } else if (step.row > 0) {
+                    } else {
+                        step.applied = true;
+                    }
+                    if (step.applied && step.row > 0) {
                         PlanInfo p;
                         p.seat = s;
                         p.step = static_cast<int>(P.steps.size());

@@ -45,6 +45,12 @@ struct ActorSetup {
 // under `tier`.
 bool actor_setup(const Options &opt, Report &rep, const char *tier, ActorSetup *out, std::string *skip);
 
+// The reference policy (TorchScript) over tables exported with the plan types (rmfeat --plan) under `dir`
+// (`<dir>/tables`, `<dir>/ref.ts.pt`), rebuilt when its stamp (their spec hash and the script's) changes;
+// `ts` gets its path. False after an error reported under `tier`.
+bool plan_reference_policy(
+    const Options &opt, Report &rep, const char *tier, const ActorSetup &a, const std::string &dir, std::string *ts);
+
 // An inference server (rmserve, tools/nn/serve_check.py) run as a session.
 struct ServerRun {
         Session session;

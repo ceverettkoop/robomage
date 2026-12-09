@@ -9,6 +9,7 @@
 
 #include "implot.h"
 #include "paths.h"
+#include "plans.h"
 #include "policy_catalog.h"
 #include "theme.h"
 #include "tool_widgets.h"
@@ -95,6 +96,7 @@ void PolicyCompareView::update(const ReplaySession &s, const ToolData &data) {
         cmp_ = MatchComparison();
         ranked_.clear();
         key_.clear();
+        current_ = current_plan_ = nullptr;
         return;
     }
     const Match &m = *s.match();
@@ -118,6 +120,7 @@ void PolicyCompareView::update(const ReplaySession &s, const ToolData &data) {
         cmp_ = MatchComparison();
         ranked_.clear();
         key_.clear();
+        current_ = current_plan_ = nullptr;
         return;
     }
     std::string key = std::to_string(m.serial) + '|' + std::to_string(m.evaluations_changed) + '|' +
@@ -141,6 +144,7 @@ void PolicyCompareView::update(const ReplaySession &s, const ToolData &data) {
         rank_key_ = rk;
     }
     current_ = cmp_.find(s.cursor());
+    current_plan_ = cmp_.find_plan(s.cursor());
 }
 
 std::string PolicyCompareView::label_of(int64_t policy) const {
@@ -175,10 +179,15 @@ const std::vector<std::string> &PolicyCompareView::menu_texts(const Match &m, si
     return texts_[index] = menu_descriptions(m, index, view, &err);
 }
 
-std::string PolicyCompareView::row_text(const Match &m, size_t index, int view, int row) {
+std::string PolicyCompareView::row_text(const Match &m, size_t index, int view, int row, bool plan_step) {
     if (row < 0) return "\xE2\x80\x94";
-    const std::vector<std::string> &t = menu_texts(m, index, view);
     const std::string head = "#" + std::to_string(row);
+    if (plan_step) {
+        const std::vector<featurize::PlanCandidate> *cands = plan_point_candidates(m, index);
+        if (!cands || index >= m.decisions.size()) return head;
+        return head + " " + plan_row_text(m, m.decisions[index].decider, *cands, row);
+    }
+    const std::vector<std::string> &t = menu_texts(m, index, view);
     return static_cast<size_t>(row) < t.size() ? head + " " + t[static_cast<size_t>(row)] : head;
 }
 
@@ -197,19 +206,25 @@ std::string PolicyCompareView::report(
         out += "  " + named(a.policy) + ": argmax agrees " + agreement_text(a.all) + ", A " +
                agreement_text(a.seat[0]) + ", B " + agreement_text(a.seat[1]) + "; mean KL " +
                metric_text(a.all.mean_kl()) + ", mean TV " + metric_text(a.all.mean_tv()) + "\n";
+    out += "  plan steps compared: " + std::to_string(cmp_.plan_steps.size()) + "\n";
+    for (const PolicyAgreement &a : cmp_.agreement)
+        if (a.plan.n)
+            out += "  " + named(a.policy) + ": argmax plan agrees " + agreement_text(a.plan) + ", differs at " +
+                   std::to_string(a.plan.n - a.plan.agree) + " plan steps; mean KL " + metric_text(a.plan.mean_kl()) +
+                   ", mean TV " + metric_text(a.plan.mean_tv()) + "\n";
     out += std::string("  the decisions where they diverge most by ") + compare_metric_name(metric_) +
            (argmax_only_ ? ", argmax differing only" : "") + ":\n";
     for (size_t i = 0; i < ranked_.size() && i < n; ++i) {
         const RankedDecision &r = ranked_[i];
-        char buf[96];
-        std::snprintf(buf, sizeof buf, "  #%zu %s %s %s: KL %s TV %s", r.index + 1,
+        char buf[128];
+        std::snprintf(buf, sizeof buf, "  #%zu%s %s %s %s: KL %s TV %s", r.index + 1, r.plan_step ? " plan step" : "",
             turn_label(m.decisions[r.index]).c_str(), m.decisions[r.index].decider == 0 ? "A" : "B",
             label_of(r.policy).c_str(), metric_text(r.kl).c_str(), metric_text(r.tv).c_str());
         out += buf;
-        out += "; reference " + row_text(m, r.index, s.view(), r.ref_argmax);
+        out += "; reference " + row_text(m, r.index, s.view(), r.ref_argmax, r.plan_step);
         if (r.differs)
-            out +=
-                ", it " + row_text(m, r.index, s.view(), r.argmax) + " (\xCE\x94\xCF\x80 " + signed_text(r.shift) + ")";
+            out += ", it " + row_text(m, r.index, s.view(), r.argmax, r.plan_step) + " (\xCE\x94\xCF\x80 " +
+                   signed_text(r.shift) + ")";
         out += "\n";
     }
     return out;
@@ -292,8 +307,11 @@ float PolicyCompareView::agreement_height() const {
 
 float PolicyCompareView::decision_height() const {
     const size_t rows = current_ ? current_->rows : 1;
-    return ImGui::GetTextLineHeightWithSpacing() + table_row_height() * 3 +
-           (ImGui::GetTextLineHeight() + 5 + ImGui::GetStyle().CellPadding.y * 2) * static_cast<float>(rows) + 8;
+    const float row = ImGui::GetTextLineHeight() + 5 + ImGui::GetStyle().CellPadding.y * 2;
+    const float plan = current_plan_ ? ImGui::GetTextLineHeightWithSpacing() + table_row_height() * 3 +
+                                           row * static_cast<float>(current_plan_->rows) + 8
+                                     : 0;
+    return plan + ImGui::GetTextLineHeightWithSpacing() + table_row_height() * 3 + row * static_cast<float>(rows) + 8;
 }
 
 void PolicyCompareView::draw_header(const CompareContext &c, CompareRequest *req) {
@@ -376,22 +394,43 @@ void PolicyCompareView::draw_decision(const CompareContext &c, float height) {
         ImGui::EndChild();
         return;
     }
+    // The plan step taken before the decision, when the compared policies evaluated it.
+    if (current_plan_) {
+        const DecisionCompare &ps = *current_plan_;
+        std::vector<std::string> rows;
+        for (size_t r = 0; r < ps.rows; ++r)
+            rows.push_back(row_text(*f.match, f.index, f.view, static_cast<int>(r), true));
+        ImGui::PushStyleColor(ImGuiCol_Text, tok().GOOD);
+        ImGui::Text("Plan step \xC2\xB7 %s%s", seat_name(ps.seat),
+            ps.chosen < 0 ? " \xC2\xB7 none was taken: what the policies would plan" : "");
+        ImGui::PopStyleColor();
+        draw_table(c, "##cmp_plan_rows", ps, rows, ps.chosen, false, 0);
+    }
     if (!current_) {
         ImGui::TextDisabled("The reference, %s, did not evaluate this decision", label_of(cmp_.ref).c_str());
         ImGui::EndChild();
         return;
     }
-    const DecisionCompare &dc = *current_;
+    std::vector<std::string> texts;
+    for (const MenuRow &r : menu.rows) texts.push_back(r.text);
+    draw_table(c, "##cmp_rows", *current_, texts, menu.chosen, true, ImGui::GetContentRegionAvail().y);
+    ImGui::EndChild();
+}
+
+void PolicyCompareView::draw_table(const CompareContext &c, const char *id, const DecisionCompare &dc,
+    const std::vector<std::string> &texts, int chosen, bool link, float height) {
     const float em = ImGui::CalcTextSize("M").x;
     const int columns = 1 + static_cast<int>(dc.at.size());
     const float table_w = ImGui::GetContentRegionAvail().x;
     const ImGuiTableFlags flags = ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerV | ImGuiTableFlags_BordersOuter |
-                                  ImGuiTableFlags_ScrollY | ImGuiTableFlags_ScrollX | ImGuiTableFlags_SizingFixedFit;
-    if (!ImGui::BeginTable("##cmp_rows", columns, flags, ImVec2(0, ImGui::GetContentRegionAvail().y))) {
-        ImGui::EndChild();
-        return;
-    }
-    ImGui::TableSetupScrollFreeze(1, 3);
+                                  ImGuiTableFlags_ScrollX | ImGuiTableFlags_SizingFixedFit |
+                                  (height > 0 ? ImGuiTableFlags_ScrollY : 0);
+    const float row_h = ImGui::GetTextLineHeight() + 5;
+    // A table as tall as its rows: the header, V, KL / TV, then the rows.
+    const float own =
+        table_row_height() * 3 + (row_h + ImGui::GetStyle().CellPadding.y * 2) * static_cast<float>(dc.rows) + 4;
+    if (!ImGui::BeginTable(id, columns, flags, ImVec2(0, height > 0 ? height : own))) return;
+    ImGui::TableSetupScrollFreeze(1, height > 0 ? 3 : 0);
     // The rows' text takes what the policies' columns leave, at least 16 ems.
     float policy_w = 0;
     for (const PolicyAt &p : dc.at)
@@ -435,23 +474,23 @@ void PolicyCompareView::draw_decision(const CompareContext &c, float height) {
                 p.agrees ? "the same argmax" : "another argmax");
         }
     }
-    const float row_h = ImGui::GetTextLineHeight() + 5;
     for (size_t r = 0; r < dc.rows; ++r) {
         const int row = static_cast<int>(r);
         ImGui::TableNextRow();
         ImGui::TableNextColumn();
         ImGui::PushID(row);
-        if (c.links && c.links->row_linked(row)) ImGui::TableSetBgColor(ImGuiTableBgTarget_RowBg1, linked_row_color());
+        if (link && c.links && c.links->row_linked(row))
+            ImGui::TableSetBgColor(ImGuiTableBgTarget_RowBg1, linked_row_color());
         const bool clicked = row_selectable("##row", row_h);
-        if ((ImGui::IsItemHovered() || row == force_hover_) && c.links) c.links->hover_menu_row(row);
-        if (clicked && c.links) {
+        if (link && (ImGui::IsItemHovered() || row == force_hover_) && c.links) c.links->hover_menu_row(row);
+        if (link && clicked && c.links) {
             LinkItem item;
             item.kind = LinkItem::Kind::MENU_ROW;
             item.row = row;
             c.links->select(item);
         }
         ImGui::SameLine(0, 0);
-        if (row == menu.chosen) {
+        if (row == chosen) {
             ImGui::PushStyleColor(ImGuiCol_Text, tok().ACCENT);
             ImGui::TextUnformatted("\xE2\x96\xBA");
             ImGui::PopStyleColor();
@@ -459,7 +498,7 @@ void PolicyCompareView::draw_decision(const CompareContext &c, float height) {
         }
         ImGui::TextDisabled("%d", row);
         ImGui::SameLine();
-        ImGui::TextUnformatted(r < menu.rows.size() ? menu.rows[r].text.c_str() : "");
+        ImGui::TextUnformatted(r < texts.size() ? texts[r].c_str() : "");
         for (size_t k = 0; k < dc.at.size(); ++k) {
             const PolicyAt &p = dc.at[k];
             ImGui::TableNextColumn();
@@ -487,7 +526,6 @@ void PolicyCompareView::draw_decision(const CompareContext &c, float height) {
         ImGui::PopID();
     }
     ImGui::EndTable();
-    ImGui::EndChild();
 }
 
 void PolicyCompareView::draw_plots(const CompareContext &c, float height) {
@@ -593,7 +631,7 @@ void PolicyCompareView::draw_agreement(const CompareContext &c) {
     const float em = ImGui::CalcTextSize("M").x;
     const ImGuiTableFlags flags = ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerV | ImGuiTableFlags_BordersOuter |
                                   ImGuiTableFlags_SizingFixedFit;
-    if (!ImGui::BeginTable("##cmp_agree", 6, flags)) return;
+    if (!ImGui::BeginTable("##cmp_agree", 7, flags)) return;
     float label_w = ImGui::CalcTextSize("Policy").x;
     for (const PolicyAgreement &a : cmp_.agreement)
         label_w = std::max(label_w, ImGui::CalcTextSize(label_of(a.policy).c_str()).x);
@@ -607,6 +645,7 @@ void PolicyCompareView::draw_agreement(const CompareContext &c) {
         ImGuiTableColumnFlags_WidthFixed, ImGui::CalcTextSize("100% \xC2\xB7 100%").x);
     ImGui::TableSetupColumn("mean KL", ImGuiTableColumnFlags_WidthFixed, ImGui::CalcTextSize("mean KL").x);
     ImGui::TableSetupColumn("mean TV", ImGuiTableColumnFlags_WidthFixed, ImGui::CalcTextSize("mean TV").x);
+    ImGui::TableSetupColumn("plans differ", ImGuiTableColumnFlags_WidthFixed, ImGui::CalcTextSize("plans differ").x);
     ImGui::TableSetupColumn("per turn", ImGuiTableColumnFlags_WidthStretch);
     ImGui::TableHeadersRow();
     for (const PolicyAgreement &a : cmp_.agreement) {
@@ -635,6 +674,15 @@ void PolicyCompareView::draw_agreement(const CompareContext &c) {
         ImGui::TextUnformatted(metric_text(a.all.mean_kl()).c_str());
         ImGui::TableNextColumn();
         ImGui::TextUnformatted(metric_text(a.all.mean_tv()).c_str());
+        ImGui::TableNextColumn();
+        if (a.plan.n) {
+            ImGui::Text("%zu of %zu", a.plan.n - a.plan.agree, a.plan.n);
+            ImGui::SetItemTooltip("Plan steps both evaluated: the argmax plan differs at %zu of %zu; mean KL %s, TV %s",
+                a.plan.n - a.plan.agree, a.plan.n, metric_text(a.plan.mean_kl()).c_str(),
+                metric_text(a.plan.mean_tv()).c_str());
+        } else {
+            ImGui::TextDisabled("\xE2\x80\x94");
+        }
         ImGui::TableNextColumn();
         // The strip: a cell per turn band the policy was compared in.
         std::vector<size_t> cells;
@@ -733,7 +781,7 @@ void PolicyCompareView::draw_ranked(const CompareContext &c) {
             if (row_selectable("##rank", 0)) go_to(c.session, r.index);
             ImGui::SetItemTooltip("Go to decision %zu", r.index + 1);
             ImGui::SameLine(0, 0);
-            ImGui::Text("#%zu %s", r.index + 1, turn_label(m.decisions[r.index]).c_str());
+            ImGui::Text("#%zu %s%s", r.index + 1, turn_label(m.decisions[r.index]).c_str(), r.plan_step ? " plan" : "");
             ImGui::TableNextColumn();
             seat_chip(m.decisions[r.index].decider);
             ImGui::TableNextColumn();
@@ -745,11 +793,11 @@ void PolicyCompareView::draw_ranked(const CompareContext &c) {
             ImGui::TableNextColumn();
             ImGui::TextUnformatted(metric_text(r.tv).c_str());
             ImGui::TableNextColumn();
-            ImGui::TextUnformatted(row_text(m, r.index, view, r.ref_argmax).c_str());
+            ImGui::TextUnformatted(row_text(m, r.index, view, r.ref_argmax, r.plan_step).c_str());
             ImGui::TableNextColumn();
             if (r.differs) {
                 ImGui::PushStyleColor(ImGuiCol_Text, tok().BAD);
-                ImGui::TextUnformatted(row_text(m, r.index, view, r.argmax).c_str());
+                ImGui::TextUnformatted(row_text(m, r.index, view, r.argmax, r.plan_step).c_str());
                 ImGui::PopStyleColor();
             } else {
                 ImGui::TextDisabled("the same");

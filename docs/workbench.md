@@ -47,7 +47,7 @@ and deletes). The Models tool and the zone tools are in no preset.
 
 **The start page** takes the work area when nothing is open: at start (unless a flag opens or names
 something; setting `start_page`; `--start-page` forces it), from File → Start Page and after File →
-Close. It holds the actions (New Game, the Opens, Simulate Match), Play's recent games, recent
+Close. It holds the actions (New Game, the Opens, Open Episodes, Simulate Match), Play's recent games, recent
 replays and recent runs (double-click opens), and the status of the engine, card images, the
 inference server and the files.
 
@@ -60,7 +60,7 @@ opens an error dialog with the command and the output tail.
 
 | Menu | Entries |
 |---|---|
-| File | Start Page; Open Replay (.rmlog)…, Open Trajectory Episode…, Open Run Directory…; Simulate Match…, Simulations, Open Simulation…, Recent Simulations; Open Recent; Save Decision Log…; Close Game / Replay; Exit |
+| File | Start Page; Open Replay (.rmlog)…, Open Trajectory Episode…, Open Run Directory…, Open Episode Directory…, Episodes; Simulate Match…, Simulations, Open Simulation…, Recent Simulations; Open Recent; Save Decision Log…; Close Game / Replay; Exit |
 | Edit | Settings… (tabs: Table, Card Printings, Keys, Appearance, Engine, Models, Stops) |
 | View | each tool, Zones, the presets and saved layouts, Save Layout As…, Manage Layouts…, Reset Layout, Play / Replay |
 | Game | New Game vs Model…, Sideboard…, Concede Game, Concede Match |
@@ -164,6 +164,40 @@ teacher labels. A log's own episodes (beside it, in `<run>/episodes/<purpose>/`,
 `traj/`) join whenever it is opened. File → Open Run Directory (`--run DIR`) lists a run's logs by
 purpose, with a filter and "with episodes only".
 
+**The Episodes window.** File → Open Episode Directory… (`--episodes DIR`; the start page's Open
+Episodes) indexes a directory of recorded matches: every `*.rmtraj` under it at any depth, grouped
+into matches with their decision logs (beside the episodes, `<run>/rmlog/<purpose>/` for
+`<run>/episodes/<purpose>/`, an actor's `rmlog/` for its `traj/`, else the episodes' `rmlog`
+attribute). So it opens an unzipped set of matches (a directory per match holding `match.rmlog` and
+`match.g<n>.rmtraj`), a `--trajectory-out` directory, or a whole run. A log with no episode is not
+listed. Everything shown comes from the files, never from their names: the episodes' attributes
+(`docs/trajectory_format.md` §3.1) and the log's header and replies. Only the start of each episode
+is read (the RMTB meta, and the `plan_step` array of a version 4 episode), on a few threads with
+progress and Cancel in the window, so a run's 30,000 episodes (17 GB) index in seconds and nothing is
+cached between sessions. A file that is no episode or log, is cut short, or belongs to another match
+than its log is left out and counted ("N files left out": a click lists them).
+
+The window floats over either mode and stays open while a match from it is looked at. File →
+Episodes shows it again (indexing the last directory, setting `episodes_dir`, when it holds no
+index).
+
+- **Matches** (left): name (the log's path under the directory), seat A's and seat B's deck (the
+  match winner's in green), the seats' agents (paths reduced to file names), result (`A 2-1`,
+  `cap 1-0`, `draw 0-0`, `quit`, `unfinished`), games (a letter each: `A`, `B`, `=` draw, `c` cap,
+  `q` quit, `-` never started), the match's decisions, the seats' policy versions, the seed. A click
+  on a header sorts by it, again for the other direction. A row's tooltip has the log, the seeds and
+  each game's winner, end, decisions, steps and plan steps.
+- **Filter**: words, each found in the name, a deck, an agent, the result or the format (case
+  ignored); Draws, Capped and Plans keep the matches with a drawn game, a capped game, a plan step.
+- **Opening**: a double click, or Enter on the selected row (up / down move the selection), opens the
+  match's log in Replay, where its episodes join; the open match's row is in the accent colour. The
+  two arrow buttons open the match before / after it in the list as filtered and sorted. A match
+  whose log was not found cannot be opened.
+- **Statistics** (right), over the rows shown: matches, games, episodes; decisions per game (mean,
+  longest); capped and drawn games; games and matches won by seat; plan steps; per deck the games
+  played with it and the share won, overall and as seat A and B (a mirror game counts twice; a click
+  on a deck filters by it).
+
 **Navigation.** The toolbar: first, previous, play / pause, next, last, next swing; the viewer toggle
 A / B / Omni; in a best of three the list of games and sideboarding phases.
 
@@ -171,10 +205,34 @@ A / B / Omni; in a best of three the list of games and sideboarding phases.
 and seats. Each policy evaluates each seat's decisions in that seat's own frame (`featurize_seat`,
 never the omniscient frame) through `rmserve`, on the Replay evaluator's thread. The results join the
 match's evaluations as series of their own (`re p0 v12` beside a recorded `p0 v12`); a second run
-replaces them. They are cached per (log, model file, seat) with the server's version; a stale entry
-is evaluated again, and a cached replay needs no server. Settings → Models' "Re-evaluate a replay when it opens" (on by default) does this for every
-served policy and both seats, silently with no server. A served policy on another spec (recent-event
-history, the plan input) is refused at the handshake.
+replaces them. Settings → Models' "Re-evaluate a replay when it opens" (on by default) does this for
+every served policy and both seats, silently with no server.
+
+- **The spec.** A policy is evaluated on the spec its export was built on, read from its tables
+  (`model_spec`: the plan input's or the plain one; an export with no tables found is taken as plain).
+  A connection to the server carries one spec, so the policies are evaluated in a job per seat and
+  spec, the evaluator connecting again between them; both specs' featurizer inputs are loaded from the
+  same engine. A served policy the workbench featurized for on the wrong spec (or one on the
+  recent-event history, which is deprecated and not supported: `docs/featurizer.md` §3.7) is refused at the handshake, the error naming the spec it was featurized on.
+- **The plan input** (§9). A plan-spec policy sees each decision as the engine's `nn:` agent saw it:
+  the seat's frames are walked in order with the featurizer's plan state (observed at the seat's own
+  decisions, skipped at its other frames) and the plan the match recorded is set at each plan step (the
+  log's `PLAN` lines, the episodes' plan steps), so a decision under a plan carries its plan token. The
+  plan step at every plan point of the seat is evaluated too: π over its plan rows and V, kept beside
+  the decision's. A match that recorded no plan (an explore game, a plain policy's) is evaluated with
+  no plan in force, its plan points' plan steps evaluated all the same: what the policy would plan
+  there. A plain policy on a log with `PLAN` lines is evaluated as on any other log.
+- **The cache.** Per (log, model file, engine, featurization, seat), with the server's version, the
+  recorded plans' hash and the plan points' evaluations; a stale entry is evaluated again, and a cached
+  replay needs no server. A rebuilt engine re-evaluates.
+- **Removing a series.** The dialog lists the replay's re-evaluated series, each with Remove: the
+  series leaves the match's evaluations (its plan steps' too) and its cache entries are deleted; a
+  running re-evaluation is cancelled first.
+- **`--reeval-report`** prints, when the window closes, how each re-evaluated series compares with each
+  recorded one: the decisions and plan steps both evaluated per seat and the largest difference of V and
+  log π (`REEVAL-MAX` last). The model that played, served again, reproduces its episodes to float
+  noise.
+
 
 ## 6. Play
 
@@ -284,7 +342,7 @@ log π(focus) or focus vs rival.
 
 | Unit | Change |
 |---|---|
-| Token | removed with its relations, the rest renumbered; never a menu token |
+| Token | removed with its relations, the rest renumbered; never a menu token (nor a plan step's plan row); the plan token ("plan: reserve Brainstorm") is a unit of its own |
 | Zone group | every token of a player's zone (`A:hand`, `B:battlefield:lands`, the stack, a player's knowledge rows, …) |
 | Card | every card slot holding it set to none, its abilities' slots cleared: read as a face-down card, every copy at once |
 | Slot | one FEATURE_SPEC slot of one token type, in every token of the type, set to its baseline |
@@ -305,12 +363,18 @@ cached as raw evaluations, so changing the target, focus or rival evaluates noth
 **Where.** Replay attributes the cursor's decision while the Attribution or Tokens tool is open, or
 on Analysis → Explain Decision: in the viewer's seat frame, in Omni the decider's. Play attributes on
 Explain or with Auto ticked, after Model's Read's evaluation. A seat view at the other seat's
-decision gets nothing.
+decision gets nothing. The policy is the tool's choice among the served ones; one on the plan input's
+spec has the decision featurized with the seat's plan state (as re-evaluation, §5), and at a plan point
+the tool's **Plan step** tick (`--attr-plan-step`) attributes the plan step in place of the decision:
+the targets are then V and π over the plan rows, the focus the plan made.
 
 **Views.** The tool: a ranked list with signed bars and the metrics, labelled at the *state* level
 ("Player A · life", "Counterspell ×2") or the *tensors* level (the spec's token types and slots). The Table layer tints each card, player chip and stack object by its unit's
 value. The State Tree gets an Impact column. The **Tokens** tool shows the decision's tokens one type
-at a time by their slots, the evaluated cells as heat.
+at a time by their slots, the evaluated cells as heat. It needs no server: the featurizer's inputs
+are loaded from the engine when no evaluation has loaded them. With no served policy to tell the spec
+it reads a match that has plan steps or `PLAN` lines on the plan input's spec (the `plan` token type,
+and with Plan step ticked the `plan_option` rows), any other match on the plain one.
 
 ### 8.2 Policy Compare
 
@@ -323,8 +387,15 @@ compares the decisions Model's Read evaluated.
 - **Across the game**: KL or TV per policy and V over the decisions, scrubbable; per policy the
   argmax agreement overall, per seat and per turn, mean KL and TV; a ranked list of the decisions
   that diverge most (optionally "argmax differs only"), each jumping the cursor.
+- **Plan steps** (§9): at a decision whose plan step the compared policies evaluated, a second table
+  above the menu's: per plan row ("no plan", "reserve <card>") each policy's π, the plan made ►, V, KL
+  and TV against the reference. A plan point with no recorded plan step (§5) is compared the same way.
+  The plan steps are never counted among the decisions: the agreement table's "plans differ" column
+  counts, of the plan steps both evaluated, those where the policy's argmax plan is not the
+  reference's; the ranked list holds them among the decisions, marked "plan"; `--compare-report` prints
+  both.
 - **Metrics**: π = exp(log π) over the menu rows; KL(ref‖p) = Σ π_ref (log π_ref − log π_p), in
-  nats; TV = ½ Σ |π_ref − π_p|; argmax is the first row of the largest π; agreement counts the
+  nats; TV = ½ Σ |π_ref − π_p|; argmax is the first row within 1e-5 (absolute plus relative, on log π) of the largest π, the `nn:` agent's argmax rule, so rows a policy weighs the same are one preference; agreement counts the
   decisions both evaluated.
 - **Add checkpoints…** (Replay) lists the policy catalog; the ticked rows are served (a server the
   workbench runs is restarted) and the match re-evaluated with them. An external server is not
@@ -347,8 +418,19 @@ instant-speed card in hand or makes no plan. A log with `PLAN` lines is replayed
 A plan step is a sub-step of the decision it came before, not a cursor stop (`--plan-step K` opens
 the K-th's decision). Play and Simulate add `--feature-plan` when a model agent is on the plan spec,
 read from the tables its export was built on (`model_spec`); Simulate refuses a plan-spec model
-against a plain one and counts each entrant's plans. Re-evaluation, Attribution and Policy Compare featurize without plans, so a served
-plan-spec policy is refused by its spec hash.
+against a plain one and counts each entrant's plans.
+
+**Evaluating with the plan input.** Re-evaluation, Attribution, the Tokens tool and Policy Compare
+work on plan-spec policies (§5, §8). A plan step's rows in the Inspector and Choices carry every
+evaluation over them, a re-evaluation's after the episode's; a plan point that was evaluated but has
+no recorded plan step is shown as "Plan point · A/B" with no row chosen.
+
+**Model's Read in Play.** With a served policy on the plan input's spec, the human seat's decisions
+are featurized on that spec with the seat's own plan state; the human makes no plan, so none is ever
+in force. At each of the seat's plan points the plan step is evaluated as well, and Model's Read
+shows the policy's plan as a hint: "Would plan · Reserve Brainstorm (0.62)" or "No plan (0.91)", with
+the plan rows' π in the Inspector and Choices. Only the human seat's own frames are read. In Replay
+the same line reads the plan step's evaluations ("— planned" when it is the plan the seat made).
 
 ## 10. Files and directories
 
@@ -358,11 +440,11 @@ temporary name, renamed, and pruned oldest first past their limit.
 
 | Path | Contents | Limit |
 |---|---|---|
-| `$XDG_CONFIG_HOME/robomage/settings.json` | `theme`, `font`, `table_background`, `images`, `engine` (binary, workdir), `models` (socket, policies, run_dir, start_server, reevaluate_on_open), `stops`, `keys`, `layouts`, `tools`, `recent`, `new_game`, `simulate`, `start_page` | |
+| `$XDG_CONFIG_HOME/robomage/settings.json` | `theme`, `font`, `table_background`, `images`, `engine` (binary, workdir), `models` (socket, policies, run_dir, start_server, reevaluate_on_open), `stops`, `keys`, `layouts`, `tools`, `recent`, `episodes_dir`, `new_game`, `simulate`, `start_page` | |
 | `…/robomage/workbench/imgui.ini` | both modes' dock layouts | |
 | `…/robomage/printings.json` | per-card printing overrides | |
 | `$XDG_CACHE_HOME/robomage/workbench/replays/<log hash>-<engine hash>/` | a replay's dump, narrative and `index.bin` | 4 GB |
-| `…/workbench/evaluations/<log hash>-<model hash>-<a\|b>.rmev` | re-evaluations | 512 MB |
+| `…/workbench/evaluations/<log hash>-<model hash>-<engine hash>-<plain\|plan>-<a\|b>.rmev` | re-evaluations (the engine binary's path, size and modification time; the featurization) | 512 MB |
 | `…/workbench/attribution/<log hash or live-…>/` | attributions per decision, seat, model, method | 256 MB |
 | `…/workbench/slot_stats/<spec hash>.rmtb` | Attribution's slot statistics | |
 | `$XDG_CACHE_HOME/robomage/scryfall/` | the fetch script's `manifest.json` and `images/` | |
@@ -377,11 +459,16 @@ temporary name, renamed, and pruned oldest first past their limit.
 | Flag | Meaning |
 |---|---|
 | `--open LOG`, `--episode FILE`, `--run DIR` | open a decision log, an episode with its log, a run's logs |
+| `--episodes DIR` | index a directory of recorded matches in the Episodes window (§5) |
+| `--episodes-filter TEXT`, `--episodes-sort COLUMN[:desc]`, `--episodes-only draws,capped,plans` | its filter and order (`name`, `deck_a`, `deck_b`, `agents`, `result`, `games`, `decisions`, `versions`, `seed`) |
+| `--episodes-select N`, `--episodes-open N`, `--episodes-report` | select row N; open row N in Replay once indexed; print the statistics of the rows shown when the window closes |
 | `--decision N`, `--view a\|b\|omni` | the cursor and the viewer |
 | `--preset NAME`, `--tool NAME` | the starting layout and tools |
 | `--new-game SPEC` | start a Play game (`opp=explore,deck=league/burn,opp-deck=league/bug,seed=3`) |
 | `--play-until COND`, `--game-over` | answer your decisions by a seeded random row |
 | `--simulate SPEC`, `--open-simulation DIR` | run a batch, open a past one |
+| `--reeval-report`, `--compare-report` | when the window closes: the re-evaluated series against the recorded ones (§5); Policy Compare's comparison (§8.2) |
+| `--attr-plan-step` | Attribution and Tokens on the decision's plan step (§8.1) |
 | `--screenshot FILE.png` | render, write the PNG and exit (after the game, decisions or batch asked for); writes no settings |
 
 Without a display, and keeping a screenshot's games out of `~/.local/share`:
@@ -396,12 +483,17 @@ XDG_DATA_HOME=/tmp/rmwork-data xvfb-run -a -s "-screen 0 1600x1000x24" \
 Headless, each printing its check and failure counts; the gate's opt-in `workbench` tier runs them
 (`docs/ci.md` lists what each covers).
 
-- `rmwork --selftest`: no engine. The shell, card images and every tool's units on synthetic data.
+- `rmwork --selftest`: no engine. The shell, card images and every tool's units on synthetic data
+  (the episode index on a made-up set in every layout, with damaged files).
 - `rmwork --selftest-data [--engine PATH]`: Replay's data on corpus logs and a bo3, every tool against
-  every frame in every view, live Play games, Simulate, and the evaluation tools against a stand-in
-  inference server.
-- `rmwork --selftest-evals MODEL`: with `robomage_nn` and `rmserve`, the evaluation tools on an `nn:`
-  self-play match's real evaluations.
+  every frame in every view, the episode index against the episodes read whole and each row opened in
+  Replay, live Play games, Simulate, and the evaluation tools against a stand-in inference server (on both
+  specs: a match with recorded plans re-evaluated, compared, attributed, a series removed; Model's
+  Read's plan hint in a live game).
+- `rmwork --selftest-evals MODEL [--plan-model MODEL]`: with `robomage_nn` and `rmserve`, the
+  evaluation tools on an `nn:` self-play match's real evaluations; with `--plan-model` (a policy on the
+  plan input's spec) an `nn:` match under `--feature-plan` re-evaluated, every decision and plan step
+  against its episodes.
 
 ## 13. Module map
 
@@ -410,7 +502,7 @@ Headless, each printing its check and failure counts; the gate's opt-in `workben
 | Concern | Modules |
 |---|---|
 | Shell | `main`, `cli` (flags), `app` (menus, toolbar, dockspaces, status bar, the session the tools read), `platform` (GLFW, screenshots), `layout` + `layout_dialogs`, `settings` + `settings_dialog`, `keys`, `theme`, `fonts`, `paths`, `files`, `subprocess`, `dialogs` (errors), `modal`, `widgets`, `file_picker`, `start_data` + `start_page` |
-| Replay data | `loader` (the replay, on a thread), `replay_cache`, `rmlog`, `match` (decision index, frames on demand, games, logs), `match_index`, `episodes`, `replay_session` (cursor, viewer, autoplay), `run_browser`, `game_log` |
+| Replay data | `loader` (the replay, on a thread), `replay_cache`, `rmlog`, `match` (decision index, frames on demand, games, logs), `match_index`, `episodes`, `replay_session` (cursor, viewer, autoplay), `run_browser`, `episode_index` (a directory's matches from the episodes' attributes, filter, sort, statistics, the scan thread), `episode_browser` (the Episodes window), `game_log` |
 | Play | `play_session` (the engine, the stream, replies, `agent_arguments`), `autopass`, `model_read`, `new_game_dialog`, `play_dialogs` (concession, result), `sideboard_plan` + `sideboard_view` |
 | Table | `table_model` (a frame as piles), `table_layout` (the fit), `table_view`, `table_backdrop`, `card_book` (CARDS faces), `card_renderer` (text faces), `magnifier`, `links` |
 | Decisions on the Table | `table_decision` (what a click answers, per decision kind), `priority_costs`, `table_combat`, `card_plan`, `mulligan_plan`, `card_picker` + `_view`, `choice_panel` + `_view` |
@@ -419,7 +511,7 @@ Headless, each printing its check and failure counts; the gate's opt-in `workben
 | Attribution | `attribution` (units, staging, metrics, cache), `attribution_view`, `tokens_view` |
 | Policy Compare | `policy_compare` (candidates, metrics, ranking), `policy_compare_view` |
 | Simulate | `simulation` (the runner, `simulation.json`), `simulate_dialog`, `simulation_view` |
-| Plan input | `plans` (plan steps, plans in force, margins, ends), `plan_view`, `model_spec` |
+| Plan input | `plans` (plan steps, plans in force, margins, ends, the plan steps' evaluations), `plan_track` (a seat's plan state at a decision, as the recorded plans leave it: the evaluator's and the tools' one walk), `plan_view`, `model_spec` |
 | Models | `policy_catalog`, `model_manager` + `_view` (the Models tool), `inference_server` (running `rmserve`), `model_zip` |
 | Card images | `card_images` (manifest, overrides), `image_textures`, `image_renderer`, `printings_tab` |
 | Self-tests | `selftest` (`--selftest`), `selftest_data` (`--selftest-data`, `--selftest-evals`), a `selftest_<concern>` per concern, `selftest_fake_server` (the stand-in server), `selftest_live` |

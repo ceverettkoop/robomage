@@ -13,6 +13,7 @@
 #include "loader.h"
 #include "model_spec.h"
 #include "paths.h"
+#include "plans.h"
 #include "start_data.h"
 
 namespace {
@@ -365,6 +366,9 @@ void PlaySession::attach_values() {
     bool any = false;
     for (ModelReadResult &r : model_.take()) {
         if (r.decision >= m->decisions.size() || r.policies.empty()) continue;
+        // The model's plan at the human's plan point: the plan step's evaluations (plans.h).
+        for (const featurize::PolicyEvalRecord &rec : r.plan_policies)
+            merge_plan_evaluation(m, r.decision, config_.seat, r.plan_candidates, rec.id, rec);
         DecisionInfo &d = m->decisions[r.decision];
         EpisodeStepInfo e;
         e.file = MODEL_READ_FILE;

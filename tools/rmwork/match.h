@@ -98,6 +98,7 @@ struct PlanStepInfo {
         // k is candidates[k - 1].
         std::vector<featurize::PlanCandidate> candidates;
         bool from_log = false;      // the decision log's PLAN annotation names it
+        bool applied = false;       // its row was set on the seat's plan state (it fits its plan point)
         int episode_step = -1;      // index into MatchPlans::episode_steps, -1 none
         int plan = -1;              // the plan it made (index into MatchPlans::plans), -1 for row 0
 };
@@ -113,6 +114,15 @@ struct PlanInfo {
         long ended_at = -1;  // the decision whose frame showed it ended; -1 when it lasted to the match's last frame
         featurize::PlanOutcome outcome = featurize::PlanOutcome::NONE;  // DROPPED for a plan the match's end ended
         featurize::PlanEnd end = featurize::PlanEnd::NONE;              // NONE for one the game's end ended
+};
+
+// A plan point's evaluations that came after the match was built: a re-evaluation's (reevaluation.h: a
+// served policy on the plan input's spec, at every plan point of the seat, a plan step recorded there or
+// not) or Model's Read's of the human seat (model_read.h). The rows are "no plan", then the candidates.
+struct PlanPointEvals {
+        int seat = 0;
+        std::vector<featurize::PlanCandidate> candidates;   // handles of the seat's own view
+        std::vector<featurize::PolicyEvalRecord> policies;  // π over the rows, V; ids as the decision's records'
 };
 
 // What a decision has of the plans.
@@ -137,6 +147,12 @@ struct MatchPlans {
         std::vector<PlanInfo> plans;                 // in the order made
         std::vector<DecisionPlans> at;               // per decision (empty unless built)
         std::vector<std::string> problems;           // an annotation and an episode's plan step disagreeing, …
+        // Per decision that is a plan point of its deciding seat and was evaluated after the match was built.
+        std::map<size_t, PlanPointEvals> points;
+        const PlanPointEvals *point(size_t i) const {
+            const auto it = points.find(i);
+            return it == points.end() ? nullptr : &it->second;
+        }
         // Decision `i`'s plans, nullptr when none were built.
         const DecisionPlans *of(size_t i) const { return i < at.size() ? &at[i] : nullptr; }
 };
@@ -219,6 +235,9 @@ class Match {
         // Counts the changes to the episode steps' evaluations made after the match was built (a
         // re-evaluation merged or removed, reevaluation.h), so what reads them reads them again.
         unsigned evaluations_changed = 0;
+        // Per re-evaluated policy id (evaluations.h) the cache entries its series was read from or written
+        // to: what removing the series deletes (reevaluation.h).
+        std::map<int64_t, std::vector<std::string>> reeval_entries;
         MatchPlans plans;                   // the plan input's plans (plans.h)
         std::array<std::string, 2> agents;  // per seat the agent its episodes name (`agent_a` / `agent_b`), "" none
         bool live = false;                  // Play's match: one seat's frames, still growing (append_live_frame)

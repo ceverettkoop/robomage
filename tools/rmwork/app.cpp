@@ -14,6 +14,7 @@
 #include "model_zip.h"
 #include "panels.h"
 #include "paths.h"
+#include "plans.h"
 #include "replay_cache.h"
 #include "theme.h"
 #include "widgets.h"
@@ -224,6 +225,7 @@ void App::frame() {
     }
     draw_play_dialogs();
     draw_simulation();
+    draw_episodes();
     draw_reevaluate_dialog();
     if (error_dialog_.draw()) status("Diagnostics copied to the clipboard");
     std::string picked;
@@ -240,9 +242,11 @@ void App::frame() {
 bool App::working() const {
     if (card_images_.textures().busy() || models_.busy()) return true;
     if (loader_.busy() || reeval_.running() || (run_browser_.is_open() && !run_browser_.ready())) return true;
+    if (episodes_.scanning()) return true;
     if (compare_waiting()) return true;
     if (compare_view_.picker_asked() && settings_.tools[mode_index(mode())][tool_index(Tool::COMPARE)]) return true;
     if (attribution_.busy() || attribution_.running() || slot_stats_.building() || attr_waiting_) return true;
+    if (tokens_load_ && !evaluator_.status(tokens_load_).finished()) return true;
     if (!attr_expand_.empty() && attribution_.base()) return true;
     if (start_shown_ && !start_page_.fresh()) return true;
     if (simulation_.running()) return true;
@@ -290,9 +294,9 @@ bool App::start_game(const NewGameSettings &g, const std::vector<std::string> &s
     p.games_dir = default_games_dir();
     p.repo = repo_root();
     p.model_read.socket = socket_path(settings_);
-    std::vector<std::string> ids;
-    for (const PolicyEntry &e : settings_.models.policies) ids.push_back(e.id);
-    p.model_read.policies = model_read_policies(ids);
+    // Model's Read asks for the served policies, each on its export's spec (policy 0 when none is listed).
+    for (const ServedPolicy &sp : served_policies(settings_.models))
+        (sp.plan ? p.model_read.plan_policies : p.model_read.policies).push_back(sp.id);
     std::string err;
     if (!play_.start(c, p, &err)) {
         report_error("The game could not start", err, "$ " + p.engine + "\n");
@@ -717,16 +721,85 @@ void App::open_run(const std::string &dir) {
     set_mode(Mode::REPLAY);
 }
 
+void App::open_episode_directory(const std::string &dir) {
+    const std::string path = absolute_path(dir);
+    episodes_.open(path, engine_workdir_path(settings_));
+    settings_.episodes_dir = path;
+    status("Indexing the episodes under " + path + " â¦");
+}
+
+void App::episode_rows_when_indexed(int select, int open) {
+    episodes_select_ = select;
+    episodes_open_ = open;
+}
+
+void App::show_episodes() {
+    if (!episodes_.has_directory() && path_kind(settings_.episodes_dir) == PathKind::DIRECTORY) {
+        open_episode_directory(settings_.episodes_dir);
+        return;
+    }
+    episodes_.show();
+}
+
+// The Episodes window; a finished scan says what it found.
+void App::draw_episodes() {
+    if (episodes_.poll()) {
+        const EpisodeIndex &x = episodes_.index();
+        if (x.cancelled) {
+            status("Indexing cancelled");
+        } else {
+            status("Indexed " + std::to_string(x.matches.size()) + " matches (" + std::to_string(x.episodes) +
+                   " episodes) under " + x.root + " in " + seconds_text(x.seconds) +
+                   (x.problems.empty() ? "" : ", " + std::to_string(x.problems.size()) + " files left out"));
+        }
+        if (episodes_select_ >= 0) episodes_.select(episodes_select_);
+        if (episodes_open_ >= 0) run_episode_request(episodes_.activate(episodes_open_));
+        episodes_select_ = episodes_open_ = -1;
+    }
+    const std::string opened = replay_.loaded() ? replay_.match()->log_path : std::string();
+    run_episode_request(episodes_.draw(opened));
+}
+
+void App::run_episode_request(const EpisodeBrowserRequest &r) {
+    switch (r.kind) {
+        case EpisodeBrowserRequest::Kind::NONE:
+            return;
+        case EpisodeBrowserRequest::Kind::OPEN_MATCH:
+            open_replay(r.path);
+            return;
+        case EpisodeBrowserRequest::Kind::NO_LOG:
+            status("No decision log for " + r.path + ": its episodes join a replay of the log, which was not found");
+            return;
+        case EpisodeBrowserRequest::Kind::PICK:
+            open_file_picker(PICK_EPISODES);
+            return;
+        case EpisodeBrowserRequest::Kind::RESCAN:
+            open_episode_directory(episodes_.directory());
+            return;
+        case EpisodeBrowserRequest::Kind::PROBLEMS: {
+            const size_t n = episodes_.index().problems.size();
+            report_error("Files left out of the index",
+                std::to_string(n) + (n == 1 ? " file" : " files") + " under " + episodes_.directory() +
+                    " could not be indexed: not an episode or a decision log, cut short, or of another match than "
+                    "the log beside it. The other matches are not affected.",
+                episodes_.problems_text(200));
+            return;
+        }
+    }
+}
+
 void App::open_file_picker(PickPurpose purpose) {
     std::string start = settings_.recent.empty() ? std::string() : parent_dir(settings_.recent.front());
     if (replay_.loaded()) start = parent_dir(replay_.match()->log_path);
     if (purpose == PICK_RUN) start = run_dir_path(settings_);
     if (purpose == PICK_SIMULATION) start = default_simulations_dir();
+    if (purpose == PICK_EPISODES)
+        start = settings_.episodes_dir.empty() ? run_dir_path(settings_) : parent_dir(settings_.episodes_dir);
     if (start.empty() || path_kind(start) != PathKind::DIRECTORY) start = repo_root();
     const char *titles[] = {"Open Replay", "Open Trajectory Episode", "Open Run Directory", "Save Decision Log",
-        "Open Simulation"};
+        "Open Simulation", "Open Episode Directory"};
     const FileFilter filters[] = {FileFilter::DECISION_LOGS, FileFilter::EPISODES, FileFilter::DIRECTORIES,
-        FileFilter::DECISION_LOGS, FileFilter::DIRECTORIES};
+        FileFilter::DECISION_LOGS, FileFilter::DIRECTORIES, FileFilter::DIRECTORIES};
     picker_.open(titles[purpose], purpose, filters[purpose], start, settings_.recent);
 }
 
@@ -738,6 +811,10 @@ void App::pick_done(const std::string &path) {
         } else {
             report_error("The decision log was not saved", "It could not be copied to " + path + ".", err + "\n");
         }
+        return;
+    }
+    if (picker_.purpose() == PICK_EPISODES) {
+        open_episode_directory(path);
         return;
     }
     if (picker_.purpose() == PICK_SIMULATION || file_exists(path + "/simulation.json")) {
@@ -835,8 +912,16 @@ bool App::open_reevaluate() {
 void App::draw_reevaluate_dialog() {
     ReevalRequest r;
     bool on_open = settings_.models.reevaluate_on_open;
-    const ReevaluateDialog::Choice c = reeval_dialog_.draw(&r, &on_open);
+    std::vector<ReevaluateDialog::Series> series;
+    if (const Match *m = replay_.match())
+        for (int64_t id : reevaluated_series(*m)) {
+            const std::map<int64_t, uint64_t> &v = tools_.data().values().versions;
+            auto it = v.find(id);
+            series.push_back({id, policy_label(id, it == v.end() ? 0 : it->second)});
+        }
+    const ReevaluateDialog::Choice c = reeval_dialog_.draw(&r, &on_open, series);
     settings_.models.reevaluate_on_open = on_open;
+    if (c == ReevaluateDialog::Choice::REMOVE) remove_reevaluated(reeval_dialog_.removed());
     if (c == ReevaluateDialog::Choice::REEVALUATE) reevaluate(r, true);
     if (c == ReevaluateDialog::Choice::SETTINGS) open_settings(SettingsDialog::MODELS);
 }
@@ -851,6 +936,25 @@ void App::configure_evaluator() {
     evaluator_.configure(c);
 }
 
+bool App::plan_state_at(uint64_t serial, const featurize::FeatureSpec &spec, size_t index, int seat, bool before,
+    featurize::PlanState *out, std::string *err) {
+    const Match *m = session().match();
+    if (!m || m->serial != serial) {
+        *err = "the match is no longer open";
+        return false;
+    }
+    const PlanRows rows = recorded_plan_rows(*m);
+    if (plan_track_serial_ != serial || plan_track_.rows() != rows) {
+        plan_track_.reset(rows);
+        plan_track_serial_ = serial;
+    }
+    MatchPlanFrames frames(*m);
+    const featurize::PlanState *ps = plan_track_.at(spec, &frames, index, seat, before, err);
+    if (!ps) return false;
+    *out = *ps;
+    return true;
+}
+
 bool App::reevaluate(ReevalRequest r, bool asked) {
     Match *m = replay_.match();
     if (!m || m->live) {
@@ -859,6 +963,7 @@ bool App::reevaluate(ReevalRequest r, bool asked) {
     }
     configure_evaluator();
     if (r.cache_root.empty()) r.cache_root = eval_cache_root();
+    if (r.engine.empty()) r.engine = replay_engine();
     if (asked) r.use_server = true;
     reeval_asked_ = asked;
     reeval_.start(m, &evaluator_, r);
@@ -867,6 +972,19 @@ bool App::reevaluate(ReevalRequest r, bool asked) {
     } else {
         report_reevaluation();
     }
+    return true;
+}
+
+// A running re-evaluation is cancelled first: it would merge the series again.
+bool App::remove_reevaluated(int64_t id) {
+    Match *m = replay_.match();
+    if (!m || m->live) return false;
+    const std::vector<int64_t> have = reevaluated_series(*m);
+    if (std::find(have.begin(), have.end(), id) == have.end()) return false;
+    if (reeval_.running()) reeval_.cancel();
+    const size_t entries = remove_reevaluation(m, id);
+    status("Removed " + policy_name(id) + ": its evaluations and " + std::to_string(entries) + " cache " +
+           (entries == 1 ? "entry" : "entries"));
     return true;
 }
 
@@ -1210,6 +1328,9 @@ void App::draw_file_menu() {
     if (ImGui::MenuItem("Open Replay (.rmlog)…", shortcut(Action::OPEN_REPLAY).c_str())) open_file_picker(PICK_REPLAY);
     if (ImGui::MenuItem("Open Trajectory Episode…")) open_file_picker(PICK_EPISODE);
     if (ImGui::MenuItem("Open Run Directory…", shortcut(Action::OPEN_RUN).c_str())) open_file_picker(PICK_RUN);
+    if (ImGui::MenuItem("Open Episode Directory\xE2\x80\xA6")) open_file_picker(PICK_EPISODES);
+    const bool has_episodes = episodes_.has_directory() || !settings_.episodes_dir.empty();
+    if (ImGui::MenuItem("Episodes", nullptr, episodes_.is_open(), has_episodes)) show_episodes();
     ImGui::Separator();
     if (ImGui::MenuItem("Simulate Match\xE2\x80\xA6", shortcut(Action::SIMULATE).c_str())) open_simulate();
     if (ImGui::MenuItem("Simulations", nullptr, sim_view_.is_open())) show_simulations();
@@ -1719,7 +1840,26 @@ void App::update_attribution() {
                     k.dir == attr_cache_dir(root, m.log_hash, m.live, m.log_path);
     // What to start.
     const std::vector<ServedPolicy> served = served_policies(settings_.models);
-    if (attr_seat_ >= 0 && !served.empty() && !attr_no_menu_) {
+    // The served policy Attribution explains with: the tool's choice, else the shown policy when it is a
+    // served one's re-evaluation, else the first.
+    const ServedPolicy *p = served.empty() ? nullptr : &served.front();
+    {
+        int64_t policy = attr_view_.policy();
+        const int64_t shown = tools_.data().shown_policy();
+        if (policy < 0 && is_reevaluated(shown)) policy = shown - REEVAL_ID_BASE;
+        for (const ServedPolicy &sp : served)
+            if (static_cast<int64_t>(sp.id) == policy) p = &sp;
+    }
+    // The spec the decision is read on: that policy's; with none served, the plan input's when the match
+    // has plan steps. The plan step is attributed at a known plan point of the seat when the tool asks.
+    attr_plan_ = p ? p->plan : m.plans.present || !m.log.plans.empty();
+    attr_plan_rows_.clear();
+    const std::vector<featurize::PlanCandidate> *cands =
+        attr_plan_ && attr_seat_ >= 0 && d.decider == attr_seat_ ? plan_point_candidates(m, index) : nullptr;
+    for (size_t r = 0; cands && r <= cands->size(); ++r)
+        attr_plan_rows_.push_back(plan_row_text(m, attr_seat_, *cands, r));
+    const bool plan_step = attr_view_.plan_step() && !attr_plan_rows_.empty();
+    if (attr_seat_ >= 0 && p && !attr_no_menu_) {
         if (play && asked) attr_explain_index_ = static_cast<long>(index);
         bool want = play ? (attr_explain_index_ == static_cast<long>(index) ||
                                (attr_view_.auto_explain() && open && play_.deciding() &&
@@ -1734,17 +1874,12 @@ void App::update_attribution() {
                             (mr.state() == ModelReader::State::READY && (!read || mr.thinking()));
             want = !attr_waiting_;
         }
-        int64_t policy = attr_view_.policy();
-        const int64_t shown = tools_.data().shown_policy();
-        if (policy < 0 && is_reevaluated(shown)) policy = shown - REEVAL_ID_BASE;
-        const ServedPolicy *p = &served.front();
-        for (const ServedPolicy &sp : served)
-            if (static_cast<int64_t>(sp.id) == policy) p = &sp;
         const bool use_server = server_absent(socket_path(settings_)).empty();
         // What the attribution would be asked for: unchanged since the last frame, nothing to ask.
         const std::string sig =
             root + '\n' + std::to_string(m.log_hash) + '\n' + m.log_path + '\n' + std::to_string(index) + '\n' +
             std::to_string(attr_seat_) + '\n' + std::to_string(p->id) + '\n' + p->model + '\n' +
+            (p->plan ? "plan" : "plain") + (plan_step ? " step" : "") + '\n' +
             std::to_string(static_cast<int>(attr_view_.baseline())) + '\n' +
             std::to_string(static_cast<int>(attr_view_.method())) + '\n' + (use_server ? "server" : "cache") + '\n' +
             std::to_string(attr_view_.baseline() != featurize::Baseline::NONE && !slot_stats_.building());
@@ -1761,11 +1896,23 @@ void App::update_attribution() {
             r.policy = p->id;
             r.model = p->model;
             r.method = attr_view_.method();
+            r.plan = p->plan;
+            if (r.plan) {
+                const uint64_t serial = m.serial;
+                const int seat_now = attr_seat_;
+                r.plan_state = [this, serial, index, seat_now](const featurize::FeatureSpec &spec, bool before,
+                                   featurize::PlanState *out, std::string *err) {
+                    return plan_state_at(serial, spec, index, seat_now, before, out, err);
+                };
+            }
+            r.plan_step = plan_step;
+            r.plan_rows = static_cast<int>(attr_plan_rows_.size());
+            r.plan_chosen = static_cast<int>(plan_step_chosen(m, index));
             r.cache_root = root;
             r.use_server = use_server;
             r.force = asked;
             if (attr_view_.baseline() != featurize::Baseline::NONE) {
-                r.stats = slot_stats_.get(evaluator_.features(), replay_engine(), engine_workdir_path(settings_),
+                r.stats = slot_stats_.get(evaluator_.features(p->plan), replay_engine(), engine_workdir_path(settings_),
                     repo_root() + "/tests/corpus", workbench_cache_dir() + "/slot_stats");
                 if (r.stats) r.baseline = attr_view_.baseline();
             }
@@ -1798,6 +1945,18 @@ void App::update_attribution() {
                     (pass == 1 || u->kind == featurize::UnitKind::TOKEN))
                     found = static_cast<int>(i);
             }
+        // The list scrolls to it, or to the first row of that label when none is left to expand.
+        int shown = found;
+        for (size_t i = 0; i < attribution_.rows().size() && shown < 0; ++i) {
+            const featurize::Unit *u = attribution_.unit(attribution_.rows()[i]);
+            if (u && u->label.find(attr_expand_.front()) != std::string::npos) shown = static_cast<int>(i);
+        }
+        if (shown >= 0) {
+            for (int r = attribution_.rows()[static_cast<size_t>(shown)].parent; r >= 0;
+                r = attribution_.rows()[static_cast<size_t>(r)].parent)
+                attr_view_.open().insert(attribution_.rows()[static_cast<size_t>(r)].key);
+            attr_view_.scroll_to(attribution_.rows()[static_cast<size_t>(shown)].key);
+        }
         for (int r = found; r >= 0; r = attribution_.rows()[static_cast<size_t>(r)].parent)
             attr_view_.open().insert(attribution_.rows()[static_cast<size_t>(r)].key);
         if (found >= 0) attribution_.expand(found);
@@ -1821,6 +1980,7 @@ void App::draw_attribution_tool() {
     c.no_menu = attr_no_menu_;
     c.tints = attr_tints_.on ? &attr_tints_ : nullptr;
     c.layer = &attr_layer_;
+    c.plan_rows = attr_plan_rows_;
     if (attr_view_.baseline() != featurize::Baseline::NONE &&
         attribution_.key().baseline == featurize::Baseline::NONE) {
         c.stats_missing = true;
@@ -1831,11 +1991,33 @@ void App::draw_attribution_tool() {
     attr_view_.draw(c);
 }
 
+// The Tokens tool reads the decision on the spec Attribution would (attr_plan_); with no evaluation through
+// the server yet, the evaluator loads the featurizer's inputs alone.
 void App::draw_tokens_tool() {
     TokensContext c;
-    c.features = evaluator_.features();
     c.data = session().loaded() ? &tools_.data() : nullptr;
     c.seat = attr_seat_;
+    c.plan_step = attr_view_.plan_step();
+    if (c.data && c.data->ok() && attr_seat_ >= 0) {
+        c.features = evaluator_.features(attr_plan_);
+        if (!c.features) {
+            configure_evaluator();
+            const uint64_t id = evaluator_.load_features(attr_plan_);
+            if (id) tokens_load_ = id;
+            const EvalJobStatus st = evaluator_.status(tokens_load_);
+            c.loading = !st.finished();
+            if (st.state == EvalJobStatus::State::FAILED) c.load_error = st.error;
+        }
+        if (c.features && c.features->spec.plan.on()) {
+            const Match &m = *session().match();
+            const uint64_t serial = m.serial;
+            const size_t index = session().cursor();
+            const int seat = attr_seat_;
+            c.plan_state = [this, serial, index, seat](const featurize::FeatureSpec &spec, bool before,
+                               featurize::PlanState *out,
+                               std::string *err) { return plan_state_at(serial, spec, index, seat, before, out, err); };
+        }
+    }
     c.att = attr_current_ ? &attribution_ : nullptr;
     c.tints = attr_tints_.on ? &attr_tints_ : nullptr;
     tokens_view_.draw(c);
@@ -2089,6 +2271,8 @@ StartContext App::start_context() {
             "An .rmtraj with its decision log: \xCE\xBC, versions, evaluations, teacher labels."},
         {StartRequest::Kind::PICK_RUN, Icon::OPEN, "Open Run\xE2\x80\xA6", shortcut(Action::OPEN_RUN),
             "A training run (runs/<name>): its decision logs by purpose, with their episodes."},
+        {StartRequest::Kind::PICK_EPISODES, Icon::OPEN, "Open Episodes\xE2\x80\xA6", "",
+            "A directory of recorded matches: decks, agents, results, statistics; a row opens in Replay."},
     };
     c.keys = {
         {shortcut(Action::PLAY_PASS), "pass priority"},
@@ -2147,6 +2331,9 @@ void App::run_start_request(const StartRequest &r) {
             break;
         case StartRequest::Kind::PICK_RUN:
             open_file_picker(PICK_RUN);
+            break;
+        case StartRequest::Kind::PICK_EPISODES:
+            open_file_picker(PICK_EPISODES);
             break;
         case StartRequest::Kind::OPEN_LOG:
             open_replay(r.path);

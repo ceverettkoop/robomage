@@ -747,6 +747,7 @@ std::string settings_to_json(const Settings &s) {
     out += "  \"recent\": [";
     for (size_t i = 0; i < s.recent.size(); ++i) out += std::string(i ? ", " : "") + json_quote(s.recent[i]);
     out += "],\n";
+    out += "  \"episodes_dir\": " + json_quote(s.episodes_dir) + ",\n";
     out += "  \"layouts\": {";
     for (int m = 0; m < MODE_COUNT; ++m) {
         out += std::string(m ? ",\n" : "\n") + "    " + json_quote(mode_key(static_cast<Mode>(m))) + ": {";
@@ -797,6 +798,13 @@ bool settings_from_json(const std::string &text, Settings *out, std::string *err
         if (!read_layouts(*v, &out->layouts, err)) return false;
     if (const featurize::Json *v = doc.get("recent"))
         if (!read_recent(*v, &out->recent, err)) return false;
+    if (const featurize::Json *v = doc.get("episodes_dir")) {
+        if (!v->is_string()) {
+            *err = "\"episodes_dir\" is not a string";
+            return false;
+        }
+        out->episodes_dir = v->as_string();
+    }
     if (const featurize::Json *v = doc.get("new_game"))
         if (!read_new_game(*v, &out->new_game, err)) return false;
     if (const featurize::Json *v = doc.get("simulate"))

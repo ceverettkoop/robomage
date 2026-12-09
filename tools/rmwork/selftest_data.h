@@ -37,6 +37,8 @@
 //     end, the passing, concessions, the decision logs in Replay, the engine's failures;
 //   - Simulate (selftest_simulation.h): matches with no human seat, their results against the engine's
 //     replays, a batch with alternating seats, a failure and a cancel, a match opened in Replay.
+//   - the Episodes window (selftest_episode_index.h): the index of the bo3 match in two layouts and a
+//     bo1 match in a third against the episodes read whole, each row opened in Replay.
 // Prints "RMWORK-SELFTEST-DATA: N checks, M failures"; nonzero exit on a failure.
 
 namespace rmwork {
@@ -50,10 +52,12 @@ int run_selftest_data(const std::string &engine);
 // every decision evaluated, π a distribution over its menu, the Value Graph's series a point per
 // decision of the seat, Swings, seat disagreement and next swing recomputed from the values, the
 // Inspector, Choices' π and the Model's Read; then Simulate's matches of the model against itself and
-// against the scripted agent (selftest_simulation.h). Same temporary directories as --selftest-data. Prints
+// against the scripted agent (selftest_simulation.h). With `plan_model` (a policy on the plan input's spec),
+// an nn: match of it under --feature-plan re-evaluated too (selftest_plan_eval.h). Same temporary directories
+// as --selftest-data. Prints
 // "RMWORK-SELFTEST-EVALS: N checks, M failures"; nonzero exit on a failure or a missing
 // robomage_nn or model.
-int run_selftest_evals(const std::string &engine, const std::string &model);
+int run_selftest_evals(const std::string &engine, const std::string &model, const std::string &plan_model = "");
 
 }  // namespace rmwork
 

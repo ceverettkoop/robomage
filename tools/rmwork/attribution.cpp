@@ -327,8 +327,8 @@ std::string attr_cache_dir(const std::string &root, uint64_t log_hash, bool live
 
 bool AttrKey::operator==(const AttrKey &o) const {
     return dir == o.dir && game == o.game && sideboarding == o.sideboarding && decision == o.decision &&
-           seat == o.seat && policy == o.policy && model == o.model && baseline == o.baseline && method == o.method &&
-           shapley_k == o.shapley_k;
+           seat == o.seat && plan_step == o.plan_step && policy == o.policy && model == o.model &&
+           baseline == o.baseline && method == o.method && shapley_k == o.shapley_k;
 }
 
 std::string AttrKey::method_name() const {
@@ -338,8 +338,9 @@ std::string AttrKey::method_name() const {
 }
 
 std::string AttrKey::path() const {
-    return dir + "/g" + std::to_string(game) + (sideboarding ? "s" : "") + "d" + std::to_string(decision) + "-" +
-           (seat == 0 ? "a" : "b") + "-" + hex64(fnv1a64(model)) + "-" + method_name() + ".bin";
+    return dir + "/g" + std::to_string(game) + (sideboarding ? "s" : "") + "d" + std::to_string(decision) +
+           (plan_step ? "p" : "") + "-" + (seat == 0 ? "a" : "b") + "-" + hex64(fnv1a64(model)) + "-" + method_name() +
+           ".bin";
 }
 
 const featurize::Unit *AttrEntry::unit(const std::string &key) const {
@@ -632,6 +633,7 @@ void Attribution::start(ReplayEvaluator *ev, const Request &r) {
     k.sideboarding = d.sideboarding;
     k.decision = d.decision;
     k.seat = r.seat;
+    k.plan_step = r.plan_step;
     k.policy = r.policy;
     k.model = model_identity(r.model);
     k.baseline = r.baseline;
@@ -673,8 +675,13 @@ void Attribution::start(ReplayEvaluator *ev, const Request &r) {
     }
     schema_ = &r.match->stream(r.seat).schema();
     frame_hash_ = fnv1a64(payload);
-    menu_rows_ = menu_rows_of(*frame_);
-    chosen_ = d.decider == r.seat && d.reply >= 0 && d.reply < menu_rows_ ? d.reply : -1;
+    if (r.plan_step) {
+        menu_rows_ = r.plan_rows;
+        chosen_ = r.plan_chosen >= 0 && r.plan_chosen < menu_rows_ ? r.plan_chosen : -1;
+    } else {
+        menu_rows_ = menu_rows_of(*frame_);
+        chosen_ = d.decider == r.seat && d.reply >= 0 && d.reply < menu_rows_ ? d.reply : -1;
+    }
     entry_->frame_hash = frame_hash_;
     entry_->menu_rows = menu_rows_;
     // The cache: this directory's entry, else (Replay) the live game's of the same log; for Shapley the
@@ -710,7 +717,7 @@ void Attribution::start(ReplayEvaluator *ev, const Request &r) {
         return;
     }
     state_ = State::RUNNING;
-    features_ = ev_->features();
+    features_ = ev_->features(req_.plan);
     if (features_ && entry_->spec_hash && entry_->spec_hash != features_->spec.hash) {
         AttrEntry fresh;
         fresh.key = k;
@@ -736,9 +743,22 @@ bool Attribution::build_units() {
     if (!features_ || !frame_ || !schema_) return false;
     std::vector<featurize::TokenSource> sources;
     std::string err;
-    if (!featurize::featurize_traced(features_->spec, features_->tables, *frame_, nullptr, &tensors_, &sources, &err) ||
-        !featurize::list_units(
-            features_->spec, features_->tables, *schema_, *frame_, tensors_, sources, &list_, &err)) {
+    featurize::PlanState plan;
+    bool ok = true;
+    if (req_.plan) {
+        ok = req_.plan_state && req_.plan_state(features_->spec, req_.plan_step, &plan, &err) &&
+             featurize::featurize_traced(features_->spec, features_->tables, *frame_, nullptr, &plan, req_.plan_step,
+                 &tensors_, &sources, &err);
+        if (ok && req_.plan_step && static_cast<int>(tensors_.a()) != menu_rows_) {
+            ok = false;
+            err = "the plan step has " + std::to_string(tensors_.a()) + " rows, not " + std::to_string(menu_rows_);
+        }
+    } else {
+        ok = featurize::featurize_traced(
+            features_->spec, features_->tables, *frame_, nullptr, &tensors_, &sources, &err);
+    }
+    if (!ok || !featurize::list_units(
+                   features_->spec, features_->tables, *schema_, *frame_, tensors_, sources, &list_, &err)) {
         fail("the decision's units: " + err, false);
         return false;
     }
@@ -758,6 +778,7 @@ void Attribution::submit_version_check() {
     job.source = req_.source;
     job.policies = {key_.policy};
     job.priority = ATTR_PRIORITY;
+    job.plan = req_.plan;
     Job j;
     j.entry = entry_;
     j.stage = 5;
@@ -771,11 +792,12 @@ void Attribution::submit(int stage, const std::vector<const featurize::Unit *> &
     job.source = req_.source;
     job.policies = {key_.policy};
     job.priority = ATTR_PRIORITY;
+    job.plan = req_.plan;
     Job j;
     j.entry = entry_;
     j.stage = stage;
     if (with_base) {
-        job.items.push_back({index_, key_.seat, nullptr});
+        job.items.push_back({index_, key_.seat, nullptr, what()});
         j.items.push_back({"", 0});
     }
     // What every change needs, shared by the items.
@@ -798,18 +820,19 @@ void Attribution::submit(int stage, const std::vector<const featurize::Unit *> &
         for (int d = static_cast<int>(have); d < draws(*u); ++d) {
             std::shared_ptr<const featurize::Unit> unit(new featurize::Unit(*u));
             const uint64_t draw = fnv1a64(u->key) + static_cast<uint64_t>(d);
-            job.items.push_back({index_, key_.seat, [ctx, unit, draw](featurize::Tensors *t, std::string *err) {
-                                     if (t->n() != ctx->n) {
-                                         *err = "the decision's tensors are not those its units were listed from";
-                                         return false;
-                                     }
-                                     featurize::BaselineChoice b;
-                                     b.kind = ctx->baseline;
-                                     b.stats = ctx->stats.get();
-                                     b.draw = draw;
-                                     return featurize::apply_units(
-                                         ctx->features->spec, ctx->slots, {unit.get()}, b, t, err);
-                                 }});
+            job.items.push_back({index_, key_.seat,
+                [ctx, unit, draw](featurize::Tensors *t, std::string *err) {
+                    if (t->n() != ctx->n) {
+                        *err = "the decision's tensors are not those its units were listed from";
+                        return false;
+                    }
+                    featurize::BaselineChoice b;
+                    b.kind = ctx->baseline;
+                    b.stats = ctx->stats.get();
+                    b.draw = draw;
+                    return featurize::apply_units(ctx->features->spec, ctx->slots, {unit.get()}, b, t, err);
+                },
+                what()});
             j.items.push_back({u->key, d});
         }
     }
@@ -865,6 +888,7 @@ bool Attribution::submit_shapley() {
     job.source = req_.source;
     job.policies = {key_.policy};
     job.priority = ATTR_PRIORITY;
+    job.plan = req_.plan;
     Job j;
     j.entry = entry_;
     j.stage = 4;
@@ -874,19 +898,21 @@ bool Attribution::submit_shapley() {
         for (const int u : order) {
             mask |= 1u << u;
             if (entry_->coalitions.count(mask) || !asked.insert(mask).second) continue;
-            job.items.push_back({index_, key_.seat, [ctx, mask](featurize::Tensors *t, std::string *err) {
-                                     if (t->n() != ctx->n) {
-                                         *err = "the decision's tensors are not those its units were listed from";
-                                         return false;
-                                     }
-                                     std::vector<const featurize::Unit *> on;
-                                     for (size_t i = 0; i < ctx->players.size(); ++i)
-                                         if (mask & (1u << i)) on.push_back(&ctx->players[i]);
-                                     featurize::BaselineChoice b;
-                                     b.kind = ctx->baseline;
-                                     b.stats = ctx->stats.get();
-                                     return featurize::apply_units(ctx->features->spec, ctx->slots, on, b, t, err);
-                                 }});
+            job.items.push_back({index_, key_.seat,
+                [ctx, mask](featurize::Tensors *t, std::string *err) {
+                    if (t->n() != ctx->n) {
+                        *err = "the decision's tensors are not those its units were listed from";
+                        return false;
+                    }
+                    std::vector<const featurize::Unit *> on;
+                    for (size_t i = 0; i < ctx->players.size(); ++i)
+                        if (mask & (1u << i)) on.push_back(&ctx->players[i]);
+                    featurize::BaselineChoice b;
+                    b.kind = ctx->baseline;
+                    b.stats = ctx->stats.get();
+                    return featurize::apply_units(ctx->features->spec, ctx->slots, on, b, t, err);
+                },
+                what()});
             j.items.push_back({"#" + std::to_string(mask), 0});
         }
     }
@@ -1002,7 +1028,7 @@ void Attribution::finish_job(Job &j, const EvalJobStatus &st) {
     if (st.state != EvalJobStatus::State::DONE) return;
     switch (j.stage) {
         case 0:
-            features_ = ev_->features();
+            features_ = ev_->features(req_.plan);
             if (!build_units()) return;
             rebuild_rows();
             advance(1);
@@ -1026,7 +1052,7 @@ void Attribution::finish_job(Job &j, const EvalJobStatus &st) {
             state_ = State::DONE;
             return;
         case 5: {
-            features_ = ev_->features();
+            features_ = ev_->features(req_.plan);
             if (features_ && entry_->spec_hash && entry_->spec_hash != features_->spec.hash) entry_->have_base = false;
             const uint64_t now = st.versions.empty() ? 0 : st.versions[0];
             if (entry_->have_base && now != entry_->version) {
@@ -1393,12 +1419,22 @@ void SlotStatsSource::build(std::shared_ptr<const featurize::Featurization> f, s
             why = "the engine's replay of " + logs[i] + ": " + child.status_text();
             break;
         }
+        // Under the plan input's spec each seat's plan state follows its frames (no plan is made: the
+        // corpus records none), as `rmfeat --slot-stats --plan` featurizes them.
+        std::array<featurize::PlanState, 2> plans;
         const bool ok = featurize::read_stream(
             dump,
             [&](const featurize::ViewerFrames &, const rmstate::DecodedFrame &state, std::string *e) {
                 if (state.header.viewer > 1) return true;
                 featurize::Tensors t;
-                if (!featurize::featurize_seat(f->spec, f->tables, state, &t, e)) return false;
+                featurize::PlanState &plan = plans[state.header.viewer];
+                if (f->spec.plan.on()) {
+                    if (menu_rows_of(state) > 0)
+                        plan.observe(f->spec, state);
+                    else
+                        plan.skip(f->spec, state);
+                }
+                if (!featurize::featurize_seat(f->spec, f->tables, state, nullptr, &plan, &t, e)) return false;
                 builder.add(t);
                 return true;
             },

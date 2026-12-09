@@ -27,8 +27,10 @@
 #include "rmlog.h"
 #include "run_browser.h"
 #include "selftest_attribution.h"
+#include "selftest_episode_index.h"
 #include "selftest_images.h"
 #include "selftest_index.h"
+#include "selftest_plan_eval.h"
 #include "selftest_plans.h"
 #include "selftest_play.h"
 #include "selftest_policy_compare.h"
@@ -96,7 +98,8 @@ static void check_stopped_run(
 static void check_run_directory(Tally *t, const Env &env, const std::string &bo3_log);
 static void check_picker(Tally *t, rmwork::App &app, const Env &env, const std::string &bo3_log);
 static bool make_env(const std::string &engine, const char *tmp_prefix, Env *env);
-static std::string make_nn_match(Tally *t, const Env &env, const std::string &nn, const std::string &model);
+static std::string make_nn_match(
+    Tally *t, const Env &env, const std::string &nn, const std::string &model, bool plan = false);
 static rmwork::ReevalHooks reeval_hooks(Tally *t, rmwork::App &app, const Env &env);
 
 static void check(Tally *t, bool ok, const std::string &what) {
@@ -875,15 +878,16 @@ static bool make_env(const std::string &engine, const char *tmp_prefix, Env *env
 
 // A bo3 match of `nn` (robomage_nn) with `model` on both seats, recorded with --trajectory-out (each
 // decision's evaluation by the deciding seat's policy); its decision log, "" after a failed check.
-static std::string make_nn_match(Tally *t, const Env &env, const std::string &nn, const std::string &model) {
-    const std::string dir = env.tmp + "/nn";
+static std::string make_nn_match(Tally *t, const Env &env, const std::string &nn, const std::string &model, bool plan) {
+    const std::string dir = env.tmp + (plan ? "/nn_plan" : "/nn");
     Env nn_env = env;
     nn_env.engine = nn;
     std::string err;
-    const bool ok = run_engine(nn_env,
-        {"--agent-a", "nn:" + model, "--agent-b", "nn:" + model, "--deck-a", "league/burn", "--deck-b",
-            "league/ur_tempo", "--bo3", "--game-seed", "3", "--trajectory-out", dir},
-        env.tmp + "/nn.out", &err);
+    std::vector<std::string> args = {"--agent-a", "nn:" + model, "--agent-b", "nn:" + model, "--deck-a",
+        plan ? "league/ur_tempo" : "league/burn", "--deck-b", "league/ur_tempo", "--bo3", "--game-seed", "3",
+        "--trajectory-out", dir};
+    if (plan) args.push_back("--feature-plan");
+    const bool ok = run_engine(nn_env, args, env.tmp + (plan ? "/nn_plan.out" : "/nn.out"), &err);
     check(t, ok, "robomage_nn does not play the nn: match: " + err);
     const std::vector<std::string> logs = files_with(dir, ".rmlog");
     check(t, logs.size() == 1, "the nn: match wrote " + std::to_string(logs.size()) + " decision logs");
@@ -905,7 +909,7 @@ static rmwork::ReevalHooks reeval_hooks(Tally *t, rmwork::App &app, const Env &e
 
 namespace rmwork {
 
-int run_selftest_evals(const std::string &engine, const std::string &model) {
+int run_selftest_evals(const std::string &engine, const std::string &model, const std::string &plan_model) {
     Tally t;
     Env env;
     if (!make_env(engine, "rmwork_selftest_evals_", &env)) return 1;
@@ -945,6 +949,14 @@ int run_selftest_evals(const std::string &engine, const std::string &model) {
                 check_attribution_real(fn, app, reeval_hooks(&t, app, env), log, model_path);
                 check_policy_compare_real(fn, app, reeval_hooks(&t, app, env), log, model_path);
             }
+        }
+        // The plan input: an nn: match of the plan-input reference policy under --feature-plan.
+        if (!plan_model.empty()) {
+            const std::string plan_path = realpath(plan_model.c_str(), buf) ? std::string(buf) : plan_model;
+            const std::string log = make_nn_match(&t, env, nn, plan_path, true);
+            if (!log.empty() && open_and_wait(&t, app, log, "nn: plan match"))
+                check_plan_evaluation_real([&t](bool ok, const std::string &what) { check(&t, ok, what); }, app,
+                    reeval_hooks(&t, app, env), log, plan_path);
         }
         SimulationTestEnv sim_env;
         sim_env.engine = env.engine;
@@ -1013,14 +1025,23 @@ int run_selftest_data(const std::string &engine) {
                 check_tools_values(fn, app, [&app](int n) { run_frames(app, n); }, "evaluations", want, &tools);
             }
             check_run_directory(&t, env, bo3);
+            EpisodeIndexTestEnv index_env;
+            index_env.engine = env.engine;
+            index_env.workdir = env.workdir;
+            index_env.tmp = env.tmp + "/episode_set";
+            check_episode_index_data([&t](bool ok, const std::string &what) { check(&t, ok, what); }, app,
+                [&app](int n) { run_frames(app, n); }, index_env, bo3);
             check_picker(&t, app, env, bo3);
         }
         PlanTestEnv plan_env;
         plan_env.engine = env.engine;
         plan_env.workdir = env.workdir;
         plan_env.tmp = env.tmp + "/plans";
+        PlanTestLogs plan_logs;
         check_plans_data([&t](bool ok, const std::string &what) { check(&t, ok, what); }, app,
-            [&app](int n) { run_frames(app, n); }, plan_env, bo1);
+            [&app](int n) { run_frames(app, n); }, plan_env, bo1, &plan_logs);
+        check_plan_evaluation_data([&t](bool ok, const std::string &what) { check(&t, ok, what); }, app,
+            reeval_hooks(&t, app, env), plan_logs);
         check_errors(&t, app, env);
         check_stopped_run(&t, app, env, &cov, &tools);
         check_table_coverage(&t, cov);

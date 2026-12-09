@@ -557,6 +557,28 @@ bool list_units(const FeatureSpec &spec, const CardTables &tables, const rmstate
         if (!ti.single && ti.group.empty()) ti.group = "table:" + name;
         ti.label = ti.single ? name : name + " row " + std::to_string(ti.row);
     }
+    // The plan input's tokens (no frame row): the plan names the card it reserves; a plan step's rows,
+    // which stand in for the menu, the card each would reserve.
+    for (size_t i = 0; spec.plan.on() && i < t.n(); ++i) {
+        TokenInfo &ti = out->tokens[i];
+        const bool plan = ti.type == spec.plan.plan_type, option = ti.type == spec.plan.option_type;
+        if (!plan && !option) continue;
+        const TokenInfo *card = nullptr;
+        for (size_t r = 0; r < t.r() && !card; ++r)
+            if (t.rel[3 * r] == static_cast<int64_t>(i)) card = &out->tokens[static_cast<size_t>(t.rel[3 * r + 1])];
+        if (card) {
+            ti.handle = card->handle;
+            ti.seat = card->seat;
+            ti.card = card->card;
+        }
+        if (plan) {
+            ti.single = true;
+            ti.label = card ? "plan: reserve " + card->label : std::string("plan");
+        } else {
+            ti.menu = true;
+            ti.label = "plan row " + std::to_string(ti.rank) + (card ? ": reserve " + card->label : ": no plan");
+        }
+    }
     // The coarse units: the groups (players among them), the single-row tokens, the cards.
     std::vector<std::string> order;
     std::map<std::string, std::vector<int64_t>> groups;
@@ -711,7 +733,8 @@ bool apply_units(const FeatureSpec &spec, const std::vector<std::vector<SlotDef>
                         *err = u->key + ": token " + std::to_string(tok) + " of " + std::to_string(n);
                         return false;
                     }
-                    if (t->tok_type[static_cast<size_t>(tok)] == spec.menu_type) {
+                    const int64_t type = t->tok_type[static_cast<size_t>(tok)];
+                    if (type == spec.menu_type || (spec.plan.on() && type == spec.plan.option_type)) {
                         *err = u->key + ": a menu token is never removed";
                         return false;
                     }

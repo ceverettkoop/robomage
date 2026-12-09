@@ -118,7 +118,7 @@ What is built: `docs/workbench.md`. Each tool below is one dockable tool of `too
 | Teacher Disagreement | where the teacher's label differs from the model's choice, both π; a list that jumps into Replay | episode `teacher` labels, or `teacher.py` on a replay | S |
 | Branch Explorer | another menu row played out K times by chosen agents; per-row win rate beside π | the log's prefix as `--actions`, agents | M |
 | Blunder Finder | queries over many games (π(chosen) < 0.2 and \|ΔV\| > 0.3, …); results open in Replay | episodes, evaluations | M |
-| Episode Browser | a run's episodes (decks, seats, result, length, versions, actor), filters, statistics; a Run combo defaulting to the newest run, then "All runs"; a run's `bench/` and `metrics.jsonl` views | `runs/<run>` | M |
+| Episode Browser: runs | the Episodes window (`docs/workbench.md` §5) across runs: a Run combo defaulting to the newest run, then "All runs"; a column and filter for the actor and the purpose (`selfplay`, `eval`, …) of a run's matches; a run's `bench/` and `metrics.jsonl` views; a sortable deck table and a deck-pair breakdown in its statistics; a persistent index for directories of several hundred thousand episodes; a key for the next / previous match | `runs/<run>` | S |
 | Bench Matrix | win-rate heatmap per deck pair with intervals; a cell lists its games | `runs/<run>/bench` | S |
 | Calibration | V against the result: reliability diagram by turn, deck, seat | episodes, evaluations | S |
 | Training Curves | loss, entropy, value error, throughput over steps, checkpoints marked | `metrics.jsonl`, `evals.jsonl` | S |
@@ -134,23 +134,20 @@ What is built: `docs/workbench.md`. Each tool below is one dockable tool of `too
 **Attribution.** Gradient methods with the in-network card ablations (identity alone, properties
 alone): an export `attribute` method, a TorchScript export, an RMIP request kind (M–L; wanted only
 if occlusion's cost is a problem). Pinning a unit across the game on the Value Graph. UI for the
-second pass's group count and Shapley's k and M (constants in `attribution.h`). The Tokens tool
-shows nothing until one served evaluation has run. The State Tree's Impact column has no node for a
-slot the tree does not show (a ledger slot, a delta row's `removed`). A seat's view at the other
-seat's decision gets nothing.
+second pass's group count and Shapley's k and M (constants in `attribution.h`). The State Tree's Impact column has no node for a
+slot the tree does not show (a ledger slot, a delta row's `removed`).
 
-**Evaluation.** A live Play game is re-evaluated only once opened in Replay. The evaluation cache's
-key (`eval_cache`) omits the engine's identity. A re-evaluated series cannot be removed.
+**Evaluation.** A served policy's spec is read from the tables beside its export (`model_spec`), not
+asked of the server: an export with no tables is taken as plain and a plan-spec one is then refused at
+the handshake.
 
 **Policy Compare.** The policy label lacks the model's file (two finals of one step share a label).
 A `runs/latest/latest.json` with `hashes` instead of `manifest` is refused (`read_model_manifest`).
-Removing a series; a policy's colour pinned across sessions.
+A policy's colour pinned across sessions.
 
-**The plan input.** Re-evaluation with the recorded plan: the Replay evaluator featurizes without
-plans, so Policy Compare, Attribution and Tokens refuse plan-spec policies; needs `featurize_seat`
-with a `PlanState` per seat through `replay_evaluator`, its LRU and Attribution's perturbations.
-Then: Policy Compare on plan steps, a count of turns where plans differ, a re-plan toggle. The
-outline of the mana sources a plan needs. Model's Read's plan hint in Play.
+**The plan input.** A re-plan toggle (a decision re-evaluated under another plan than the recorded
+one). A count of turns, not plan steps, where the compared policies' plans differ. The outline of the
+mana sources a plan needs.
 
 **Simulate.** A per-game decision cap (a game that never ends holds its job). Per-game rows of a
 bo3 match, Elo across simulations, a deck matrix. A paired interval for alternating seats.

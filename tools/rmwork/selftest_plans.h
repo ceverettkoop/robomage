@@ -3,6 +3,7 @@
 
 #include <functional>
 #include <string>
+#include <vector>
 
 #include "app.h"
 #include "selftest_table.h"
@@ -47,8 +48,15 @@ struct PlanTestEnv {
         std::string tmp;      // a directory for the test's files
 };
 
-void check_plans_data(const CheckFn &check, App &app, const std::function<void(int)> &frames,
-    const PlanTestEnv &env, const std::string &plain_log);
+// The matches check_plans_data made, for the checks that evaluate them (selftest_plan_eval.h).
+struct PlanTestLogs {
+        std::string explore;                // the explore game's log: no plan
+        std::string planned;                // the same game with the PLAN annotations
+        std::vector<std::string> episodes;  // the annotated log's episodes (its plan steps)
+};
+
+void check_plans_data(const CheckFn &check, App &app, const std::function<void(int)> &frames, const PlanTestEnv &env,
+    const std::string &plain_log, PlanTestLogs *logs = nullptr);
 
 }  // namespace rmwork
 
