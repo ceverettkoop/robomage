@@ -40,8 +40,6 @@ struct PlanCounts {
 
 }  // namespace
 
-static bool plan_policy(const rmcheck::Options &opt, rmcheck::Report &rep, const rmcheck::ActorSetup &a,
-    const std::string &dir, std::string *ts);
 static rmcheck::ProcSpec nn_spec(
     const rmcheck::Options &opt, const rmcheck::ActorSetup &a, const std::vector<std::string> &args);
 static std::string run_problem(const rmcheck::ProcResult &r, const std::string &transcript);
@@ -57,10 +55,8 @@ static void check_refusals(
 static void check_actor_loop(const rmcheck::Options &opt, rmcheck::Report &rep, const rmcheck::ActorSetup &a,
     const std::string &dir, const std::string &ts, size_t *game_end);
 
-// The reference policy (TorchScript) over tables exported with the plan types (rmfeat --plan),
-// rebuilt when its stamp (their spec hash and the script's) changes; `ts` gets its path.
-static bool plan_policy(const rmcheck::Options &opt, rmcheck::Report &rep, const rmcheck::ActorSetup &a,
-    const std::string &dir, std::string *ts) {
+bool rmcheck::plan_reference_policy(const rmcheck::Options &opt, rmcheck::Report &rep, const char *tier,
+    const rmcheck::ActorSetup &a, const std::string &dir, std::string *ts) {
     const std::string tables = rmcheck::path_join(dir, "tables"), prefix = rmcheck::path_join(dir, "ref");
     rmcheck::remove_tree(tables);
     rmcheck::make_dirs(tables);
@@ -71,7 +67,7 @@ static bool plan_policy(const rmcheck::Options &opt, rmcheck::Report &rep, const
     const rmcheck::ProcResult er = rmcheck::run_process(exp);
     rmcheck::write_file(rmcheck::path_join(dir, "export_tables.txt"), er.out);
     if (!er.ok()) {
-        rep.error(TIER, "plan: rmfeat --export-tables --plan " + er.status_text() + " (see " + dir + ")");
+        rep.error(tier, "plan: rmfeat --export-tables --plan " + er.status_text() + " (see " + dir + ")");
         return false;
     }
     *ts = prefix + ".ts.pt";
@@ -90,7 +86,7 @@ static bool plan_policy(const rmcheck::Options &opt, rmcheck::Report &rep, const
     const rmcheck::ProcResult r = rmcheck::run_process(build);
     rmcheck::write_file(rmcheck::path_join(dir, "build_reference_policy.txt"), r.out);
     if (!r.ok()) {
-        rep.error(TIER, "plan: make_reference_policy.py build (plan tables) " + r.status_text() + " (see " + dir + ")");
+        rep.error(tier, "plan: make_reference_policy.py build (plan tables) " + r.status_text() + " (see " + dir + ")");
         return false;
     }
     rmcheck::write_file(prefix + ".stamp", stamp);
@@ -332,7 +328,7 @@ void actor_plan_check(const Options &opt, Report &rep, const ActorSetup &a) {
     const std::string dir = path_join(a.dir, "plan");
     make_dirs(dir);
     std::string ts;
-    if (!plan_policy(opt, rep, a, dir, &ts)) return;
+    if (!plan_reference_policy(opt, rep, TIER, a, dir, &ts)) return;
     check_refusals(opt, rep, a, ts);
     // opt.seed + 15: at the default seed a match with no drawn game (seed + 13's game 2 ends in a
     // rules draw, Price of Progress killing both players) and a plan dropped at a game's end.

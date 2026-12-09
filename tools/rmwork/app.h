@@ -10,6 +10,7 @@
 #include "attribution_view.h"
 #include "card_images.h"
 #include "dialogs.h"
+#include "episode_browser.h"
 #include "file_picker.h"
 #include "game_log.h"
 #include "image_renderer.h"
@@ -21,6 +22,7 @@
 #include "loader.h"
 #include "model_manager_view.h"
 #include "new_game_dialog.h"
+#include "plan_track.h"
 #include "play_dialogs.h"
 #include "play_session.h"
 #include "policy_compare_view.h"
@@ -62,7 +64,7 @@
 // the next game the Table), and the tool sends its confirmed plan after each poll
 // (sideboard_view.h). The engine's failures reach the error dialog; quitting kills the engine.
 //
-// Simulate (simulation.h, plan §2.9): File → Simulate Match… (and its key, and the start page's action)
+// Simulate (simulation.h, docs/workbench.md §7): File → Simulate Match… (and its key, and the start page's action)
 // opens the Simulate dialog (simulate_dialog.h); Run starts a Simulation, polled once a frame, with its
 // progress and a Cancel in the status bar. A single match opens in Replay when it ends (its failure in
 // the error dialog); a batch of several opens the Simulations window (simulation_view.h), whose rows
@@ -75,6 +77,12 @@
 // Opening a replay, starting a game, the Start tab's ✕, the toolbar's mode switch and View's tools and
 // layouts go back to the dockspace. Its lists are scanned on its thread when it is shown and every
 // few seconds while it is; its status blocks look at the paths at most once a second.
+//
+// The Episodes window (episode_browser.h, docs/workbench.md §5): File → Open Episode Directory… (the file
+// picker on directories), the start page's action and --episodes index a directory of recorded matches
+// on the browser's thread; File → Episodes shows the window again. A row opens its decision log in
+// Replay through open_replay, the window staying open for the next one; the files the index left out
+// open in the error dialog. The directory is kept as the settings' `episodes_dir`.
 //
 // Re-evaluation (reevaluation.h): Analysis → Re-evaluate… (and its key) opens a dialog of the served
 // policies and seats (reevaluate_dialog.h); the Replay evaluator (replay_evaluator.h) runs it on its
@@ -152,13 +160,24 @@ class App {
         bool open_episode(const std::string &path);
         // Lists a run directory's decision logs (run_browser.h).
         void open_run(const std::string &dir);
-        // The file picker, for a decision log, an episode or a run directory.
+        // Indexes the recorded matches under `dir` in the Episodes window (episode_browser.h).
+        void open_episode_directory(const std::string &dir);
+        // File → Episodes: the window, with the last directory indexed again when it holds no index.
+        void show_episodes();
+        EpisodeBrowser &episode_browser() { return episodes_; }
+        // Once the directory is indexed: shown row `select` selected and shown row `open` opened in Replay
+        // (0-based, -1 none): the command line's --episodes-select and --episodes-open.
+        void episode_rows_when_indexed(int select, int open);
+        // Does what the window asked for: a match in Replay, the picker, a rescan, the files left out.
+        void run_episode_request(const EpisodeBrowserRequest &r);
+        // The file picker, for a decision log, an episode, a run directory or a directory of episodes.
         enum PickPurpose {
             PICK_REPLAY,
             PICK_EPISODE,
             PICK_RUN,
             PICK_SAVE_LOG,
-            PICK_SIMULATION
+            PICK_SIMULATION,
+            PICK_EPISODES
         };
         void open_file_picker(PickPurpose purpose);
         bool loading() const { return loader_.busy(); }
@@ -279,6 +298,9 @@ class App {
         // here unless given); false (a status message) with no replay open. `asked`: the user asked
         // (a failure opens the error dialog even when no server is there).
         bool reevaluate(ReevalRequest r, bool asked = true);
+        // Removes re-evaluated policy `id`'s series from the open replay and its cache entries (the
+        // Re-evaluate dialog's Remove); false when the replay holds none.
+        bool remove_reevaluated(int64_t id);
         Reevaluation &reevaluation() { return reeval_; }
         ReplayEvaluator &evaluator() { return evaluator_; }
 
@@ -367,6 +389,10 @@ class App {
         // `right_edge`; true when Cancel was pressed.
         bool draw_progress(const std::string &phase, double fraction, float right_edge);
         void configure_evaluator();
+        // Seat `seat`'s plan state at decision `index` of match `serial` (the session's), before its plan
+        // step or after it, walked with `spec` (a spec with the plan input); false with `err`.
+        bool plan_state_at(uint64_t serial, const featurize::FeatureSpec &spec, size_t index, int seat, bool before,
+            featurize::PlanState *out, std::string *err);
         void poll_reevaluation();
         void report_reevaluation();
         void reevaluate_on_open();
@@ -376,6 +402,7 @@ class App {
         void poll_simulation();
         void draw_simulation();
         void draw_recent_simulations();
+        void draw_episodes();
         void step_auto_play();
         void follow_sideboarding();
         void apply_sideboard_spec();
@@ -417,6 +444,8 @@ class App {
         ReplayTools tools_;
         FilePicker picker_;
         RunBrowser run_browser_;
+        EpisodeBrowser episodes_;
+        int episodes_select_ = -1, episodes_open_ = -1;  // episode_rows_when_indexed's rows
         std::string engine_override_;
         int target_decision_ = -1, target_view_ = -1, target_plan_step_ = -1;
         bool open_game_combo_ = false;
@@ -475,6 +504,13 @@ class App {
         LinkItem attr_focus_link_;      // the menu row selection Attribution's focus last followed
         std::string attr_cache_root_;
         std::string attr_request_;  // what update_attribution last asked the attribution for
+        // The seats' plan states over the session's match (plan_track.h): what Attribution's units and the
+        // Tokens tool featurize a decision with on the plan input's spec.
+        PlanTrack plan_track_;
+        uint64_t plan_track_serial_ = 0;
+        bool attr_plan_ = false;                   // the spec Attribution and Tokens read the decision on
+        std::vector<std::string> attr_plan_rows_;  // the decision's plan rows when it is a known plan point
+        uint64_t tokens_load_ = 0;                 // the evaluator's job loading the Tokens tool's inputs
         std::vector<std::string> attr_expand_;
         // Policy Compare.
         PolicyCompareView compare_view_;

@@ -23,8 +23,10 @@
 // A click on a row goes to its decision.
 //
 // Model's Read: the deciding seat's (a seat view: the viewer's own) value at the current decision
-// (else its last), the row the shown policy prefers when that seat decides, the model, a sparkline
-// of the seat's values so far.
+// (else its last), the row the shown policy prefers when that seat decides, at a plan step or an
+// evaluated plan point of the seat the plan the policy prefers ("Would plan": in Play the hint a served
+// policy on the plan input's spec gives at the human's plan points), the model, a sparkline of the seat's
+// values so far.
 
 namespace rmwork {
 
@@ -68,6 +70,12 @@ class SwingsView {
         void draw(ToolData &data, ReplaySession &s);
         inline static constexpr size_t ROWS = 12;
 };
+
+// The Model's Read's plan line at decision `index` for viewer `view`: the plan row of the largest π by
+// policy `policy` at the decision's plan step or evaluated plan point ("Reserve Brainstorm (0.62)", "No plan
+// (0.91)"; " — planned" when it is the recorded plan; another policy's, named, when `policy` did not
+// evaluate it); "" when the viewer sees no evaluated plan step there.
+std::string plan_hint(const Match &m, size_t index, int view, int64_t policy);
 
 class ModelReadView {
     public:

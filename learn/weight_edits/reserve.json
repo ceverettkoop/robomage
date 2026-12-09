@@ -1,7 +1,7 @@
 {
  "name": "reserve",
  "base": "runs/plan-input/base-widened.pt",
- "what": "The plan input's seed (docs/plan_input_plan.md \u00a76): the widened hold2-12h final network opened (the plan inputs set, the plan types' keys opened: the control) and five rules in pointer-head units keyed on them (the seeded network).",
+ "what": "The plan input's seed (docs/weight_map.md \u00a79): the widened hold2-12h final network opened (the plan inputs set, the plan types' keys opened: the control) and five rules in pointer-head units keyed on them (the seeded network).",
  "open": {
   "seed": 0,
   "key_bias": -5.0,

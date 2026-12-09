@@ -12,7 +12,7 @@
 
 // ── The card picker's model: a decision among cards the Table does not show ─────────────────────
 //
-// docs/workbench_plan.md §4.2, item 8. A card-picker decision is one whose every row is a library
+// docs/workbench.md §6.2. A card-picker decision is one whose every row is a library
 // search (SEARCH_LIBRARY), a card put on top of a library (TOP_LIBRARY: Ponder's and Doomsday's
 // ordering, Brainstorm's put-back, scry's and surveil's keep), on the bottom at a resolution
 // (BOTTOM_DECK_CARD: scry's other pile), a dig's pick (DIG_CHOICE), a card chosen for a zone change

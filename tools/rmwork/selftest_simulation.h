@@ -7,7 +7,7 @@
 #include "app.h"
 #include "selftest_table.h"
 
-// ── Simulate's checks (simulation.h, simulate_dialog.h, simulation_view.h; plan §2.9) ────────────
+// ── Simulate's checks (simulation.h, simulate_dialog.h, simulation_view.h; docs/workbench.md §7) ──────────
 //
 // --selftest, without ImGui (check_simulation_units): the Simulate settings' round trip and refusals;
 // the configuration from the dialog's choices (paths resolved, the nn: options, the default jobs); the

@@ -170,8 +170,8 @@ In this order; integers unless marked as strings.
 | `layout_hash` (string) | the spec's `layout_hash` (16 hex digits, `docs/featurizer.md` §6.1): the layout the tensors are in, the same whatever cards or entries were appended to it |
 | `F`, `C`, `K`, `Q` | the spec's widths of `tok_num`, `tok_cat`, `tok_card`, `tok_ability` (the layout registry's) |
 | `menu_type` | the spec's token type of `menu` rows (`act_tok` is rebuilt from it, §3.3) |
-| `plan_option_type` | version 4 only: the spec's token type of `plan_option` rows (a plan step's `act_tok`) |
 | `omniscient` | 1 when the omniscient arrays are present |
+| `plan_option_type` | version 4 only: the spec's token type of `plan_option` rows (a plan step's `act_tok`) |
 | `format` (string) | `bo1` or `bo3` |
 | `game` | the game's index in the match, 0-based (the state format's `header.game`; every step's `game`) |
 | `wins_a`, `wins_b` | the match score at the game's start |

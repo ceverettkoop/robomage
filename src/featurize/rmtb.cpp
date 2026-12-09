@@ -492,6 +492,38 @@ std::string rmtb_encode(const RmtbFile &file) {
     return out;
 }
 
+uint64_t rmtb_head_size(const std::string &bytes, std::string *err) {
+    if (bytes.size() < HEADER_SIZE || std::memcmp(bytes.data(), MAGIC, sizeof MAGIC) != 0) {
+        *err = "not an RMTB file (no RMTB magic)";
+        return 0;
+    }
+    const uint64_t version = get_le(bytes, 4, 4);
+    if (version != VERSION) {
+        *err = "RMTB version " + std::to_string(version) + ", expected " + std::to_string(VERSION);
+        return 0;
+    }
+    const uint64_t meta_len = get_le(bytes, 8, 4);
+    if (meta_len % 8) {
+        *err = "meta length " + std::to_string(meta_len) + " is not a multiple of 8";
+        return 0;
+    }
+    return HEADER_SIZE + meta_len;
+}
+
+bool rmtb_decode_head(const std::string &bytes, RmtbFile *out, std::vector<uint64_t> *offsets, std::string *err) {
+    *out = RmtbFile();
+    offsets->clear();
+    const uint64_t head = rmtb_head_size(bytes, err);
+    if (head == 0) return false;
+    if (head > bytes.size()) {
+        *err = "the meta (" + std::to_string(head - HEADER_SIZE) + " bytes) does not end within the bytes given";
+        return false;
+    }
+    if (!decode_meta(bytes.substr(HEADER_SIZE, head - HEADER_SIZE), out, offsets, err)) return false;
+    for (uint64_t &o : *offsets) o += head;
+    return true;
+}
+
 bool rmtb_decode(const std::string &bytes, RmtbFile *out, std::string *err) {
     *out = RmtbFile();
     if (bytes.size() < HEADER_SIZE || std::memcmp(bytes.data(), MAGIC, sizeof MAGIC) != 0) {

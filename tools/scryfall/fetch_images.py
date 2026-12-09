@@ -6,7 +6,7 @@ entry per vocab index) and every token script the decks can make (bin/resources/
 which tools/forge_fetch/provision_decks.py provisions), it lists the card's paper printings from
 the Scryfall API, chooses one (the rule below), downloads that printing's `normal` image (each
 face of a double-faced card) into the cache and writes the cache's manifest.json. The workbench
-(tools/rmwork, docs/workbench_plan.md §2.4) reads only the cache; it never touches the network.
+(tools/rmwork, docs/workbench.md §4) reads only the cache; it never touches the network.
 
     python3 tools/scryfall/fetch_images.py                      # the whole vocab and the tokens
     python3 tools/scryfall/fetch_images.py --cards "Lightning Bolt" "Delver of Secrets"

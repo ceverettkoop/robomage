@@ -1,6 +1,6 @@
 {
  "name": "reserve_direct",
- "what": "The plan input's second seed (docs/plan_input_plan.md \u00a76, \u00a78): plan-reserve-12h-2's final network with the hold, release and respond rules written into the pointer head's direct block (model.install_rule: units 1-3, exact conjunctions of the raw inputs), keep left at its trained strength.",
+ "what": "The plan input's second seed (docs/weight_map.md \u00a79): plan-reserve-12h-2's final network with the hold, release and respond rules written into the pointer head's direct block (model.install_rule: units 1-3, exact conjunctions of the raw inputs), keep left at its trained strength.",
  "source": "runs/plan-reserve-12h-2/ckpt/rnad-final.pt",
  "tables": "runs/plan-reserve-12h-2/tables",
  "out": "runs/plan-input/seed2",

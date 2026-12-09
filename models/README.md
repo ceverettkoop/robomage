@@ -8,4 +8,8 @@ extracted once into the workbench cache (`~/.cache/robomage/workbench/models/`) 
 A path typed into the dialog may name a member as `models/<archive>.zip!<member>`, or the bare
 `models/<archive>.zip` when the archive holds one export.
 
+An archive that also holds the export's `tables/spec.json` (as `runs/<run>/tables/spec.json` beside
+`runs/<run>/exports/`) tells the workbench the model's spec, so a plan-input model is started with
+`--feature-plan`; without it the model is run on the plain spec.
+
 Everything here but this README is ignored by git.

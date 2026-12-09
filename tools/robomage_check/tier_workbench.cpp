@@ -16,7 +16,8 @@
 // (Replay's data on corpus logs the engine replays; skipped with a message when the engine is
 // absent); their output is kept in <out>/workbench/selftest.txt and selftest_data.txt. Opt-in like
 // the actor tier (bin/<config>/robomage_nn and $ROBOMAGE_TORCH_PYTHON; actor_setup builds the
-// reference policy when it is missing or stale), `rmwork --selftest-evals <reference policy>` (the
+// reference policy when it is missing or stale), `rmwork --selftest-evals <reference policy> --plan-model
+// <the reference policy over the plan input's tables>` (the
 // evaluations' tools on an nn: self-play bo3 with real evaluations) must exit 0, its output in
 // selftest_evals.txt; without them it prints why it was skipped. Then
 // `tools/scryfall/fetch_images.py --selftest` (the card images' printing rule on canned Scryfall
@@ -70,8 +71,14 @@ void tier_workbench(const Options &opt, Report &rep) {
     ActorSetup actor;
     std::string skip;
     if (actor_setup(opt, rep, "workbench", &actor, &skip)) {
-        run_selftest(opt, rep, {bin, "--selftest-evals", actor.ts(), "--engine", opt.binary},
-            "RMWORK-SELFTEST-EVALS:", "selftest_evals.txt");
+        // The plan-input reference policy too (the `actor` tier's, built here when that tier did not run).
+        std::vector<std::string> argv = {bin, "--selftest-evals", actor.ts(), "--engine", opt.binary};
+        std::string plan_ts;
+        if (plan_reference_policy(opt, rep, "workbench", actor, path_join(actor.dir, "plan"), &plan_ts)) {
+            argv.push_back("--plan-model");
+            argv.push_back(plan_ts);
+        }
+        run_selftest(opt, rep, argv, "RMWORK-SELFTEST-EVALS:", "selftest_evals.txt");
     } else if (!skip.empty()) {
         rep.info("workbench: --selftest-evals skipped: " + skip);
     }

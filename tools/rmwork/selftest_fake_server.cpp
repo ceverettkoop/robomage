@@ -114,6 +114,8 @@ void FakeServer::serve(int c) {
                 std::lock_guard<std::mutex> lock(mu_);
                 ++counts_.hellos;
                 counts_.last_policies = h.policies;
+                if (std::find(counts_.specs.begin(), counts_.specs.end(), h.tables.spec_hash) == counts_.specs.end())
+                    counts_.specs.push_back(h.tables.spec_hash);
             }
             if (o.refuse) {
                 inference::send_message(c, inference::MSG_ERROR,

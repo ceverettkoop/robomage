@@ -1,4 +1,4 @@
-"""reserve, part 2: the five rules (docs/plan_input_plan.md §6) in pointer-head units of the control, giving the
+"""reserve, part 2: the five rules (docs/weight_map.md §9) in pointer-head units of the control, giving the
 **seeded** network. Rules, magnitudes and limits: ``reserve.json`` ``rules`` / ``units``.
 
     learn/.venv/bin/python learn/weight_edits/reserve_units.py collect     # the control's states on the sets

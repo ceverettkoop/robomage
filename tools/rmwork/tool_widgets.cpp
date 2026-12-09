@@ -44,9 +44,9 @@ static ImU32 with_alpha(ImU32 c, int alpha) {
 
 namespace rmwork {
 
-bool begin_grid(const char *id, int columns, ImVec2 size, bool scroll) {
+bool begin_grid(const char *id, int columns, ImVec2 size, bool scroll, ImGuiTableFlags extra) {
     ImGuiTableFlags flags = ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerV | ImGuiTableFlags_BordersOuter |
-                            ImGuiTableFlags_Resizable | ImGuiTableFlags_SizingFixedFit;
+                            ImGuiTableFlags_Resizable | ImGuiTableFlags_SizingFixedFit | extra;
     if (scroll) flags |= ImGuiTableFlags_ScrollY;
     return ImGui::BeginTable(id, columns, flags, size);
 }
@@ -140,6 +140,27 @@ void value_bar(float fraction, float width, ImU32 fill) {
     const float bh = std::round(h * 0.6f);
     draw_bar(ImGui::GetWindowDrawList(), ImVec2(p.x, p.y + (h - bh) / 2), width, bh, fraction, fill);
     ImGui::Dummy(ImVec2(width, h));
+}
+
+float policy_bar_width(int policies, float other, float min_label) {
+    if (policies <= 0) return 0;
+    const ImGuiStyle &st = ImGui::GetStyle();
+    const float number_w = ImGui::CalcTextSize(" 0.00").x + 4;
+    const float pad = 2 * st.CellPadding.x * static_cast<float>(policies + 4);
+    const float room = ImGui::GetContentRegionAvail().x - st.ScrollbarSize - other - min_label - pad;
+    const float bar = room / static_cast<float>(policies) - number_w;
+    if (bar >= 56) return 56;
+    return bar < 8 ? 0 : bar;
+}
+
+void policy_cell(double pi, float bar, ImU32 fill) {
+    if (bar > 0) {
+        value_bar(static_cast<float>(pi), bar, fill);
+        ImGui::SameLine(0, 4);
+    }
+    char text[32];
+    std::snprintf(text, sizeof text, "%.2f", pi);
+    ImGui::TextUnformatted(text);
 }
 
 ImU32 signed_color(double v) {

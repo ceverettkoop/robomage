@@ -1,5 +1,5 @@
 """reserve, the second seed: the hold, release and respond rules in the pointer head's direct block (``model.install_rule``,
-docs/plan_input_plan.md §2 and §6) of plan-reserve-12h-2's final network, sized by self-play and checked. Settings are
+docs/rmtrain.md §1.3 and docs/weight_map.md §9) of plan-reserve-12h-2's final network, sized by self-play and checked. Settings are
 ``reserve_direct.json`` beside this file; outputs go to its ``out`` (``runs/plan-input/seed2``).
 
     learn/.venv/bin/python learn/weight_edits/reserve_direct.py build           # unseeded and every grid arm

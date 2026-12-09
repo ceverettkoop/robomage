@@ -5,7 +5,7 @@
 #include <string>
 #include <vector>
 
-// ── The policies of the runs directory, newest first (docs/workbench_plan.md §4.6) ──────────────
+// ── The policies of the runs directory, newest first (docs/workbench.md §4) ─────────────────────
 //
 // One flat list over the runs directory: a row is a policy (a run's `final`, its fixed points `m<k>`,
 // its other named checkpoints and exports), an export and the checkpoint it was made from being one

@@ -12,7 +12,7 @@
 #include "sideboard_plan.h"
 #include "tool_data.h"
 
-// ── The Sideboard tool: a best of three's sideboarding as cards (plan §4.3, item 14) ────────────
+// ── The Sideboard tool: a best of three's sideboarding as cards (docs/workbench.md §6.4) ─
 //
 // A docked tool, a tab beside the Table (Play opens and brings it to the front when the human's
 // sideboarding phase begins and gives the Table back at the next game), reading the cursor's

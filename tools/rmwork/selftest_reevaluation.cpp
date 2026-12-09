@@ -229,9 +229,15 @@ void check_reevaluation_units(const CheckFn &check, const std::string &tmp) {
     check(!parse_eval_cache("RMIX" + bytes.substr(4), &back, &err), "Re-evaluation cache: a foreign file reads");
     const std::string root = tmp + "/evals";
     const std::string id_a = "/m/a\n1\n2", id_b = "/m/b\n1\n2";
-    const std::string pa = eval_cache_path(root, 0x1234, id_a, 0), pb = eval_cache_path(root, 0x1234, id_b, 0);
-    check(pa != pb && pa != eval_cache_path(root, 0x1234, id_a, 1) && pa != eval_cache_path(root, 0x1235, id_a, 0),
+    const std::string eng = "/e/robomage\n5\n6";
+    const std::string pa = eval_cache_path(root, 0x1234, id_a, eng, false, 0),
+                      pb = eval_cache_path(root, 0x1234, id_b, eng, false, 0);
+    check(pa != pb && pa != eval_cache_path(root, 0x1234, id_a, eng, false, 1) &&
+              pa != eval_cache_path(root, 0x1235, id_a, eng, false, 0),
         "Re-evaluation cache: the paths do not differ per log, model and seat");
+    check(pa != eval_cache_path(root, 0x1234, id_a, "/e/robomage\n5\n7", false, 0) &&
+              pa != eval_cache_path(root, 0x1234, id_a, eng, true, 0),
+        "Re-evaluation cache: the paths do not differ per engine and featurization");
     check(write_eval_cache(pa, c, &err) && read_eval_cache(pa, &back, &err) && back.version == 77,
         "Re-evaluation cache: an entry is not written and read back: " + err);
     check(!read_eval_cache(pb, &back, &err), "Re-evaluation cache: a missing entry reads");
@@ -365,7 +371,8 @@ void check_reevaluation_units(const CheckFn &check, const std::string &tmp) {
                 d.log_pi.assign(static_cast<size_t>(cm.decisions[i].menu_rows), -0.5f);
                 e.decisions.push_back(d);
             }
-            write_eval_cache(eval_cache_path(croot, 0x99, e.identity, seat), e, &err);
+            e.engine = engine_identity_text(cm.engine);
+            write_eval_cache(eval_cache_path(croot, 0x99, e.identity, e.engine, false, seat), e, &err);
         }
         Reevaluation r;
         ReevalRequest req;
@@ -511,7 +518,8 @@ void check_reevaluation_data(const CheckFn &check, App &app, const ReevalHooks &
         "Re-evaluation: a version the server changed is not evaluated again alone (" + app.reevaluation().summary() +
             ")");
     // A damaged entry: that one evaluated again.
-    const std::string damaged = eval_cache_path(root, log_hash, model_identity(model_a), 0);
+    const std::string damaged =
+        eval_cache_path(root, log_hash, model_identity(model_a), engine_identity_text(h.engine), false, 0);
     check(flip_byte(damaged, 40), "Re-evaluation: the entry to damage is not there");
     check(h.open(log) && wait_reeval(app, h), "Re-evaluation: the reopened log does not re-evaluate");
     {

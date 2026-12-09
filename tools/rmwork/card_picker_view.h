@@ -14,8 +14,7 @@
 
 // ── The card picker: a window over the Table for the cards a decision names off it ─────────────
 //
-// docs/workbench_plan.md §4.2, item 8 (mock-ups decisions.html#card-picker, -ponder, -brainstorm,
-// -surveil). Drawn by the Table inside its own panel, as the mock-up has it, rather than as a docked
+// docs/workbench.md §6.2. Drawn by the Table inside its own panel, as the mock-up has it, rather than as a docked
 // tool: the decision's context (the stack object resolving, the prompt line, the board) stays where it
 // is, and nothing has to be brought to the front and given back. It sits over the opponent's half,
 // from below the opponent's chip down to the middle strip, or, when its cards need more room, down to

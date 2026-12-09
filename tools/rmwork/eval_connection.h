@@ -33,6 +33,11 @@ std::string oracle_text_table(const std::string &workdir);
 bool load_engine_features(const std::string &engine, const std::string &workdir, const std::string &cards_path,
     const std::atomic<bool> *stop, featurize::Featurization *out, std::string *why);
 
+// The same from a cards file already written (by load_engine_features, for another spec's inputs:
+// `out->options` says which); false with `why`.
+bool load_cards_features(
+    const std::string &cards_path, const std::string &workdir, featurize::Featurization *out, std::string *why);
+
 // "" when a socket is at `socket`, else why not ("no server socket is configured (…)", "no server at …").
 std::string server_absent(const std::string &socket);
 

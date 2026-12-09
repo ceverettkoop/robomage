@@ -1,4 +1,4 @@
-"""The plan input's tallies (docs/plan_input_plan.md §7; docs/rmtrain.md §4, §7.1): how often a policy
+"""The plan input's tallies (docs/rmtrain.md §4, §7.1): how often a policy
 reserves mana for a card and how its plans end, from what the actors already write. Stdlib only.
 
     w = PlanWindow(400)                  # the orchestrator: the training actors' recent seat-games

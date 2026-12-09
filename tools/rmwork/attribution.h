@@ -5,6 +5,7 @@
 #include <atomic>
 #include <cmath>
 #include <cstdint>
+#include <functional>
 #include <map>
 #include <memory>
 #include <mutex>
@@ -19,7 +20,7 @@
 #include "match.h"
 #include "replay_evaluator.h"
 
-// ── Attribution: which inputs move V and π at a decision (docs/workbench_plan.md §2.8) ───────────
+// ── Attribution: which inputs move V and π at a decision (docs/workbench.md §8.1) ─────────────
 //
 // Occlusion through the Replay evaluator (replay_evaluator.h): one seat's frame at one decision
 // (Replay: a seat view's own frame, the omniscient view the decider's; Play: the human's) is
@@ -31,6 +32,13 @@
 // ranked below its own), dlogp (log π of the focus row), plus dmargin (log π(focus) − log π(rival)); a
 // frame without a menu has dv only. The focus row is the chosen row in Replay and the argmax in Play
 // unless set (a Choices click); the rival the row of the next-highest π unless set (Shift+click).
+//
+// A policy on the plan input's spec (docs/featurizer.md §3.8) is attributed on that spec: the frame
+// featurized with the seat's plan state at the decision, so a plan in force is a unit of its own (the
+// plan token: "plan: reserve <card>", removed like any token) and the menu rows' reserve_margin a slot.
+// At a plan point of the seat the plan step can be attributed instead (Request::plan_step): the same
+// frame with the plan rows in place of the menu (plan_option tokens, never removed: "plan row 1: reserve
+// <card>"), the metrics over π of those rows, the focus row the recorded plan.
 //
 // Staged: the unchanged evaluation and the coarse units (zone groups, players, the stack, single-row
 // tokens, cards) first; then every token of the groups that moved the target most (the top
@@ -44,8 +52,9 @@
 // A new decision, seat, policy, baseline or method cancels the work (start()); a request in flight
 // finishes and its results are still cached. The cache: one file per (decision, seat, model, method)
 //
-//   $XDG_CACHE_HOME/robomage/workbench/attribution/<log hash>/g<game>[s]d<decision>-<a|b>-<model hash>-<method>.bin
+//   $XDG_CACHE_HOME/robomage/workbench/attribution/<log hash>/g<game>[s]d<decision>[p]-<a|b>-<model hash>-<method>.bin
 //
+// (`p`: the decision's plan step)
 // the decision named by its state-format key (game, sideboarding, decision), the model by its identity
 // (eval_cache.h), the method "occ-<baseline>" or "shap-<baseline>-k<k>-m<M>". A live Play match has no
 // log hash yet: its directory is live-<hash of its decision log's path>, which Replay reads after its
@@ -117,8 +126,9 @@ struct AttrKey {
         bool sideboarding = false;
         int64_t decision = 0;
         int seat = 0;
-        uint32_t policy = 0;  // the served id
-        std::string model;    // the model's identity (model_identity)
+        bool plan_step = false;  // the decision's plan step (its π over the plan rows), not the decision
+        uint32_t policy = 0;     // the served id
+        std::string model;       // the model's identity (model_identity)
         featurize::Baseline baseline = featurize::Baseline::NONE;
         AttrMethod method = AttrMethod::OCCLUSION;
         int shapley_k = SHAPLEY_MAX_UNITS;
@@ -217,6 +227,17 @@ class Attribution {
                 std::string log_path;
                 uint32_t policy = 0;
                 std::string model;  // the served model's path or reference (model_identity of it)
+                // The policy is on the plan input's spec (model_spec.h): the decision is featurized with the
+                // seat's plan state there, which `plan_state` gives (before the plan step or after it; false
+                // with a reason), from the same walk of the seat's frames the evaluator makes (plan_track.h).
+                bool plan = false;
+                std::function<bool(const featurize::FeatureSpec &, bool, featurize::PlanState *, std::string *)>
+                    plan_state;
+                // The plan step at the decision is attributed (a plan point of the seat, `plan`): the units'
+                // changes move π over its `plan_rows` plan rows; `plan_chosen` the recorded row (-1 none).
+                bool plan_step = false;
+                int plan_rows = 0;
+                int plan_chosen = -1;
                 featurize::Baseline baseline = featurize::Baseline::NONE;
                 std::shared_ptr<const featurize::SlotStats> stats;  // MEAN, RESAMPLE
                 AttrMethod method = AttrMethod::OCCLUSION;
@@ -326,6 +347,8 @@ class Attribution {
         void recompute();
         void write(const AttrEntry &e);
         bool negate() const;
+        // What the jobs' items evaluate: the decision, or its plan step.
+        EvalWhat what() const { return key_.plan_step ? EvalWhat::PLAN_STEP : EvalWhat::DECISION; }
         double row_value(const AttrRow &r, AttrTarget t) const;
 
         ReplayEvaluator *ev_ = nullptr;

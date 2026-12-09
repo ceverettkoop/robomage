@@ -13,8 +13,7 @@
 
 // ── The choice panel: a window over the Table for a decision's modes, triggers or names ────────
 //
-// docs/workbench_plan.md §4.2, items 9 and 10 (mock-ups decisions.html#modes-numbers, -order,
-// #name-card). Drawn by the Table inside its panel where the card picker goes (over the opponent's
+// docs/workbench.md §6.2. Drawn by the Table inside its panel where the card picker goes (over the opponent's
 // half, below its chip, as tall as its rows need down to the prompt line), for the same reason: the
 // decision's context (the stack, the prompt line, the board) stays in view and nothing is brought to
 // the front. Its title bar's button collapses it.

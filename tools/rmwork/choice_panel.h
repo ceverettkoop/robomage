@@ -11,7 +11,7 @@
 
 // ── The choice panel's model: a decision's rows that are neither a card nor a button ─────────────
 //
-// docs/workbench_plan.md §4.2, items 9 and 10 (mock-ups decisions.html#modes-numbers, -order, #name-card).
+// docs/workbench.md §6.2.
 // The rows of a decision the Table answers (table_decision.h) that its picks and the prompt line do not
 // hold (TableDecision::panel_rows), as a list in a window over the opponent's half, as the card
 // picker's is:

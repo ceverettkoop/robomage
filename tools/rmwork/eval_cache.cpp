@@ -18,7 +18,7 @@
 namespace {
 
 const char MAGIC[4] = {'R', 'M', 'E', 'V'};
-const uint32_t FORMAT_VERSION = 1;
+const uint32_t FORMAT_VERSION = 2;
 // A `.tmp` file older than this belongs to no write in progress.
 const int64_t STALE_TMP_NS = 600ll * 1000000000ll;
 
@@ -39,6 +39,14 @@ struct Reader {
             at += n;
             return true;
         }
+        // A length-prefixed string.
+        bool take_text(std::string *out) {
+            uint32_t len = 0;
+            if (!take(&len, 4) || b.size() - at < len) return ok = false;
+            out->assign(b, at, len);
+            at += len;
+            return true;
+        }
 };
 
 }  // namespace
@@ -46,6 +54,7 @@ struct Reader {
 static std::string hex64(uint64_t v);
 static std::string resolved(const std::string &path);
 static void put(std::string *out, const void *src, size_t n);
+static void put_text(std::string *out, const std::string &text);
 static int64_t now_ns();
 
 static std::string hex64(uint64_t v) {
@@ -61,6 +70,12 @@ static std::string resolved(const std::string &path) {
 
 static void put(std::string *out, const void *src, size_t n) {
     out->append(static_cast<const char *>(src), n);
+}
+
+static void put_text(std::string *out, const std::string &text) {
+    const uint32_t len = static_cast<uint32_t>(text.size());
+    put(out, &len, 4);
+    *out += text;
 }
 
 static int64_t now_ns() {
@@ -89,8 +104,25 @@ std::string model_identity(const std::string &model_ref) {
     return id;
 }
 
-std::string eval_cache_path(const std::string &root, uint64_t log_hash, const std::string &identity, int seat) {
-    return root + "/" + hex64(log_hash) + "-" + hex64(fnv1a64(identity)) + "-" + (seat == 0 ? "a" : "b") + ".rmev";
+std::string engine_identity_text(const std::string &engine) {
+    const EngineIdentity id = engine_identity(engine);
+    if (!id.found) return "missing\n" + engine;
+    return id.path + '\n' + std::to_string(id.size) + '\n' + std::to_string(id.mtime_ns);
+}
+
+uint64_t plan_rows_hash(const PlanRows &rows) {
+    if (rows[0].empty() && rows[1].empty()) return 0;
+    std::string text;
+    for (size_t seat = 0; seat < 2; ++seat)
+        for (const std::pair<const size_t, int64_t> &r : rows[seat])
+            text += std::to_string(seat) + ' ' + std::to_string(r.first) + ' ' + std::to_string(r.second) + '\n';
+    return fnv1a64(text);
+}
+
+std::string eval_cache_path(const std::string &root, uint64_t log_hash, const std::string &identity,
+    const std::string &engine, bool plan, int seat) {
+    return root + "/" + hex64(log_hash) + "-" + hex64(fnv1a64(identity)) + "-" + hex64(fnv1a64(engine)) + "-" +
+           (plan ? "plan" : "plain") + "-" + (seat == 0 ? "a" : "b") + ".rmev";
 }
 
 std::string eval_cache_bytes(const CachedEvals &c) {
@@ -98,9 +130,11 @@ std::string eval_cache_bytes(const CachedEvals &c) {
     put(&out, MAGIC, 4);
     put(&out, &FORMAT_VERSION, 4);
     put(&out, &c.log_hash, 8);
-    const uint32_t id_len = static_cast<uint32_t>(c.identity.size());
-    put(&out, &id_len, 4);
-    out += c.identity;
+    put_text(&out, c.identity);
+    put_text(&out, c.engine);
+    const uint8_t plan = c.plan ? 1 : 0;
+    put(&out, &plan, 1);
+    put(&out, &c.plans_hash, 8);
     const uint8_t seat = static_cast<uint8_t>(c.seat);
     put(&out, &seat, 1);
     put(&out, &c.policy, 4);
@@ -117,6 +151,22 @@ std::string eval_cache_bytes(const CachedEvals &c) {
         const uint32_t rows = static_cast<uint32_t>(d.log_pi.size());
         put(&out, &rows, 4);
         if (rows) put(&out, d.log_pi.data(), 4 * static_cast<size_t>(rows));
+    }
+    const uint32_t points = static_cast<uint32_t>(c.points.size());
+    put(&out, &points, 4);
+    for (const CachedPlanPoint &p : c.points) {
+        put(&out, &p.index, 4);
+        const uint32_t cands = static_cast<uint32_t>(p.candidates.size());
+        put(&out, &cands, 4);
+        for (const featurize::PlanCandidate &k : p.candidates) {
+            put(&out, &k.handle, 8);
+            put(&out, &k.card, 8);
+            put(&out, &k.mana_value, 4);
+        }
+        put(&out, &p.value, 4);
+        const uint32_t rows = static_cast<uint32_t>(p.log_pi.size());
+        put(&out, &rows, 4);
+        if (rows) put(&out, p.log_pi.data(), 4 * static_cast<size_t>(rows));
     }
     const uint64_t h = fnv1a64(out);
     put(&out, &h, 8);
@@ -137,7 +187,7 @@ bool parse_eval_cache(const std::string &bytes, CachedEvals *out, std::string *e
     const std::string body = bytes.substr(0, bytes.size() - 8);
     Reader r{body};
     char magic[4];
-    uint32_t version = 0, id_len = 0, n = 0;
+    uint32_t version = 0, n = 0;
     r.take(magic, 4);
     r.take(&version, 4);
     if (!r.ok || std::memcmp(magic, MAGIC, 4) != 0 || version != FORMAT_VERSION) {
@@ -146,14 +196,14 @@ bool parse_eval_cache(const std::string &bytes, CachedEvals *out, std::string *e
     }
     CachedEvals c;
     r.take(&c.log_hash, 8);
-    r.take(&id_len, 4);
-    if (!r.ok || body.size() - r.at < id_len) {
+    uint8_t seat = 0, plan = 0;
+    if (!r.take_text(&c.identity) || !r.take_text(&c.engine)) {
         *err = "truncated";
         return false;
     }
-    c.identity = body.substr(r.at, id_len);
-    r.at += id_len;
-    uint8_t seat = 0;
+    r.take(&plan, 1);
+    c.plan = plan != 0;
+    r.take(&c.plans_hash, 8);
     r.take(&seat, 1);
     c.seat = seat;
     r.take(&c.policy, 4);
@@ -177,6 +227,34 @@ bool parse_eval_cache(const std::string &bytes, CachedEvals *out, std::string *e
         d.log_pi.resize(rows);
         r.take(d.log_pi.data(), 4 * static_cast<size_t>(rows));
         c.decisions.push_back(std::move(d));
+    }
+    uint32_t points = 0;
+    r.take(&points, 4);
+    for (uint32_t i = 0; r.ok && i < points; ++i) {
+        CachedPlanPoint p;
+        uint32_t cands = 0, rows = 0;
+        r.take(&p.index, 4);
+        r.take(&cands, 4);
+        if (!r.ok || (body.size() - r.at) / 20 < cands) {
+            r.ok = false;
+            break;
+        }
+        for (uint32_t k = 0; k < cands; ++k) {
+            featurize::PlanCandidate pc;
+            r.take(&pc.handle, 8);
+            r.take(&pc.card, 8);
+            r.take(&pc.mana_value, 4);
+            p.candidates.push_back(pc);
+        }
+        r.take(&p.value, 4);
+        r.take(&rows, 4);
+        if (!r.ok || (body.size() - r.at) / 4 < rows) {
+            r.ok = false;
+            break;
+        }
+        p.log_pi.resize(rows);
+        r.take(p.log_pi.data(), 4 * static_cast<size_t>(rows));
+        c.points.push_back(std::move(p));
     }
     if (!r.ok || r.at != body.size() || seat > 1) {
         *err = "malformed";
@@ -226,6 +304,15 @@ bool eval_cache_fits(const CachedEvals &c, const Match &m, int seat, std::string
     if (k != c.decisions.size()) {
         *why = "more decisions than the match's";
         return false;
+    }
+    long last = -1;
+    for (const CachedPlanPoint &p : c.points) {
+        if (!c.plan || p.index >= m.decisions.size() || m.decisions[p.index].decider != seat ||
+            static_cast<long>(p.index) <= last || p.log_pi.size() != p.candidates.size() + 1) {
+            *why = "a plan point is not the match's";
+            return false;
+        }
+        last = static_cast<long>(p.index);
     }
     return true;
 }

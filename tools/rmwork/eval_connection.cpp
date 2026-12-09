@@ -36,6 +36,12 @@ bool load_engine_features(const std::string &engine, const std::string &workdir,
         *why = "the cards file: " + engine + " --cards-frame " + cards.status_text();
         return false;
     }
+    return load_cards_features(cards_path, workdir, out, why);
+}
+
+bool load_cards_features(
+    const std::string &cards_path, const std::string &workdir, featurize::Featurization *out, std::string *why) {
+    std::string err;
     if (!out->load(cards_path, oracle_text_table(workdir), "", &err)) {
         *why = "the featurizer's inputs: " + err;
         return false;

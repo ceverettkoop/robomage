@@ -1,6 +1,6 @@
 # Third-party sources
 
-Vendored, unmodified, for the workbench (`tools/rmwork/`, `make workbench`, `docs/workbench_plan.md`).
+Vendored, unmodified, for the workbench (`tools/rmwork/`, `make workbench`, `docs/workbench.md`).
 Nothing else in the repository uses them. To bump one, replace its directory from the new pin and
 update this table.
 

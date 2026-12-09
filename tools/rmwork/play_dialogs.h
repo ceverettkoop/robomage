@@ -14,7 +14,7 @@
 // Concede: Game → Concede Game (-2) or Concede Match (-3), or the toolbar's Concede…: the choice of
 // the two, Concede or Cancel.
 //
-// Match over (plan §4.3, item 15): the winner and, in best of three, the score and each game's
+// Match over (docs/workbench.md §6.5): the winner and, in best of three, the score and each game's
 // winner; your values through the match as Model's Read gave them (when it ran); Open in Replay (the
 // game's decision log, through Replay's loader), New Game and Close.
 

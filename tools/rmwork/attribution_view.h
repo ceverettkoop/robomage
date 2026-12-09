@@ -11,15 +11,16 @@
 #include "reevaluation.h"
 #include "tool_data.h"
 
-// ── The Attribution tool (docs/workbench_plan.md §2.8) ──────────────────────────────────────────
+// ── The Attribution tool (docs/workbench.md §8.1) ────────────────────────────────────────────
 //
 // The header: the decision and the seat whose frame is attributed, the policy (a served one), the
 // target (V; π: TV; log π(focus); focus vs rival), the baseline, the method (occlusion, Shapley), the
-// level (state or tensors), the Table layer's toggle, Explain (and in Play Auto) and the progress with
-// Cancel; the focus and rival rows. The body: the ranked list of the attribution's rows (attribution.h)
-// with a signed bar of the target and the metrics as sortable columns (a click on a header sorts by it,
-// by |value|); a row with children expands (asking for them when they were never asked). At the state
-// level a row is labelled by what it is in the game ("Ragavan (B, battlefield)", "Player A · life"), at
+// level (state or tensors), the Table layer's toggle, Explain (and in Play Auto), at a plan point of the
+// seat under a policy on the plan input's spec the Plan step tick (the plan step's π over the plan rows
+// attributed in place of the decision's), and the progress with Cancel; the focus and rival rows. The body: the ranked
+// list of the attribution's rows (attribution.h) with a signed bar of the target and the metrics as sortable columns (a
+// click on a header sorts by it, by |value|); a row with children expands (asking for them when they were never asked).
+// At the state level a row is labelled by what it is in the game ("Ragavan (B, battlefield)", "Player A · life"), at
 // the tensors level by the spec ("object[12]", "num[17] object.power (signed_log1p)"). Hovering a row
 // links its object or player (the Table, the State Tree, the zone windows and Choices follow); a click
 // selects it, which scrolls the State Tree to its row.
@@ -39,6 +40,9 @@ struct AttributionContext {
         bool no_menu = false;                // the seat's frame has no menu here (another seat decides)
         const AttrTints *tints = nullptr;
         bool *layer = nullptr;       // the Table layer shown
+        // The decision's plan rows ("No plan", "Reserve Brainstorm") when it is a plan point of the seat and
+        // the policy is on the plan input's spec: the plan step can be attributed (the tool's Plan step tick).
+        std::vector<std::string> plan_rows;
         bool stats_missing = false;  // a mean / resample baseline without slot statistics
         std::string stats_note;      // what the slot statistics are doing
 };
@@ -59,6 +63,9 @@ class AttributionView {
         // The served policy chosen (-1: the shown policy's when served, else the first).
         int64_t policy() const { return policy_; }
         void set_policy(int64_t p) { policy_ = p; }
+        // Attribute (and show in the Tokens tool) the decision's plan step where it has one.
+        bool plan_step() const { return plan_step_; }
+        void set_plan_step(bool on) { plan_step_ = on; }
         // Play: attribute each of the human's decisions while the tool is open.
         bool auto_explain() const { return auto_; }
         void set_auto(bool on) { auto_ = on; }
@@ -66,6 +73,11 @@ class AttributionView {
         const std::vector<int> &shown() const { return shown_; }
         // The unit keys expanded.
         std::set<std::string> &open() { return open_; }
+        // Scrolls the list to the row of unit `key` at the next draws (--attr-expand's row).
+        void scroll_to(const std::string &key) {
+            scroll_to_ = key;
+            scroll_frames_ = 3;
+        }
         // Screenshots and checks: hover the row of unit `key` every frame ("" off).
         void force_hover(const std::string &key) { force_hover_ = key; }
         // The label a row shows at the current level.
@@ -83,9 +95,12 @@ class AttributionView {
         AttrMethod method_ = AttrMethod::OCCLUSION;
         int64_t policy_ = -1;
         bool auto_ = false;
+        bool plan_step_ = false;
         bool explain_ = false;
         int sort_metric_ = -1;  // a metric column (-1: the target's)
         std::set<std::string> open_;
+        std::string scroll_to_;
+        int scroll_frames_ = 0;
         std::string expand_;  // the row whose children the last draw asked for
         std::string force_hover_;
         std::vector<int> shown_;

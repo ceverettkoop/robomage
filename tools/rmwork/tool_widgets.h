@@ -18,8 +18,10 @@
 namespace rmwork {
 
 // Begins an ImHex-style table of `columns` columns filling `size` (0: the remaining width, rows'
-// height); `scroll` gives it its own vertical scrollbar (the caller freezes the header row).
-bool begin_grid(const char *id, int columns, ImVec2 size = ImVec2(0, 0), bool scroll = false);
+// height); `scroll` gives it its own vertical scrollbar (the caller freezes the header row); `extra`
+// adds table flags (ImGuiTableFlags_Sortable).
+bool begin_grid(
+    const char *id, int columns, ImVec2 size = ImVec2(0, 0), bool scroll = false, ImGuiTableFlags extra = 0);
 // The seat's letter on its colour, as an item on the current line.
 void seat_chip(int seat);
 float seat_chip_width();
@@ -29,6 +31,12 @@ bool zone_button(const char *id, ZoneKind zone, int count, const std::string &to
 void draw_zone_icon(ImDrawList *dl, ZoneKind zone, ImVec2 pos, float size);
 // A bar `fraction` full (0-1), `width` wide, a third of the line tall, as an item.
 void value_bar(float fraction, float width, ImU32 fill);
+// The width of the π bar in a table of `policies` π columns (a bar, then the number) that also holds
+// fixed columns `other` wide in all: at most 56, less when the panel is narrow so that the stretching
+// label column keeps `min_label`, and 0 (the number alone) when under 8 would be left.
+float policy_bar_width(int policies, float other, float min_label);
+// A π cell: the bar `bar` wide when it has a width, then the number.
+void policy_cell(double pi, float bar, ImU32 fill);
 // A bar drawn at `pos`, `height` tall.
 void draw_bar(ImDrawList *dl, ImVec2 pos, float width, float height, float fraction, ImU32 fill);
 // `text` in the positive or negative colour by the sign of `v`.

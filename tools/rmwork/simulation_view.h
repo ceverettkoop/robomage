@@ -6,7 +6,7 @@
 
 #include "simulation.h"
 
-// ── The Simulations window: a batch's progress and results (plan §2.9) ──────────────────────────
+// ── The Simulations window: a batch's progress and results (docs/workbench.md §7) ───────────────
 //
 // A floating window (not a docked tool: it belongs to no mode's layout, and it stays over Replay while
 // a match chosen from it is looked at), opened when a batch of several matches starts, from File →

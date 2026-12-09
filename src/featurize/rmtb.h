@@ -119,6 +119,14 @@ std::string rmtb_encode(const RmtbFile &file);
 // not the layout above, or arrays whose offsets and sizes do not tile the data section.
 bool rmtb_decode(const std::string &bytes, RmtbFile *out, std::string *err);
 
+// The meta alone, for a reader that wants a file's attrs or a few of its arrays without reading the
+// data section. `bytes` is the start of a file: rmtb_head_size of its first 12 bytes says how many
+// are needed (0 with `err` on a bad magic, version or meta length). rmtb_decode_head fills `out` as
+// rmtb_decode does but leaves every array's data empty, with `offsets[i]` array i's offset from the
+// start of the file; the arrays are not checked against the file's size.
+uint64_t rmtb_head_size(const std::string &bytes, std::string *err);
+bool rmtb_decode_head(const std::string &bytes, RmtbFile *out, std::vector<uint64_t> *offsets, std::string *err);
+
 // rmtb_decode of the file at `path` (an unreadable file is an error too).
 bool rmtb_read_file(const std::string &path, RmtbFile *out, std::string *err);
 

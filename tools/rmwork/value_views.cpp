@@ -475,6 +475,22 @@ void SwingsView::draw(ToolData &data, ReplaySession &s) {
     ImGui::TextDisabled("Click a row to go to that decision.");
 }
 
+std::string plan_hint(const Match &m, size_t index, int view, int64_t policy) {
+    const DecisionPlanView v = decision_plan_view(m, index, view);
+    const featurize::PolicyEvalRecord *rec = nullptr;
+    for (const featurize::PolicyEvalRecord *r : v.records)
+        if (!rec || r->id == policy) rec = r;
+    if (!rec || v.step_rows.empty()) return "";
+    const std::vector<double> pi = policy_pi(*rec);
+    const size_t best = static_cast<size_t>(std::max_element(pi.begin(), pi.end()) - pi.begin());
+    char buf[16];
+    std::snprintf(buf, sizeof buf, " (%.2f)", pi[best]);
+    std::string out = v.step_rows[best] + buf;
+    if (v.step && v.step->row == static_cast<int64_t>(best)) out += " \xE2\x80\x94 planned";
+    if (rec->id != policy) out += " \xC2\xB7 " + policy_label(rec->id, rec->version);
+    return out;
+}
+
 int ModelReadView::seat_of(const ToolData &data) {
     const DecisionFrame &f = data.frame();
     if (f.view != VIEW_OMNI) return f.view;
@@ -548,6 +564,15 @@ void ModelReadView::draw(ToolData &data, ReplaySession &s) {
             ImGui::TextDisabled(
                 "%s", deciding ? "no evaluation of this decision"
                                : (std::string("\xE2\x80\x94 (") + seat_name(f.info->decider) + " decides)").c_str());
+        }
+        // At a plan point of the seat with the plan step evaluated: the model's plan (docs/workbench.md §9).
+        const std::string plan = plan_hint(*f.match, f.index, f.view, policy);
+        if (!plan.empty()) {
+            ImGui::TableNextRow();
+            ImGui::TableNextColumn();
+            ImGui::TextDisabled("Would plan");
+            ImGui::TableNextColumn();
+            ImGui::TextWrapped("%s", plan.c_str());
         }
         ImGui::TableNextRow();
         ImGui::TableNextColumn();

@@ -13,7 +13,7 @@
 #include "start_data.h"
 #include "subprocess.h"
 
-// ── Simulate: matches with no human seat (docs/workbench_plan.md §2.9) ──────────────────────────
+// ── Simulate: matches with no human seat (docs/workbench.md §7) ─────────────────────────────────
 //
 // A simulation is a batch of N matches between two entrants, each an agent (play_session.h's kinds:
 // a model export, a served policy, the scripted agent through the teacher channel at mix 1, explore,

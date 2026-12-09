@@ -1,4 +1,4 @@
-"""reserve, part 3: the checks of the control and the seeded network against the base (docs/plan_input_plan.md §6;
+"""reserve, part 3: the checks of the control and the seeded network against the base (docs/weight_map.md §9;
 limits in ``reserve.json`` ``limits``), on recorded sets nothing was fitted on.
 
     learn/.venv/bin/python learn/weight_edits/reserve_check.py exact --set test [--min 50000]

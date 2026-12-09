@@ -19,6 +19,7 @@
 #include "implot.h"
 #include "paths.h"
 #include "selftest_attribution.h"
+#include "selftest_episode_index.h"
 #include "selftest_images.h"
 #include "selftest_inference_server.h"
 #include "selftest_model_manager.h"
@@ -1237,6 +1238,7 @@ int run_selftest() {
     check_app_server(&t, paths);
     check_model_manager_app([&t](bool ok, const std::string &what) { check(&t, ok, what); }, paths, tmp);
     check_simulation_app([&t](bool ok, const std::string &what) { check(&t, ok, what); }, paths, tmp);
+    check_episode_index_app([&t](bool ok, const std::string &what) { check(&t, ok, what); }, paths, tmp);
     destroy_ui_context();
     check_settings_file(&t, paths, tmp);
     check_font_settings(&t);
@@ -1257,6 +1259,7 @@ int run_selftest() {
     check_inference_server_units([&t](bool ok, const std::string &what) { check(&t, ok, what); });
     check_model_manager_units([&t](bool ok, const std::string &what) { check(&t, ok, what); }, tmp);
     check_simulation_units([&t](bool ok, const std::string &what) { check(&t, ok, what); }, tmp);
+    check_episode_index_units([&t](bool ok, const std::string &what) { check(&t, ok, what); }, tmp);
     check_plan_spec_units([&t](bool ok, const std::string &what) { check(&t, ok, what); }, tmp);
     begin_headless();
     check_theme_contrast(&t);

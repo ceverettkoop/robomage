@@ -13,7 +13,7 @@
 // SELECT_ATTACKER row declares its creature at once (an ATTACK_TARGET decision follows when the
 // defending player has a planeswalker), a SELECT_BLOCKER row is followed by a BLOCK_TARGET decision
 // naming the attacker it blocks, and no row takes a declared creature back. So on the Table the human
-// plans the declaration (docs/workbench_plan.md §4.2, item 7): clicks add and remove planned attackers,
+// plans the declaration (docs/workbench.md §6.2): clicks add and remove planned attackers,
 // each with what it attacks, or planned blocks (a blocker and the attacker it blocks); nothing is sent
 // until the prompt line's confirm button, which sends the plan one reply per decision (next_plan_step:
 // each planned creature's row, its target's row, the confirm row last). A creature already declared

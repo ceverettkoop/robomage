@@ -1,4 +1,4 @@
-"""reserve (the plan input's seed edit, docs/plan_input_plan.md §6): what the task scripts share — the paths, the
+"""reserve (the plan input's seed edit, docs/weight_map.md §9): what the task scripts share — the paths, the
 recorded sets of ``reserve_games.py``, the labels of a decision and its menu rows under the plan input, and the
 network's forward with the pointer head's inputs.
 

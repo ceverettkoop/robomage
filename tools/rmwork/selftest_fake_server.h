@@ -33,6 +33,7 @@ class FakeServer {
         struct Counts {
                 size_t hellos = 0, requests = 0, decisions = 0, largest = 0;
                 std::vector<uint32_t> last_policies;  // the last HELLO's
+                std::vector<std::string> specs;       // the HELLOs' distinct spec hashes, in order met
         };
 
         ~FakeServer() { stop(); }

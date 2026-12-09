@@ -13,7 +13,7 @@
 // back: the London mulligan's bottom picks (CR 103.5, one BOTTOM_DECK_CARD decision per card;
 // mulligan_plan.h) and a discard of several cards (CR 514.1's cleanup discard down to the maximum hand
 // size, an escalate cost's discards: one DISCARD decision per card). On the Table
-// (docs/workbench_plan.md §4.2, items 5 and 13) the human plans them: a click on a lit card adds it (in
+// (docs/workbench.md §6.2) the human plans them: a click on a lit card adds it (in
 // order), a click on a planned card takes it back, Undo the last, Clear all; once the plan holds every
 // card owed, the prompt line's send button sends it one reply per decision (next_planned_row: the row
 // naming the first planned card still offered).
