@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "files.h"
+#include "model_spec.h"
 #include "model_zip.h"
 
 namespace {
@@ -166,6 +167,21 @@ void check_model_zip_units(const CheckFn &check, const std::string &tmp) {
     write_zip(one, {{"x/only.ts.pt", policy, 8, 0, false}});
     const std::string only = model_file(one, &why);
     check(!only.empty() && read_file(only, &got) && got == policy, "Zip: a bare archive's one export is not used");
+
+    // The spec of a zipped export: the archive's own tables/spec.json, nearest up from the member.
+    const std::string specs = dir + "/specs.zip";
+    write_zip(specs, {{"runs/p/tables/spec.json", "{\"plan\": {}}", 8, 0, false},
+                      {"runs/p/exports/final.ts.pt", "p", 0, 0, false},
+                      {"runs/q/tables/spec.json", "{}", 0, 0, false},
+                      {"runs/q/exports/final.ts.pt", "q", 0, 0, false}});
+    const std::string one_plan = dir + "/one_plan.zip";
+    write_zip(one_plan, {{"runs/p/tables/spec.json", "{\"plan\": {}}", 0, 0, false},
+                         {"runs/p/exports/final.ts.pt", "p", 0, 0, false}});
+    check(model_spec(specs + "!runs/p/exports/final.ts.pt") == ModelSpec::PLAN &&
+              model_spec(specs + "!runs/q/exports/final.ts.pt") == ModelSpec::PLAIN &&
+              model_spec(one_plan) == ModelSpec::PLAN && model_spec(ref) == ModelSpec::UNKNOWN &&
+              model_spec(one) == ModelSpec::UNKNOWN,
+          "Zip: a zipped export's spec is not its archive's tables' (PLAN, PLAIN, a bare archive, none: UNKNOWN)");
 
     const std::string bad = dir + "/bad.zip";
     write_zip(bad, {{"bad.ts.pt", policy, 8, 0, true}});

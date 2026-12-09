@@ -12,8 +12,9 @@
 // spec has the plan input. The tables are the nearest `<dir>/tables/spec.json` up from the export's
 // directory (at most three levels: runs/<run>/tables beside runs/<run>/ckpt/…, runs/plan-input/tables
 // beside runs/plan-input/base-widened.ts.pt), or for runs/latest/ its latest.json's run_dir's tables.
-// A zipped export (`<archive>.zip!<member>`) and an export with no tables found are UNKNOWN, run as the
-// plain spec.
+// A zipped export (`<archive>.zip!<member>`, or a bare archive's one export) takes the archive's own
+// nearest `<dir>/tables/spec.json` member the same way. An export with no tables found is UNKNOWN, run
+// as the plain spec.
 
 namespace rmwork {
 
@@ -23,7 +24,7 @@ enum class ModelSpec {
     PLAN    // the plan input: the engine runs it with --feature-plan
 };
 
-// The tables directory the export at `model` was built on, "" when none is found.
+// The tables directory the export at `model` was built on, "" when none is found (or it is zipped).
 std::string model_tables_dir(const std::string &model);
 // The export's spec as its tables' spec.json says.
 ModelSpec model_spec(const std::string &model);
