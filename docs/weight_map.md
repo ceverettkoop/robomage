@@ -789,6 +789,7 @@ states under `<out>/locate/<name>`. `wedit_check.py class | hold | smoke` are th
 
 | date | snapshot | name | edit | measured |
 |---|---|---|---|---|
+| 2026-12-11 | league26-24h-2 final | (`zero_closed_flag.py`) | `encoder.embed.num_proj.weight[:, 708]`, the `match.closed_decklist` column, zeroed (norm 4.83 → 0); below, "`zero_closed_flag`: the closed-decklist flag" | only that column changed; logits and value bit-identical on 512 recorded decisions (the flag 0 in all) |
 | 2026-12-07 | plan-reserve-12h-2 final | `seeded2` (`runs/plan-input/seeded2.pt`) | hold −6, release +6, respond +3 in the pointer head's direct block (units 1–3, exact conjunctions of raw inputs, `model.install_rule`), keep left at −2.4825; below, "`reserve`: the rules in the direct block" | bit-identical without a plan on 60,000 decisions; against the unseeded network +0.001 ± 0.001 (2,408 matches, argmax, paired); end step or response, counted plans: sampled 16.7 → 36.2%, argmax 33.0 → 55.4%; argmax reserve share 6.5% (unchanged) |
 | 2026-12-06 | plan-reserve-12h final | `noplan` (`runs/weight-edits/plan-reserve-12h/`) | plan steps disabled: the plan option's kind RESERVE row of `cat_emb` moved (|δ| 50) so every candidate is ≥ 8 logits below none; below, "`reserve`: training from the seed" | reserves at 0 of 2,861 held-out plan steps; bit-identical to the final export on 23,799 other decisions; against scripted:hard +0.001 ± 0.004 over the final network (1,800 matches, paired): its plans are worth nothing measurable |
 | 2026-12-07 | plan-reserve-12h final | — | training on: `plan-reserve-12h-2`, 5,250 more learner steps of R-NaD; below, "`reserve`: a second run from the first run's network" | against scripted:hard 0.711 (+0.034 ± 0.008 over the base, +0.021 over its start), against its start 0.512 (+0.018 ± 0.008); plans per game 0.28 → 0.18, argmax reserve share 10.2 → 6.7%; hold, release and respond units off, choose and class tilt live; keep −2.65 → −2.48; no plan ablation |
@@ -1080,4 +1081,29 @@ Training weakens or drops the rules wherever they are written: units fitted to t
 off by encoder drift, and rules on raw inputs kept their form and were trained toward zero. The argmax reserve
 share fell in every run. Disabling the plan steps in the trained networks changes the win rate by +0.001 ± 0.004
 (`plan-reserve-12h`) and +0.000 ± 0.001 (`plan-reserve-12h-3`), so the gains are the training's.
+
+### `zero_closed_flag`: the closed-decklist flag
+
+The match token's numeric slot `closed_decklist` (`match.num_at` + `at`: column 708 of
+`encoder.embed.num_proj.weight`) is 1 in a game under `--closed-decklist` and 0 otherwise. The networks so far
+were trained with open decklists only, so the column never received a gradient and kept its random
+initialisation: norm 4.83 in league26-24h-2 final (a fresh column is about 4.9), against exactly 0 for an
+unassigned column. Under closed decklists it would add that random vector to every match token. Before training in
+closed-decklist mode the column is set to zero, so the flag starts with no effect and training gives it its
+meaning; on open-decklist decisions the network is unchanged, the input being 0 there.
+
+```
+learn/.venv/bin/python learn/weight_edits/zero_closed_flag.py runs/latest/model.pt <out>.pt \
+    --run runs/league26-24h-2 --text-table <the run's oracle_text.rmtb>
+```
+
+It takes a model checkpoint (a learner state is refused) and writes a new one, which `run.start_from` takes. The
+column is found by name in the checkpoint's own layout registry (its manifest's `registry`) and must agree with
+`src/featurize/registry.json`; every `num_proj` of the checkpoint (an omniscient critic's too) is zeroed. It
+refuses a registry without the slot and a column already zero, checks the reloaded output differs from the input
+in that column alone, and with `--run` loads it over the run's tables and compares both networks' logits and value
+on recorded decisions (the flag checked 0 in each), bit for bit. `--text-table` is needed when the committed text
+table has moved past the run's vocab (`git show <engine_commit>:bin/resources/embeddings/oracle_text.rmtb`, the
+commit in `runs/latest/latest.json`). On league26-24h-2 final: norm 4.8280 → 0, 86 tensors with only that column
+changed, 512 decisions bit-identical.
 <!-- notes:end -->
