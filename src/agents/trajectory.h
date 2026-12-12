@@ -18,7 +18,8 @@
 //   --trajectory-seats A|B|AB  the seats whose decisions are recorded (default AB)
 //   --trajectory-omniscient  each decision also carries the omniscient frame's featurization and
 //                            the learner targets (featurize/targets.h); learner-side data, which
-//                            no agent receives
+//                            no agent receives; refused for an --imported game (game_driver.h),
+//                            whose omniscient frame holds the inferred seat's invented cards
 //
 // An episode is one game with the sideboarding phase before it (a sideboarding frame's game is
 // already the upcoming one), so a bo3 match writes one episode per game played. Each recorded

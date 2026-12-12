@@ -5,6 +5,7 @@ per game and per deck.
     learn/rmtrain bench <run> [--wait] [--policies bc-final,m3,final,final@thresh=0.03:disc=16]
     learn/rmtrain bench <run> --opponent scripted:hard+sb      # under bench/end-vs-hard_sb/
     learn/rmtrain bench <run> --decks league,heldout --label heldout   # held-out decks too
+    learn/rmtrain bench <run> --closed                         # closed-decklist, under bench/end-closed/
     python -m rmlearn.benchmark --run runs/league12h [--matches 480] [--actors 12] [--label end]
 
 A policy is an export name of the run (``exports/<name>.ts.pt``: ``bc-final``, ``m<k>``, ``final``) or
@@ -17,7 +18,10 @@ at argmax and with the fine-tuning projection (the run's ``eval.nn_options_finet
 plays `matches` matches (side a, both decks of each pair and both seats: ``matches.eval_schedule``)
 on `actors` actors with the same run seed, actor ids and match counts, so every policy meets the
 same deck pairs, seats and game seeds (common random numbers): differences between policies are
-the policies'. ``--wait`` waits for the run to stop first (its shutdown finishes the final export).
+the policies'. ``--wait`` waits for the run to stop first (its shutdown finishes the final export). ``--closed``
+plays every match closed-decklist (each seat sees only its own registered list), ``--open`` open,
+default the run's ``eval.closed``; the reports and the summary record ``closed``, and a closed
+benchmark writes ``<label>-closed`` (``bench_dir``), so the two modes never share a directory.
 The actors run with the run's ``run.feature_history`` (the engine's ``--feature-history``) and its
 ``model.plan_input`` (``--feature-plan``), so the run's exports, of its tables' spec, load;
 ``--feature-history N`` and ``--feature-plan`` / ``--no-feature-plan`` override them (exports of another
@@ -160,11 +164,13 @@ def normal_opponent(opponent):
     return OPPONENT if opponent in (None, "", "scripted") else opponent
 
 
-def bench_dir(label, opponent=OPPONENT):
+def bench_dir(label, opponent=OPPONENT, closed=False):
     """The benchmark's directory name under ``<run>/bench/``: the label against scripted:hard, else
-    ``<label>-vs-<opponent>`` (``scripted:`` dropped, slugged: ``end-vs-hard_sb``), so results
-    against different opponents never share a directory."""
+    ``<label>-vs-<opponent>`` (``scripted:`` dropped, slugged: ``end-vs-hard_sb``), the label
+    ``<label>-closed`` when closed-decklist, so results against different opponents or of the other
+    decklist mode never share a directory."""
     opponent = normal_opponent(opponent)
+    label = label + "-closed" if closed else label
     if opponent == OPPONENT:
         return label
     short = opponent[len("scripted:"):] if opponent.startswith("scripted:") else os.path.basename(opponent)
@@ -202,11 +208,11 @@ def pairs_key(pairs):
 
 
 def play_policy(label, path, opts, out_dir, matches, actors, seed, engine=None, extra_args=(), log=print,
-                opponent=OPPONENT, pairs=None):
+                opponent=OPPONENT, pairs=None, closed=False):
     """The policy's report (``matches.report``) against `opponent` over the deck `pairs` (default every
-    league pair); reuses an existing ``report.json`` played against the same opponent over the same
-    pairs (one without the keys was played against scripted:hard over the league pairs) and refuses
-    one played otherwise."""
+    league pair), closed-decklist when `closed`; reuses an existing ``report.json`` played against the
+    same opponent over the same pairs in the same decklist mode (one without the keys was played
+    against scripted:hard over the league pairs, open) and refuses one played otherwise."""
     opponent = normal_opponent(opponent)
     pairs = list(pairs or MT.league_pairs())
     done = os.path.join(out_dir, "report.json")
@@ -218,9 +224,13 @@ def play_policy(label, path, opts, out_dir, matches, actors, seed, engine=None, 
             raise SystemExit("benchmark: %s was played against %s, not %s (use another --label)" % (done, had, opponent))
         if pol.get("pairs", pairs_key(MT.league_pairs())) != pairs_key(pairs):
             raise SystemExit("benchmark: %s was played over other deck pairs (use another --label)" % done)
+        if bool(pol.get("closed", False)) != bool(closed):
+            raise SystemExit("benchmark: %s was played %s-decklist (use another --label)"
+                             % (done, "closed" if pol.get("closed") else "open"))
         log("%s: already played (%s)" % (label, done))
         return rep
-    sched = MT.eval_schedule(path, opponent, out_dir, pairs=pairs, policy_options=opts, version="bench")
+    sched = MT.eval_schedule(path, opponent, out_dir, pairs=pairs, policy_options=opts, version="bench",
+                             closed=closed)
     per = int(math.ceil(matches / float(actors)))
     pool = MT.ActorPool(sched, out_dir, actors=actors, engine=engine, seed=seed, matches_per_actor=per,
                         extra_args=extra_args)
@@ -234,7 +244,8 @@ def play_policy(label, path, opts, out_dir, matches, actors, seed, engine=None, 
         log("%s: %d actors failed: %s" % (label, len(failed), json.dumps(failed)[:2000]))
     rep = MT.report([MT.game_record(ln) for ln in lines])
     rep["policy"] = {"label": label, "export": path, "options": opts, "seconds": round(time.time() - t0, 1),
-                     "failed_actors": len(failed), "opponent": opponent, "pairs": pairs_key(pairs)}
+                     "failed_actors": len(failed), "opponent": opponent, "pairs": pairs_key(pairs),
+                     "closed": bool(closed)}
     with open(os.path.join(out_dir, "report.txt"), "w") as fp:
         fp.write(MT.format_report(rep, "%s vs %s" % (label, opponent)) + "\n")
     MT.write_json(done, rep)
@@ -441,13 +452,14 @@ def format_summary(s, title):
     opp = s.get("opponent", OPPONENT)
     npairs = len(s.get("pairs") or MT.league_pairs())
     L = ["# %s" % title, "",
-         "Every policy against %s over %d deck pairs (%d decks: %s), both decks and seats, the same "
+         "Every policy against %s over %d deck pairs (%d decks: %s), %s, both decks and seats, the same "
          "matches for each (common random numbers). Win rates are per decisive game; draws and caps "
          "are excluded and listed under findings. ± is two standard errors (match-clustered). A "
          "difference from the baseline is paired by match: the policies played the same matches, so "
          "the shared luck of the deal cancels and its ± is smaller than the win rates' (`same` is the "
          "share of matches a policy played exactly as the baseline did)."
-         % (opp, npairs, len(s["decks"]), ", ".join(s["decks"])), "",
+         % (opp, npairs, len(s["decks"]), ", ".join(s["decks"]),
+            "closed-decklist (each seat sees only its own registered list)" if s.get("closed") else "open-decklist"), "",
          "## Overall", "",
          "| policy | games | win rate | 95%% (Wilson) | ± 2 SE | game 1 | games 2–3 | Δ vs %s | draws | caps |" % base,
          "|---|---|---|---|---|---|---|---|---|---|"]
@@ -569,11 +581,12 @@ def wait_for_run(run, poll=60, settle=600, log=print):
 
 
 def run_benchmark(run, policies=None, label="end", matches=DEFAULT_MATCHES, actors=DEFAULT_ACTORS, seed=11,
-                  engine=None, extra_args=(), wait=False, log=print, opponent=OPPONENT, decks=None, focus=None):
+                  engine=None, extra_args=(), wait=False, log=print, opponent=OPPONENT, decks=None, focus=None,
+                  closed=False):
     """Plays every policy (``play_policy``) against `opponent` over the pairs of `decks` (a ``--decks``
     spec, ``matches.resolve_decks``; default the league decks), with `focus` (deck names) only the pairs
-    holding one of them, and writes the summary under ``bench/<bench_dir(label, opponent)>``; the
-    summary dict."""
+    holding one of them, closed-decklist when `closed`, and writes the summary under
+    ``bench/<bench_dir(label, opponent, closed)>``; the summary dict."""
     opponent = normal_opponent(opponent)
     try:
         deck_list = MT.resolve_decks(decks)
@@ -593,7 +606,7 @@ def run_benchmark(run, policies=None, label="end", matches=DEFAULT_MATCHES, acto
         if why is not None:
             raise SystemExit("benchmark: the opponent %s is not of the run's tables: %s%s" % (
                 opponent, why, PLAN_HINT if run_plan_input(run) else ""))
-    root = os.path.join(run.path, "bench", bench_dir(label, opponent))
+    root = os.path.join(run.path, "bench", bench_dir(label, opponent, closed))
     os.makedirs(root, exist_ok=True)
     names = PL.card_names(run_tables(run))
     reports, records, sbs, plans = {}, {}, {}, {}
@@ -605,7 +618,8 @@ def run_benchmark(run, policies=None, label="end", matches=DEFAULT_MATCHES, acto
                                                                      PLAN_HINT if run_plan_input(run) else ""))
             continue
         reports[lab] = play_policy(lab, path, opts, os.path.join(root, slug(lab)), matches, actors, seed,
-                                   engine=engine, extra_args=extra_args, log=log, opponent=opponent, pairs=pairs)
+                                   engine=engine, extra_args=extra_args, log=log, opponent=opponent, pairs=pairs,
+                                   closed=closed)
         records[lab] = match_records(os.path.join(root, slug(lab)))
         sbs[lab] = sideboarding(os.path.join(root, slug(lab)), opponent)
         plans[lab] = plan_summary(os.path.join(root, slug(lab)), names, opponent)
@@ -616,12 +630,12 @@ def run_benchmark(run, policies=None, label="end", matches=DEFAULT_MATCHES, acto
     if not reports:
         raise SystemExit("benchmark: no policy to play (%s)" % ", ".join(items))
     s = summarize(reports, matches=records, sideboards=sbs, decks=deck_list if decks else None, plans=plans)
-    s.update({"run": run.path, "label": label, "dir": bench_dir(label, opponent), "matches": matches,
-              "actors": actors, "seed": seed, "opponent": opponent, "decks_spec": decks or "",
+    s.update({"run": run.path, "label": label, "dir": bench_dir(label, opponent, closed), "matches": matches,
+              "actors": actors, "seed": seed, "opponent": opponent, "closed": bool(closed), "decks_spec": decks or "",
               "focus": list(focus or []), "pairs": [list(p) for p in pairs], "at": time.time()})
     MT.write_json(os.path.join(root, "summary.json"), s)
     with open(os.path.join(root, "summary.md"), "w") as fp:
-        fp.write(format_summary(s, "Benchmark %s of %s" % (bench_dir(label, opponent), run.name)))
+        fp.write(format_summary(s, "Benchmark %s of %s" % (bench_dir(label, opponent, closed), run.name)))
     log("summary: %s" % os.path.join(root, "summary.md"))
     return s
 
@@ -648,6 +662,10 @@ def add_args(ap):
                     help="the policies' plan input (the engine's --feature-plan; default: the run's model.plan_input)")
     ap.add_argument("--no-feature-plan", dest="feature_plan", action="store_false",
                     help="without the plan input, whatever the run's")
+    ap.add_argument("--closed", dest="closed", action="store_true", default=None,
+                    help="play every match closed-decklist (each seat sees only its own registered list; under "
+                         "bench/<label>-closed...; default: the run's eval.closed)")
+    ap.add_argument("--open", dest="closed", action="store_false", help="open-decklist, whatever the run's eval.closed")
     ap.add_argument("--wait", action="store_true", help="wait for the run to stop first")
 
 
@@ -665,6 +683,11 @@ def run_plan_input(run):
     return bool(((read_json(run.config) or {}).get("model") or {}).get("plan_input", False))
 
 
+def run_eval_closed(run):
+    """Whether the run's evaluations play closed-decklist (eval.closed of its config)."""
+    return bool(((read_json(run.config) or {}).get("eval") or {}).get("closed", False))
+
+
 def run_from_args(run, a):
     history = run_feature_history(run) if a.feature_history is None else a.feature_history
     plan = run_plan_input(run) if getattr(a, "feature_plan", None) is None else a.feature_plan
@@ -673,7 +696,8 @@ def run_from_args(run, a):
     focus = [f for f in a.focus.split(",") if f] if a.focus else None
     run_benchmark(run, pol, a.label, a.matches, a.actors, a.seed, a.engine, extra, a.wait,
                   log=lambda m: print(time.strftime("%Y-%m-%d %H:%M:%S ") + m, flush=True), opponent=a.opponent,
-                  decks=a.decks, focus=focus)
+                  decks=a.decks, focus=focus,
+                  closed=run_eval_closed(run) if getattr(a, "closed", None) is None else a.closed)
     return 0
 
 

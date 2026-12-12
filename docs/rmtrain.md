@@ -211,6 +211,24 @@ The acceptance on recorded matches is `learn/plan_input_acceptance.py` (the sour
 on the matches' decisions featurized without a plan, with none made and with the first candidate
 reserved at every plan point; the benched seat's argmax against the logged replies).
 
+### 1.4 Closed-decklist training from a network trained open
+
+`league.closed_frac` (§3) plays a share of the training matches closed-decklist, so the policy learns
+the mode in which each seat sees only its own registered list (`match.closed_decklist` = 1). A network
+trained only on open decklists has never seen that flag set: its column of the numeric projection holds
+its random initial weights. Before the first run with `league.closed_frac` > 0 from such a network,
+zero that column in the `run.start_from` checkpoint (`docs/weight_map.md` §9, "`zero_closed_flag`: the
+closed-decklist flag"), so the flag starts with no effect and training gives it its weights:
+
+```sh
+learn/.venv/bin/python learn/weight_edits/zero_closed_flag.py runs/latest/model.pt runs/closed-start.pt \
+    --run runs/<the run it came from>
+learn/rmtrain start r2 --set run.start_from=runs/closed-start.pt --set league.closed_frac=0.5 --set eval.closed=true
+```
+
+A network already trained with closed-decklist matches needs no edit. `rmtrain bench --closed` measures
+the policy in the closed mode (§7.1).
+
 ## 2. Inspecting and steering
 
 Every command but `start`, `defaults` and the file-only cases talks to the orchestrator over its
@@ -219,15 +237,15 @@ stay under 108 bytes): one JSON request per connection, one JSON reply (`orchest
 
 | Command | What |
 |---|---|
-| `status <run> [--json]` | phase and stage, hold / pause, phase progress, games and decisions (and per second over the last minute), actor health, the GPU process (mode, inference server stats: rows/s, batch mean, queue p99, clients, served policies and versions; GPU memory; the replay window), the latest metrics of each kind (with the plan input, `rnad_step`'s `plan` block: the plan steps trained on, their reserve share, π's entropy at them, their part of the NeuRD loss), the training actors' plans over their last 400 seat-games (`plans`: plans per game, outcome shares; `rmlearn/plans.py`), evaluations running / queued / last (subject, version, options; an error when failed), sideboard exploration in B4–B5 (§6.1), findings (§7), the last checkpoint, recent transitions, the fatal-stop count (§5). When not running: the same from `status.json` and `state.json`, marked NOT RUNNING (FAILED after a crash loop, with the last fatal message and the resume command) |
+| `status <run> [--json]` | phase and stage, hold / pause, phase progress, games and decisions (and per second over the last minute), actor health, the GPU process (mode, inference server stats: rows/s, batch mean, queue p99, clients, served policies and versions; GPU memory; the replay window), the latest metrics of each kind (with the plan input, `rnad_step`'s `plan` block: the plan steps trained on, their reserve share, π's entropy at them, their part of the NeuRD loss), the training actors' plans over their last 400 seat-games (`plans`: plans per game, outcome shares; `rmlearn/plans.py`), the closed-decklist share of the phase's training games and decisions (from the results lines' `closed_decklist`; shown when `league.closed_frac` > 0 or a closed game was played), evaluations running / queued / last (subject, version, options, closed decklist; an error when failed), sideboard exploration in B4–B5 (§6.1), findings (§7), the last checkpoint, recent transitions, the fatal-stop count (§5). When not running: the same from `status.json` and `state.json`, marked NOT RUNNING (FAILED after a crash loop, with the last fatal message and the resume command) |
 | `tail <run> [component] [-n N] [--no-follow]` | `orchestrator` (default), `gpu`, `export`, `metrics`, `evals`, `a<k>` (an actor), `actors`, `all` |
 | `pause <run>` | actors stopped (SIGTERM: a match in progress is written off; not SIGSTOP, since the engine's teacher and server timeouts are wall-clock), learner stops stepping, evaluations stopped and queued again. Kept across restarts |
 | `resume <run>` | undoes `pause` |
 | `stop <run>` | clean shutdown: evaluations cancelled, actors SIGTERM, queued exports finished, a checkpoint, the GPU process stopped; waits until the run is gone |
 | `set <run> <section.key> <value>` | a live parameter (below), validated, applied at once and written to `config.json`; a `set` metrics line |
-| `eval <run> [--evaluators a,b]` | queue an evaluation of the current policy (as it is when the evaluation starts) |
+| `eval <run> [--evaluators a,b] [--closed \| --open]` | queue an evaluation of the current policy (as it is when the evaluation starts); `--closed` / `--open` play it closed- or open-decklist whatever `eval.closed` |
 | `phase <run> hold\|release\|next\|status` | `hold` blocks the next transition (the exit test still runs; `status` says why); `release` lifts it; `next` forces the current phase's (or stage's) exit, also when held |
-| `bench <run> [--wait] [--policies …] [--decks …] [--focus …]` | the end-of-run benchmark (§7.1); runs in the terminal |
+| `bench <run> [--wait] [--policies …] [--decks …] [--focus …] [--closed \| --open]` | the end-of-run benchmark (§7.1); runs in the terminal |
 | `retable <run>` | a stopped run onto the engine's tables (§1.1); runs in the terminal |
 | `add-decks <run> STEM … [--weight W]` | league decks into the run (§1.1), live or into `config.json` |
 | `config <run>` | the resolved config as TOML |
@@ -242,8 +260,8 @@ policy), `rnad.push_every`, `rnad.report_every`, `rnad.games_per_step`, `rnad.va
 `actors.count`, `actors.local_count`, `actors.export_every_s`, `actors.export_every_steps`; the phase
 limits (`b0.decisions`, `b1.*` but `play_eval`, `b2.rounds_*`, `b2.decisions_per_round`,
 `b2.min_steps_per_round`, `b2.min_improvement`, `b4.iterations`, `b4.max_learner_steps`,
-`b4.nn_options`, `b5.max_learner_steps`); `league.decks`, `league.pairs` (set together, §1.1);
-`eval.matches`, `eval.ladder`, `eval.ladder_matches`, `eval.actors`, `eval.every_minutes`,
+`b4.nn_options`, `b5.max_learner_steps`); `league.decks`, `league.pairs` (set together, §1.1),
+`league.closed_frac` (the next schedule write); `eval.closed` (evaluations queued from then on), `eval.matches`, `eval.ladder`, `eval.ladder_matches`, `eval.actors`, `eval.every_minutes`,
 `eval.per_iteration`, `eval.also_sampled`, `eval.sprt_max_games`, `eval.exploiter_every_minutes`,
 `eval.exploiter_minutes`; `checkpoint.every_minutes`; every `sb_explore.*` key (§6.1).
 
@@ -268,6 +286,7 @@ limits (`b0.decisions`, `b1.*` but `play_eval`, `b2.rounds_*`, `b2.decisions_per
 | `league.decks` / `league.pairs` | the eleven decks of `config.py`'s `LEAGUE` less any the designation manifest holds out (not read from `decks/league/`; add others with `add-decks`) / every pair | matchups and weights (`[[a, b, w], …]`, naming exactly `league.decks`): stems of the pool `decks/league/`, never one `decks/designation.json` holds out; live |
 | `league.format`, `league.knowledge`, `league.max_game_decisions` | `bo3`, `expert`, 5000 | |
 | `league.omniscient` | true | B0/B2 episodes carry the omniscient part (aux targets) |
+| `league.closed_frac` | 0 | the share of training matches played closed-decklist (each seat sees only its own registered list: the engine's `--closed-decklist`, `docs/actor.md` `closed_decklist`; the network reads it as `match.closed_decklist`). Every train schedule (B0, DAgger, self-play) splits each entry into an open copy at weight × (1 − f) and a closed copy `<id>:closed` at weight × f (`schedules.closed_split`); at 0 the schedules carry no closed copy and no key, at 1 only the closed copies. `status` shows the closed share of the phase's games and decisions (§2). Before the first closed-decklist training from a network trained only open, see §1.4 (live) |
 | `actors.count` | 26 | training actors |
 | `actors.teacher_tier` | `hard` | the scripted teacher's tier (`python/teacher.py --tier`): both seats of B0's scripted corpus, the scripted seat of its explore matches, every DAgger label. `hard+sb` sideboards per the league guides, so BC learns to sideboard. Self-play has no teacher; evaluation opponents stay `scripted:hard` regardless |
 | `actors.policy_eval` | `local` | how training actors (DAgger, self-play) evaluate the policy: `local` (in process, §5.1) or `remote` (the GPU process's server) |
@@ -311,6 +330,7 @@ limits (`b0.decisions`, `b1.*` but `play_eval`, `b2.rounds_*`, `b2.decisions_per
 | `eval.policy_eval` | `local` | evaluation actors: `local` (subject and ladder rungs exported, played in process; the exploiter stays remote) or `remote` |
 | `eval.nn_options_bc` / `_rnad` / `_finetune` | `argmax` / `argmax` / `thresh=0.03:disc=16` | the evaluated policy's options per phase (the primary result; §7) |
 | `eval.also_sampled` | false | `fixed` also plays the policy with the actors' sampling options (groups `<opponent>@sampled`) |
+| `eval.closed` | false | evaluations play closed-decklist (the evaluation schedule's `defaults`, the exploiter's schedule too), read when an evaluation is queued (`rmtrain eval --closed` / `--open` override it); each result records `closed`; `rmtrain bench`'s default (§7.1) (live) |
 | `eval.sprt_opponents`, `sprt_pairs` | `["scripted"]`, every league pair | `sprt`'s opponents and deck pairs |
 | `eval.sprt_p0`, `sprt_p1`, `sprt_alpha`, `sprt_beta`, `sprt_max_games` | 0.45, 0.55, 0.05, 0.05, 400 | its test on the per-game win rate; the game cap (undecided there) |
 | `eval.exploiter_every_minutes`, `exploiter_minutes` | 0 (off), 20 | the exploiter's B4/B5 cadence and training time |
@@ -550,6 +570,12 @@ sampling options of the phase's actors (`b2.nn_options` in B1–B2, `b4.nn_optio
 temperature 1) as groups `<opponent>@sampled`: secondary, left out of the ladder's ratings. Every
 result carries its `options` in `evals.jsonl` and `metrics.jsonl`; the status labels them.
 
+**Decklist mode.** With `eval.closed` (read when the evaluation is queued; `rmtrain eval --closed` /
+`--open` override it) every match of the evaluation is played closed-decklist (the schedule's
+`defaults.closed_decklist`; an exploiter's schedule too). The result records `closed` in `evals.jsonl`,
+`metrics.jsonl` and the status. The ladder record does not separate the modes, so change `eval.closed`
+at a phase boundary or read the ratings with that in mind.
+
 **Failures.** An evaluation whose groups collide (a repeated group, schedule entry id or server
 policy) or whose fixed point is gone is not played; one whose actors all fail plays no game. Either
 is an error: an `ERROR:` line in the orchestrator log, an `eval_failed` metrics line, the error in
@@ -602,6 +628,7 @@ final network, so **run the benchmark after every run** (`rmlearn/benchmark.py`)
 learn/rmtrain bench r1 --wait            # waits for r1 to stop, then plays (CPU only)
 learn/rmtrain bench r1 --policies bc-final,m3,final --label m3-check --matches 960
 learn/rmtrain bench r1 --opponent scripted:hard+sb       # against the sideboarding tier: bench/end-vs-hard_sb/
+learn/rmtrain bench r1 --closed                          # closed-decklist: bench/end-closed/
 ```
 
 - **Policies.** Export names of the run (`exports/<name>.ts.pt`) or export paths, each optionally
@@ -614,6 +641,11 @@ learn/rmtrain bench r1 --opponent scripted:hard+sb       # against the sideboard
   (a fixed policy at argmax). For another opponent than `scripted:hard` the directory is
   `bench/<label>-vs-<tier>/` (`benchmark.bench_dir`). Each `report.json` records its opponent (none:
   `scripted:hard`); one of another opponent is refused rather than reused.
+- **Decklist mode.** `--closed` plays every match closed-decklist (each seat sees only its own
+  registered list), `--open` open; the default is the run's `eval.closed`. A closed benchmark's
+  directory is `bench/<label>-closed[-vs-<tier>]/`; each `report.json` and `summary.json` record
+  `closed` (none: open), `summary.md` names the mode, and a report of the other mode is refused rather
+  than reused.
 - **Matches.** Each policy plays `--matches` (480) bo3 matches on `--actors` (12) engine actors with
   `--seed` (11), as side a of `matches.eval_schedule` over every pair, both orders, seats by `swap:
   sides`. Every policy uses the same seed, actor ids and per-actor match count, so all meet the same
@@ -699,6 +731,7 @@ learn/.venv/bin/python learn/check_rmtrain.py --smoke    # GPU + bin/release: RM
 learn/.venv/bin/python learn/check_rmtrain.py --smoke --policy-eval remote   # the server path
 learn/.venv/bin/python learn/check_rmtrain.py --smoke --feature-history 32   # with run.feature_history
 learn/.venv/bin/python learn/check_rmtrain.py --smoke --plan-input           # only a short model.plan_input run
+learn/.venv/bin/python learn/check_rmtrain.py --smoke --set league.closed_frac=0.5   # open and closed training matches
 ```
 
 The CPU checks cover: config parsing and validation; local evaluation (in-process specs, the save
@@ -722,7 +755,9 @@ window and the benchmark's plan tally from results lines and `PLAN` lines); and 
 order, `latest.json` and sha256s, a learner state's network as `model.pt`, the last write winning;
 the export jobs that carry `--latest` and `run.latest` false writing nothing; the rebuild after a
 retable or a re-export; the reserved name refused by `start`, `status`, `retable` and the
-orchestrator).
+orchestrator); and closed-decklist training (`league.closed_frac`'s split of every train schedule at
+0, 0.5 and 1, `eval.closed` and `rmtrain eval --closed`, `bench --closed`, the closed share in
+`status`, and the split schedule played by `bin/debug/robomage` when built).
 
 The smoke runs a tiny run (3 actors, d 64 / 2 layers, B0 5,000 decisions, BC ended by `phase next`,
 one DAgger round of 3,000 decisions, R-NaD with Δm 30 and G 2) detached under systemd, exercises

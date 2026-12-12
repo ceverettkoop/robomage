@@ -18,7 +18,7 @@ using featurize::Json;
 // The keys an entry may carry (the defaults object the same, but id).
 const char *const ENTRY_KEYS[] = {"id", "weight", "purpose", "deck_a", "deck_b", "format", "swap", "agent_a", "agent_b",
     "teacher_a", "teacher_b", "teacher_mix", "knowledge_a", "knowledge_b", "max_game_decisions", "trajectory_seats",
-    "trajectory_omniscient", "rmlog_dir", "trajectory_dir", "sb_explore"};
+    "trajectory_omniscient", "closed_decklist", "rmlog_dir", "trajectory_dir", "sb_explore"};
 const char *const PURPOSES[] = {"train", "eval"};
 
 }  // namespace
@@ -194,6 +194,12 @@ static bool apply_entry_keys(const Json &obj, const std::string &where, Schedule
                 return false;
             }
             e->trajectory_omniscient = v.as_bool();
+        } else if (k == "closed_decklist") {
+            if (!v.is_bool()) {
+                *err = name + " must be true or false";
+                return false;
+            }
+            e->closed_decklist = v.as_bool();
         } else if (k == "rmlog_dir") {
             if (!get_string(v, name, &e->outputs.rmlog_dir, err)) return false;
             if (e->outputs.rmlog_dir.empty()) {

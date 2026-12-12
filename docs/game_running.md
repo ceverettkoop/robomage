@@ -256,7 +256,8 @@ v2 log (re-record it). `--log-decisions` writes to `resources/logs/game_<seed>.l
 interactive games always log).
 
 `--replay FILE` replays deterministically: the header alone fixes the setup (decks, seed, `--bo3`,
-`--no-shuffle`, `--no-auto-mana`, the random script, the test-setup presets, `--max-decisions`); setup flags given
+`--no-shuffle`, `--no-auto-mana`, `--closed-decklist`, `--imported`, the random script, the test-setup presets,
+`--max-decisions`); setup flags given
 alongside are ignored with a warning; output flags (`--machine`, `--narrative`, `--trace-decisions`,
 `--rmstate-dump`, `--knowledge-a/-b`, the self-checks, …) apply. A plain `--replay` prints the
 narrative and each replayed input (no board); under `--machine` only what the output flags ask for.
@@ -366,6 +367,16 @@ cd bin && ./debug/robomage --deck-a temp/mtgo_first_a --deck-b temp/mtgo_first_b
   --random-script resources/decks/temp/mtgo_first.random --narrative --trace-decisions \
   --play "A:keep,B:mulligan,B:keep,B:bottom:Collector Ouphe" --decision-log /tmp/mtgo_first.rmlog
 ```
+
+**Imported games.** `--imported A|B` marks a recorded human game (the MTGO importer's): the named
+seat's hidden information (its hand, its library's order) was recorded, the other seat's was
+inferred, partly invented. It changes no play, no frame and no menu; the log's `FLAGS` carries it as
+`imported=A` / `imported=B` (the value always upper case), so a `--replay` of the log is imported
+too. Every trajectory episode of the game records it (`imported`, `inferred_seats`,
+`docs/trajectory_format.md` §3.1), `--trajectory-omniscient` is refused (the omniscient frame holds
+the inferred seat's invented cards), and `--actor` refuses the flag; `--rmstate-dump` and
+`--narrative` are not refused. Replay marks the views it affects (`docs/workbench.md` §5). Any other
+value is fatal.
 
 ## Trajectories
 

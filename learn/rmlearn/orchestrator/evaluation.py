@@ -30,7 +30,9 @@ R-NaD fixed points, the evaluated one excluded, and the BC policy). With ``eval.
 evaluated policy and the ladder rungs play in process instead (``nn:<export>``): each is exported
 first by the live exporter (``LocalExports``; the evaluation waits for them as an ``ExportWait``),
 and no server policy is loaded. Every game is scored on its own
-(game 1 apart from games 2–3; ``evaluate.summarize``). An evaluation whose groups would collide (a
+(game 1 apart from games 2–3; ``evaluate.summarize``). An evaluation queued with ``closed``
+(eval.closed, or ``rmtrain eval --closed``) plays every match closed-decklist (the schedule's
+``defaults``; the exploiter's schedule too), and its result records ``closed``. An evaluation whose groups would collide (a
 repeated group or entry id) is refused; one that plays no game is an error (the orchestrator logs
 it), never an empty result.
 """
@@ -113,10 +115,13 @@ class LocalExports:
 class Context:
     """`subject_label`: the evaluated fixed point's ladder label (its rung is not an opponent);
     `sampled_options`: the options of the secondary sampled groups (None: none); `local`: a
-    ``LocalExports`` (the policies play in process) or None (server policies)."""
+    ``LocalExports`` (the policies play in process) or None (server policies); `closed`: the matches
+    are played closed-decklist."""
 
-    def __init__(self, run, cfg, subject_options, ladder, subject_label=None, sampled_options=None, local=None):
+    def __init__(self, run, cfg, subject_options, ladder, subject_label=None, sampled_options=None, local=None,
+                 closed=False):
         self.run = run
+        self.closed = bool(closed)
         self.cfg = cfg
         self.local = local
         self.options = subject_options
@@ -214,7 +219,7 @@ def exploiter(ctx):
             "victim_options": e["exploiter_victim_options"], "lr": e["exploiter_lr"],
             "rollout_decisions": e["exploiter_rollout_decisions"], "format": lg["format"],
             "knowledge": lg["knowledge"], "max_game_decisions": lg["max_game_decisions"],
-            "seed": ctx.cfg["run"]["seed"], "actors": e["exploiter_actors"]}
+            "seed": ctx.cfg["run"]["seed"], "actors": e["exploiter_actors"], "closed": ctx.closed}
     return [ExploitSpec(conf, e["exploiter_actors"], e["exploiter_pause_learner"])]
 
 
@@ -305,13 +310,14 @@ class EvalJob:
                 entries.append(dict(e, weight=g.matches / len(g.entries)))
         total = sum(g.matches for g in self.groups)
         sched = os.path.join(self.dir, "schedule.json")
+        defaults = {"format": self.cfg["league"]["format"], "knowledge_a": self.cfg["league"]["knowledge"],
+                    "knowledge_b": self.cfg["league"]["knowledge"],
+                    "max_game_decisions": self.cfg["league"]["max_game_decisions"]}
+        if self.meta.get("closed"):
+            defaults["closed_decklist"] = True
         write_json(sched, {"version": "eval-%d" % self.seq,
                            "outputs": {"eval": {"rmlog_dir": os.path.join(self.dir, "rmlog")}},
-                           "defaults": {"format": self.cfg["league"]["format"],
-                                        "knowledge_a": self.cfg["league"]["knowledge"],
-                                        "knowledge_b": self.cfg["league"]["knowledge"],
-                                        "max_game_decisions": self.cfg["league"]["max_game_decisions"]},
-                           "entries": entries})
+                           "defaults": defaults, "entries": entries})
         n = max(1, min(int(self.cfg["eval"]["actors"]), total))
         per = {k: total // n + (1 if k < total % n else 0) for k in range(n)}
         self.pool = ActorPool(self.engine, self.bin_dir, sched, self.dir, os.path.join(self.dir, "logs"),
@@ -320,9 +326,9 @@ class EvalJob:
         self.pool.set_count(n)
         self.reader = MT.ResultsReader(self.dir)
         self.started = time.time()
-        self.log("eval %s: %d matches (%s) on %d actors in %s" % (self.label, total,
-                                                                   ", ".join(g.name for g in self.groups), n,
-                                                                   self.dir))
+        self.log("eval %s: %d matches (%s)%s on %d actors in %s" % (
+            self.label, total, ", ".join(g.name for g in self.groups),
+            " closed-decklist" if self.meta.get("closed") else "", n, self.dir))
 
     def _sprt_tick(self):
         """Feeds the sequential tests; True when every group of the job is a test that is done."""

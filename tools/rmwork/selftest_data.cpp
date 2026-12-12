@@ -711,6 +711,23 @@ static void check_errors(Tally *t, rmwork::App &app, const Env &env) {
                 with.random_script == "shuffle A top \"Island\"\n",
             "a log with a RANDOM_SCRIPT block does not parse as the same log (" + err + ")");
     }
+    // An imported game's FLAGS token (imported=A, docs/game_running.md): seat B is inferred, so the
+    // omniscient view and B's own are marked, A's is not.
+    {
+        const size_t flags = bytes.find("\nFLAGS ") + 7;
+        const size_t eol = bytes.find('\n', flags);
+        const std::string imported = bytes.substr(0, flags) + "machine imported=A" + bytes.substr(eol);
+        Match m;
+        check(t,
+            parse_rmlog(imported, &m.log, &err) && m.log.flag_value("imported") == "A" &&
+                m.log.flag_value("machine").empty() && m.inferred_seat() == VIEW_B && m.view_inferred(VIEW_OMNI) &&
+                m.view_inferred(VIEW_B) && !m.view_inferred(VIEW_A),
+            "an imported=A log does not mark seat B as inferred (" + err + ")");
+        Match plain;
+        plain.log = info;
+        check(
+            t, plain.inferred_seat() == -1 && !plain.view_inferred(VIEW_OMNI), "a log not imported is marked inferred");
+    }
     // The 20th reply made one no menu has: the replay diverges and the engine exits 1.
     size_t at = bytes.find("DECISIONS\n") + 10;
     for (int i = 0; i < 20; ++i) at = bytes.find('\n', at) + 1;

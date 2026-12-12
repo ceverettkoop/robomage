@@ -73,6 +73,10 @@ SPEC = {
         ("knowledge", "expert", "both seats' knowledge level (off, expert)"),
         ("max_game_decisions", 5000, "the per-game decision cap"),
         ("omniscient", True, "episodes carry the omniscient featurization (aux targets; the omniscient critic)"),
+        ("closed_frac", 0.0, "the share of training matches played closed-decklist (each seat sees only its own "
+         "registered list: the engine's --closed-decklist, docs/actor.md closed_decklist): every train schedule "
+         "entry's weight split into an open copy and a closed copy <id>:closed (0: none, the schedules unchanged; "
+         "1: every match) (live)"),
     ],
     "actors": [
         ("count", 26, "training actors (engine processes)"),
@@ -264,6 +268,8 @@ SPEC = {
         ("also_sampled", False, "the fixed evaluator also plays the policy with the actors' sampling options "
          "(b2.nn_options in B1–B2, b4.nn_options in B4–B5): groups <opponent>@sampled, a secondary result (live)"),
         ("opponent_nn_options", "argmax", "ladder opponents' options"),
+        ("closed", False, "evaluations (and `rmtrain bench`, unless --closed / --open) play closed-decklist (each seat "
+         "sees only its own registered list); recorded in each result (live)"),
         ("policy_eval", "local", "how the evaluation actors play the evaluated policy and the ladder rungs: remote "
          "(server policies) or local (nn:<export> in process: each one exported first); the exploiter is always "
          "remote"),
@@ -320,7 +326,8 @@ LIVE = {
     "eval.per_iteration", "eval.also_sampled", "eval.sprt_max_games", "eval.exploiter_every_minutes",
     "eval.exploiter_minutes", "checkpoint.every_minutes", "sb_explore.p_start", "sb_explore.p_end",
     "sb_explore.hold_frac", "sb_explore.count_weights", "sb_explore.coverage", "sb_explore.coverage_power",
-    "sb_explore.rewrite_every_s", "replay.max_decision_tokens", "league.decks", "league.pairs",
+    "sb_explore.rewrite_every_s", "replay.max_decision_tokens", "league.decks", "league.pairs", "league.closed_frac",
+    "eval.closed",
 }
 
 # Keys fixed when the run is created: a resume (``start --set``) may not change them.
@@ -503,6 +510,7 @@ def validate(cfg):
         need(not set(lg["decks"]) - paired, "league.decks' %s is in no league.pairs entry, so it would never be "
              "played (`rmtrain add-decks` adds a deck with its pairs)" % ", ".join(sorted(set(lg["decks"]) - paired)))
     need(lg["max_game_decisions"] >= 0, "league.max_game_decisions >= 0")
+    need(0 <= lg["closed_frac"] <= 1, "league.closed_frac in [0, 1]")
     need(cfg["run"]["crash_loop_fatals"] >= 0, "run.crash_loop_fatals >= 0")
     need(cfg["run"]["feature_history"] >= 0, "run.feature_history >= 0")
     need(cfg["actors"]["count"] >= 0 and cfg["actors"]["local_count"] >= 0, "actors.count, local_count >= 0")

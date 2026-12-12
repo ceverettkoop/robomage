@@ -24,6 +24,9 @@ struct TrajGame {
         bool seats_ab = true;
         std::vector<int> mu_seats;             // the seats every step of which carries μ (the random agent's)
         std::vector<std::string> end_reasons;  // the episodes' end reasons in game order
+        // The episodes' attrs closed_decklist, imported and inferred_seats.
+        int64_t closed_decklist = 0, imported = 0;
+        std::string inferred_seats;
         // Filled by the run.
         std::string dir, live_dir, replay_dir, rmlog, dump_path;
         rmcheck::ProcResult live, replay;
@@ -53,14 +56,16 @@ static std::string step_json(const featurize::EpisodeStep &s);
 static std::string float_json(float v);
 static void report_sizes(rmcheck::Report &rep, const rmcheck::EpisodeFile &e);
 static void driver_part(const rmcheck::Options &opt, rmcheck::Report &rep);
+static void imported_refusal(const rmcheck::Options &opt, rmcheck::Report &rep, const TrajGame &g);
 
 // The runs: a bo1 game with the omniscient featurization and a dump; a bo3 match with
 // sideboarding and a dump; a bo3 match whose game 1 seat A concedes and whose match it concedes in
-// sideboarding; a bo3 match of seat A's decisions only, stopped at --max-decisions. Seat A or B is
-// the random agent in each (μ uniform), the other explore (no μ).
+// sideboarding; a bo3 match of seat A's decisions only, stopped at --max-decisions; a closed-decklist
+// bo1 game marked --imported A, stopped at --max-decisions. Seat A or B is the random agent in each
+// but the last (μ uniform), the other explore (no μ).
 static std::vector<TrajGame> traj_games(const rmcheck::Options &opt) {
     const std::string s = std::to_string(opt.seed + 400);
-    std::vector<TrajGame> out(4);
+    std::vector<TrajGame> out(5);
     out[0].name = "bo1_omniscient";
     out[0].args = {"--agent-a", "random", "--agent-b", "explore", "--deck-a", "league/ur_tempo", "--deck-b",
         "league/bug", "--game-seed", s, "--trajectory-omniscient"};
@@ -82,6 +87,12 @@ static std::vector<TrajGame> traj_games(const rmcheck::Options &opt) {
     out[3].seats_ab = false;
     out[3].mu_seats = {0};
     out[3].end_reasons = {"cap"};
+    out[4].name = "imported";
+    out[4].args = {"--agent-a", "explore", "--agent-b", "explore", "--deck-a", "league/burn", "--deck-b", "league/bug",
+        "--game-seed", s, "--closed-decklist", "--imported", "A", "--max-decisions", "40"};
+    out[4].end_reasons = {"cap"};
+    out[4].closed_decklist = out[4].imported = 1;
+    out[4].inferred_seats = "B";
     return out;
 }
 
@@ -206,6 +217,13 @@ static void check_game(
         if (g.end_reasons.empty() && reason->s != "win" && reason->s != "draw")
             fails->push_back(where + "end_reason " + reason->s);
         if (rmlog->s != g.rmlog) fails->push_back(where + "rmlog names " + rmlog->s);
+        const featurize::RmtbAttr *closed = f.attr("closed_decklist"), *imported = f.attr("imported"),
+                                  *inferred = f.attr("inferred_seats");
+        if (!closed || !imported || !inferred || closed->i != g.closed_decklist || imported->i != g.imported ||
+            inferred->s != g.inferred_seats)
+            fails->push_back(where + "closed_decklist / imported / inferred_seats are not " +
+                             std::to_string(g.closed_decklist) + " / " + std::to_string(g.imported) + " / \"" +
+                             g.inferred_seats + "\"");
         check_steps(g, e, fails);
     }
     for (const auto &r : results)
@@ -414,6 +432,27 @@ static void report_sizes(rmcheck::Report &rep, const rmcheck::EpisodeFile &e) {
              std::to_string(static_cast<long>(omni_total)) + " (" + rmcheck::trim(omni) + ")");
 }
 
+// An --imported game's log replayed with --trajectory-omniscient: refused (its omniscient frame
+// holds the inferred seat's invented cards), before any episode is written.
+static void imported_refusal(const rmcheck::Options &opt, rmcheck::Report &rep, const TrajGame &g) {
+    if (g.rmlog.empty()) return;
+    const std::string dir = rmcheck::path_join(g.dir, "refused");
+    rmcheck::ProcSpec spec;
+    spec.argv = {opt.binary, "--replay", g.rmlog, "--trajectory-out", dir, "--trajectory-omniscient"};
+    spec.cwd = opt.bin_dir;
+    spec.timeout_s = 300;
+    spec.merge_stderr = true;
+    const rmcheck::ProcResult r = rmcheck::run_process(spec);
+    const bool refused = r.started && !r.timed_out && r.signal == 0 && r.exit_code != 0 &&
+                         r.out.find("cannot be used on an --imported game") != std::string::npos;
+    if (!refused)
+        rep.error("traj", "imported: --replay with --trajectory-omniscient was not refused (" + r.status_text() + ")");
+    else if (!rmcheck::list_dir(dir, ".rmtraj").empty())
+        rep.error("traj", "imported: the refused --trajectory-omniscient replay wrote episodes into " + dir);
+    else
+        rep.info("traj: imported: --trajectory-omniscient refused on the imported log");
+}
+
 // The behaviour-cloning corpus's path (rmtrain's phase B0, docs/rmtrain.md): the scripted agent
 // (Python, over the RMSTATE stream) against explore in a bo3 match through python/rm_driver.py, its decision log kept
 // (--rmlog-dir), then re-featurized by --replay --trajectory-out: μ-absent episodes, one per game,
@@ -477,8 +516,10 @@ namespace rmcheck {
 // the decision log's, the decision keys and seat tensors those of the run's dump featurized (the
 // omniscient ones and the targets too, present only when asked), μ a distribution with mass at the
 // reply, one episode per game with the footers the GAME_RESULT lines give (a conceded game, a match
-// conceded in sideboarding, a capped run), python/rmtraj.py reading what the C++ reader reads, and
-// a scripted match's decision log kept by python/rm_driver.py re-featurized (driver_part).
+// conceded in sideboarding, a capped run), the closed_decklist / imported / inferred_seats attrs (an
+// --imported closed-decklist game, its omniscient replay refused), python/rmtraj.py reading what the
+// C++ reader reads, and a scripted match's decision log kept by python/rm_driver.py re-featurized
+// (driver_part).
 void tier_traj(const Options &opt, Report &rep) {
     const double t0 = now_seconds();
     Featurization f;
@@ -519,6 +560,7 @@ void tier_traj(const Options &opt, Report &rep) {
     }
     if (live[1].size() > 1) for_python.emplace_back("bo3_g2", &live[1][1]);
     traj_python_part(opt, rep, "traj", f.spec, for_python, opt.out("traj"));
+    imported_refusal(opt, rep, games[4]);
     traj_plan_part(opt, rep);
     driver_part(opt, rep);
     traj_teacher_part(opt, rep);

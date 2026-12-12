@@ -162,11 +162,12 @@ def agent_side(name, options="argmax", teacher_seed=0):
 
 def eval_schedule(policy, opponent, out_dir, pairs=None, weights=None, fmt="bo3", knowledge="expert",
                   max_game_decisions=5000, version="eval", policy_options="argmax", opponent_options="argmax",
-                  purpose="eval", trajectory_dir=None, trajectory_seats=None, teacher_seed=0):
+                  purpose="eval", trajectory_dir=None, trajectory_seats=None, teacher_seed=0, closed=False):
     """The actor schedule (a dict) of `policy` (side a) against `opponent` (side b): two entries per
     deck pair (`pairs`, default every league pair; `weights` {"a-b" or (a, b): weight}), one per
     order (``both_orders``), ``swap: sides``. Decision logs under `out_dir`/rmlog; episodes only
-    with `trajectory_dir` (then `purpose` should be "train")."""
+    with `trajectory_dir` (then `purpose` should be "train"). `closed`: every match closed-decklist
+    (the defaults' ``closed_decklist``)."""
     pairs = list(pairs or league_pairs())
     weights = {parse_pair(k): float(v) for k, v in (weights or {}).items()}
     pa, ta = agent_side(policy, policy_options, teacher_seed)
@@ -190,10 +191,11 @@ def eval_schedule(policy, opponent, out_dir, pairs=None, weights=None, fmt="bo3"
     out = {"rmlog_dir": os.path.join(os.path.abspath(out_dir), "rmlog")}
     if trajectory_dir:
         out["trajectory_dir"] = os.path.abspath(trajectory_dir)
-    return {"version": version, "outputs": {purpose: out},
-            "defaults": {"format": fmt, "knowledge_a": knowledge, "knowledge_b": knowledge,
-                         "max_game_decisions": int(max_game_decisions)},
-            "entries": entries}
+    defaults = {"format": fmt, "knowledge_a": knowledge, "knowledge_b": knowledge,
+                "max_game_decisions": int(max_game_decisions)}
+    if closed:
+        defaults["closed_decklist"] = True
+    return {"version": version, "outputs": {purpose: out}, "defaults": defaults, "entries": entries}
 
 
 def both_orders(pairs, weights=None):

@@ -27,8 +27,8 @@
 //   --actor-matches N       stop after N matches (default: until stopped)
 // The command line's --deck-a/-b, --bo3, --agent-a/-b, --teacher-a/-b, --teacher-mix,
 // --teacher-timeout, --knowledge-a/-b, --max-game-decisions, --trajectory-seats,
-// --trajectory-omniscient, --no-auto-mana and --closed-decklist are defaults under every schedule
-// entry; options that fix one game (--seed, --game-seed, --replay, --play, --actions, --player,
+// --trajectory-omniscient, --closed-decklist and --no-auto-mana are defaults under every schedule
+// entry (an entry can override all but --no-auto-mana, which applies to every match); options that fix one game (--seed, --game-seed, --replay, --play, --actions, --player,
 // --decision-log, --log-decisions, --max-decisions, the zone presets, --life-a/-b, --hand-a/-b,
 // --library-a/-b), --trajectory-out (the schedule's outputs name the directories) and the frame
 // writers beside the agents' feed (--rmstate-dump, --selfcheck-*) are refused.

@@ -237,6 +237,7 @@ static void refuse_options() {
                 !sideboard_a_cards.empty() || !sideboard_b_cards.empty(),
             "the zone presets"},
         {life_a_override >= 0 || life_b_override >= 0, "--life-a / --life-b"},
+        {imported_seat >= 0, "--imported (a recorded game's mark)"},
         {!hand_a_cards.empty() || !hand_b_cards.empty() || !library_a_cards.empty() || !library_b_cards.empty(),
             "--hand-a/-b / --library-a/-b"}};
     for (const Refused &r : refused)
@@ -266,6 +267,7 @@ static agents::ScheduleEntry command_line_entry() {
     e.max_game_decisions = max_game_decisions >= 0 ? max_game_decisions : DEFAULT_MAX_GAME_DECISIONS;
     e.trajectory_seats = trajectory_seats_option;
     e.trajectory_omniscient = trajectory_omniscient;
+    e.closed_decklist = closed_decklist;
     return e;
 }
 
@@ -386,6 +388,7 @@ static void plan_match_globals(int64_t index) {
     knowledge_level_a = m.entry.knowledge[m.plan.side_of_seat[0]];
     knowledge_level_b = m.entry.knowledge[m.plan.side_of_seat[1]];
     max_game_decisions = m.entry.max_game_decisions;
+    closed_decklist = m.entry.closed_decklist;
     m.trajectory_dir = purpose_trajectory_dir(m);
     trajectory_out_dir = m.trajectory_dir;
     const std::string seats = seat_letters(m);
@@ -537,6 +540,7 @@ static void write_results_line(int winner, const char *end_reason) {
     add_num(o, "teacher_mix", m.entry.teacher_mix, 6);
     add_str(o, "knowledge_a", knowledge_name(knowledge_level_a));
     add_str(o, "knowledge_b", knowledge_name(knowledge_level_b));
+    add_raw(o, "closed_decklist", m.entry.closed_decklist ? "true" : "false");
     add_int(o, "game_seed", static_cast<int64_t>(m.game_seed));
     add_int(o, "engine_seed", m.engine_seed);
     add_str(o, "first", g.a_first ? "A" : "B");

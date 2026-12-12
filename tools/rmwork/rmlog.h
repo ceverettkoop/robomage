@@ -37,6 +37,8 @@ struct RmlogInfo {
         std::string random_script;     // the RANDOM_SCRIPT block's lines ("" when the log has none)
         // FLAGS names `token` ("bo3", "no-auto-mana").
         bool has_flag(const std::string &token) const;
+        // The value of FLAGS' `key=value` token ("A" for "imported=A"); "" when FLAGS has none.
+        std::string flag_value(const std::string &key) const;
 };
 
 // False with `err` when `text` is not an RMLOG v3 log: another first line, a missing header field,

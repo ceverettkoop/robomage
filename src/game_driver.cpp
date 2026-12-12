@@ -142,6 +142,11 @@ bool trace_events = false;
 // --closed-decklist: each seat's state-format frames carry only its own registered list
 // (docs/state_format.md decision 11). Recorded in the RMLOG header.
 bool closed_decklist = false;
+// --imported A|B: the game is a recorded human game whose named seat's hidden information was
+// recorded and whose other seat's was inferred by the converter (0 = A, 1 = B; -1 = not imported).
+// Changes no play and no frame; recorded in the RMLOG header, written into every trajectory episode,
+// and it refuses --trajectory-omniscient (agents/trajectory.h) and --actor.
+int imported_seat = -1;
 // --rmstate-dump FILE: every viewer's state-format frames are written to FILE at each decision
 // (state_format/dump.h); empty = off.
 std::string rmstate_dump_path;

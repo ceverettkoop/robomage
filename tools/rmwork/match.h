@@ -245,6 +245,12 @@ class Match {
         bool finished = false;              // a live match's terminal frame has arrived
 
         bool bo3() const { return log.has_flag("bo3"); }
+        // An imported game's (the log's FLAGS imported=A|B, docs/game_running.md) seat whose hidden
+        // information the converter inferred: the seat other than the one named; -1 when not imported.
+        int inferred_seat() const;
+        // Whether `view` shows the inferred seat's hidden cards, partly invented: the omniscient view
+        // and the inferred seat's own of an imported game.
+        bool view_inferred(int view) const;
         // The match ended with terminal frames (frame index decisions.size()); a stopped run has none.
         bool has_terminal() const { return terminal[VIEW_OMNI].valid(); }
         const agents::SeatStream &stream(int view) const { return *streams_[static_cast<size_t>(view)]; }

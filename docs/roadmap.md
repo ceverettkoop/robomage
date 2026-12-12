@@ -234,9 +234,8 @@ engine re-executes (`docs/workbench.md` §5), so a game opens only if the engine
 2. **An optional mill asks** (S, engine): `DB$ Mill | Optional$ True` (a Moloid token's trigger)
    mills without asking; CR 603.5 has the player choose as it resolves. `effect_mill.cpp` does not
    read `optional_choice`, and `--parse-report` does not flag it. One sample game stops there.
-3. **Replay's mark** (S): an imported log's header says so (a `FLAGS` word) and names its decks
-   (they are `temp/mtgo_<id>_a` / `_b` now); Replay shows the omniscient and the opponent's views as
-   partly invented (the opponent's unseen cards are filler).
+3. **Deck names** (S): an imported log names its decks `temp/mtgo_<id>_a` / `_b`. (The mark,
+   `--imported`, is built: `docs/game_running.md`, `docs/workbench.md` §5.)
 4. **Bo3 and sideboarding** (M): a match's games as one RMLOG: who plays first in games 2 and 3 as
    MTGO recorded it, each game's deck used as the sideboarding decisions' answer.
 5. **Random picks** (S): a third scripted outcome kind beside the shuffle and the random order, for a

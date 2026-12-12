@@ -40,6 +40,7 @@
 //   max_game_decisions     >= 0: the per-game decision cap (--max-game-decisions)
 //   trajectory_seats       A | B | AB (default AB): the recorded sides
 //   trajectory_omniscient  bool
+//   closed_decklist        bool: --closed-decklist for the match (default the command line's)
 //   rmlog_dir, trajectory_dir  override the purpose's outputs (trajectory_dir null: no episodes)
 //   sb_explore             optional: structured sideboard exploration (agents/sb_explore.h) of the
 //                          seats whose agent is the learned policy (nn:), an object:
@@ -100,6 +101,7 @@ struct ScheduleEntry {
         int64_t max_game_decisions = -1;
         std::string trajectory_seats = "AB";
         bool trajectory_omniscient = false;
+        bool closed_decklist = false;
         PurposeOutputs outputs;  // the entry's own rmlog_dir / trajectory_dir
         SbExploreSpec sb_explore;
 };

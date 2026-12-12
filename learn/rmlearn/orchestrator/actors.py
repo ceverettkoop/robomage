@@ -305,7 +305,9 @@ def draw_finding(line, source, results_file=None, base=None):
 
 
 class Counters:
-    """Games and decisions per schedule version, plus rates over a sliding window."""
+    """Games and decisions per schedule version (those played closed-decklist apart:
+    ``closed_games``, ``closed_decisions``, from the results lines' ``closed_decklist``), plus rates
+    over a sliding window."""
 
     def __init__(self, state=None):
         state = state or {}
@@ -319,6 +321,9 @@ class Counters:
         d = int(line.get("decisions", 0))
         c["games"] += 1
         c["decisions"] += d
+        if line.get("closed_decklist"):
+            c["closed_games"] = c.get("closed_games", 0) + 1
+            c["closed_decisions"] = c.get("closed_decisions", 0) + d
         self.total["games"] += 1
         self.total["decisions"] += d
         self.total["caps"] += line.get("end_reason") == "cap"

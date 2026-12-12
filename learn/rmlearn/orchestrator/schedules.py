@@ -1,7 +1,8 @@
 """The actor schedules of the phases (docs/actor.md §2; docs/rmtrain.md §6): the teacher corpus (B0),
 DAgger rounds (B2) and R-NaD self-play (B4, B5). Each is a dict the orchestrator writes whole to the
 run's ``schedule.json``; its ``version`` names the phase (and round), and the actors' results lines
-carry it, so the orchestrator counts each phase's games from them."""
+carry it, so the orchestrator counts each phase's games from them. Every builder's entries go through
+``closed_split``: share league.closed_frac of each entry's weight is played closed-decklist."""
 
 import itertools
 import os
@@ -51,6 +52,25 @@ def _defaults(cfg, omniscient):
             "max_game_decisions": lg["max_game_decisions"], "trajectory_omniscient": bool(omniscient)}
 
 
+def closed_split(entries, frac):
+    """`entries` with share `frac` of each one's weight played closed-decklist (docs/actor.md
+    ``closed_decklist``): an open copy at weight × (1 − frac) and a closed copy ``<id>:closed`` at
+    weight × frac. At frac 0 `entries` itself (no closed copy, no key added), at frac 1 only the
+    closed copies."""
+    if frac <= 0:
+        return entries
+    out = []
+    for e in entries:
+        if frac < 1:
+            out.append(dict(e, weight=e["weight"] * (1 - frac)))
+        out.append(dict(e, id=e["id"] + ":closed", weight=e["weight"] * frac, closed_decklist=True))
+    return out
+
+
+def _train(cfg, entries):
+    return closed_split(entries, cfg["league"]["closed_frac"])
+
+
 def _outputs(run, phase, episodes=True):
     out = {"rmlog_dir": run.rmlog_dir(phase)}
     out["trajectory_dir"] = run.episode_dir(phase) if episodes else None
@@ -87,7 +107,7 @@ def b0(run, cfg):
                                 "deck_b": deck(y), "swap": "sides", "agent_a": "first", "agent_b": "explore",
                                 "teacher_a": t, "teacher_mix": 1, "trajectory_seats": "A"})
     return {"version": "b0", "outputs": {"train": _outputs(run, "b0")},
-            "defaults": _defaults(cfg, cfg["league"]["omniscient"]), "entries": entries}
+            "defaults": _defaults(cfg, cfg["league"]["omniscient"]), "entries": _train(cfg, entries)}
 
 
 def dagger(run, cfg, round_no, mix):
@@ -107,7 +127,7 @@ def dagger(run, cfg, round_no, mix):
             e["teacher_mix"] = float(mix)
         entries.append(e)
     return {"version": "b2-r%d" % round_no, "outputs": {"train": _outputs(run, "dagger")},
-            "defaults": _defaults(cfg, cfg["league"]["omniscient"]), "entries": entries}
+            "defaults": _defaults(cfg, cfg["league"]["omniscient"]), "entries": _train(cfg, entries)}
 
 
 def selfplay(run, cfg, version, sb=None):
@@ -129,4 +149,4 @@ def selfplay(run, cfg, version, sb=None):
             e["sb_explore"] = sx
         entries.append(e)
     return {"version": version, "outputs": {"train": _outputs(run, "selfplay")},
-            "defaults": _defaults(cfg, cfg["model"]["omniscient_critic"]), "entries": entries}
+            "defaults": _defaults(cfg, cfg["model"]["omniscient_critic"]), "entries": _train(cfg, entries)}

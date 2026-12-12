@@ -54,6 +54,7 @@ static void read_random_script_file(const char *path);
 static const RemovedOption *find_removed_option(const std::string &name);
 static bool is_seat_a(const char *value);
 static int knowledge_level_value(const char *value);
+static int imported_seat_value(const char *value);
 static long non_negative_value(const char *flag, const char *value);
 static const CliOption *find_option(const std::string &name);
 static const CliOption *find_header_option(const std::string &key);
@@ -121,6 +122,12 @@ static const CliOption OPTIONS[] = {
     {"--closed-decklist", nullptr, false, true, [](const char *) { closed_decklist = true; },
         [](DecisionLogHeader &h, const std::string &k) {
             if (closed_decklist) h.add_flag(k);
+        }},
+    // A recorded game's mark: the seat whose hidden information was recorded (FLAGS token
+    // imported=A / imported=B); the other seat's was inferred.
+    {"--imported", nullptr, true, true, [](const char *v) { imported_seat = imported_seat_value(v); },
+        [](DecisionLogHeader &h, const std::string &k) {
+            if (imported_seat >= 0) h.add_flag(k, imported_seat == 0 ? "A" : "B");
         }},
     // Stop the run at the first decision past N (end_run_at_decision_cap), so a capped log replays
     // to the same point.
@@ -396,6 +403,14 @@ static void read_random_script_file(const char *path) {
 // Seat argument of --player / --log-viewer: "A" or "a" is Player A, anything else Player B.
 static bool is_seat_a(const char *value) {
     return std::strcmp(value, "A") == 0 || std::strcmp(value, "a") == 0;
+}
+
+// The value of --imported: the seat index of A or B (either case); anything else is fatal.
+static int imported_seat_value(const char *value) {
+    if (std::strcmp(value, "A") == 0 || std::strcmp(value, "a") == 0) return 0;
+    if (std::strcmp(value, "B") == 0 || std::strcmp(value, "b") == 0) return 1;
+    fatal_error("--imported: expected A or B (the seat whose hidden information was recorded), got '" +
+                std::string(value) + "'");
 }
 
 // The value of --knowledge-a / --knowledge-b: off (0) or expert (1); expert+belief is a removed

@@ -27,9 +27,15 @@ for f in LOGS/*.rmlog; do ./release/robomage --replay "$f" --trajectory-out EPIS
 |---|---|
 | `--trajectory-out DIR` | write every game's episode into DIR (created). Play is unchanged |
 | `--trajectory-seats A\|B\|AB` | the seats whose decisions are recorded (default `AB`) |
-| `--trajectory-omniscient` | each decision also carries the omniscient frame's featurization and the learner targets (§3.4) |
+| `--trajectory-omniscient` | each decision also carries the omniscient frame's featurization and the learner targets (§3.4); refused for an imported game (below) |
 
 The options are output only: not recorded in the decision log, honored under `--replay`.
+
+- **Imported games.** A game marked `--imported A|B` (a recorded human game whose other seat's
+  hidden cards were inferred, `docs/game_running.md`), live or the `--replay` of its log, refuses
+  `--trajectory-omniscient` before any episode is written (fatal: the omniscient frame and the
+  learner targets would hold invented cards). Its episodes record both seats as asked, marked
+  `imported` 1 with the inferred seat in `inferred_seats` (§3.1).
 
 - **The decision log is always kept.** Outside `--replay`, `--trajectory-out` turns decision
   logging on: `--decision-log FILE` when given, else `DIR/s<engine seed>.rmlog`. Under bo3 one log
@@ -183,6 +189,9 @@ In this order; integers unless marked as strings.
 | `agent_a`, `agent_b` (string) | each seat's decider: its agent spec, `play+<agent>` / `actions+<agent>` under a script, `human`, `stream` (the RMSTATE stream: an external agent), `replay` |
 | `knowledge_a`, `knowledge_b` (string) | each seat's knowledge level (`off`, `expert`) |
 | `seats` (string) | the recorded seats: `A`, `B` or `AB` |
+| `closed_decklist` | 1 when the game was played under `--closed-decklist` (each seat's frames carry only its own decklist), else 0 |
+| `imported` | 1 for an `--imported` game (a recorded human game), else 0 |
+| `inferred_seats` (string) | the seat whose hidden information was inferred (`A` or `B`, the one `--imported` does not name); empty when not imported |
 | `policy_versions_a`, `policy_versions_b` (string) | the distinct policy versions of the seat's steps with μ, ascending, comma-separated |
 | `rmlog` (string) | the decision log, as the engine was given it (relative to its working directory, `bin/`, unless absolute) |
 | `result_a`, `result_b` | +1 / −1 / 0 (§2) |
@@ -265,6 +274,8 @@ rule of `docs/featurizer.md` §3.5).
 ## 4. Readers
 
 Every reader accepts versions 3 and 4 (a version 3 step reads as `plan_step` 0, `plan_card` −1).
+The attrs are read by name, so an episode without `closed_decklist`, `imported` or
+`inferred_seats` (written before they were) reads as 0, 0 and empty.
 
 - C++: `featurize::read_episode` (`src/featurize/episode.h`) expands every step into
   `featurize::Tensors` (and the omniscient tensors and `Targets`).
