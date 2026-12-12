@@ -90,6 +90,18 @@ bool RmlogInfo::has_flag(const std::string &token) const {
     return false;
 }
 
+std::string RmlogInfo::flag_value(const std::string &key) const {
+    size_t start = 0;
+    while (start <= flags.size()) {
+        size_t sp = flags.find(' ', start);
+        if (sp == std::string::npos) sp = flags.size();
+        const std::string t = flags.substr(start, sp - start);
+        if (t.compare(0, key.size() + 1, key + "=") == 0) return t.substr(key.size() + 1);
+        start = sp + 1;
+    }
+    return "";
+}
+
 bool parse_rmlog(const std::string &text, RmlogInfo *out, std::string *err) {
     *out = RmlogInfo();
     const std::vector<std::string> lines = split_lines(text);

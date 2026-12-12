@@ -32,7 +32,8 @@ The command line's `--deck-a/-b`, `--bo3`, `--agent-a/-b`, `--teacher-a/-b`, `--
 `--trajectory-omniscient`, `--closed-decklist` and `--no-auto-mana` are defaults under every entry;
 an entry or the schedule's `defaults` can override all but the last, which applies to every match.
 Refused under `--actor`: what fixes one game (`--seed`, `--game-seed`, `--replay`, `--play`,
-`--actions`, `--player`, the zone presets, `--life-a/-b`, `--hand-a/-b`, `--library-a/-b`), the
+`--actions`, `--player`, the zone presets, `--life-a/-b`, `--hand-a/-b`, `--library-a/-b`), `--imported`
+(a recorded game's mark, `docs/game_running.md`), the
 outputs the schedule decides (`--decision-log`, `--log-decisions`, `--trajectory-out`),
 `--max-decisions` (it ends the process; use `--max-game-decisions`) and other frame writers
 (`--rmstate-dump`, `--selfcheck-*`). `--narrative` and `--trace-decisions` work (output only).

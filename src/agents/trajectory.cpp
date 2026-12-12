@@ -77,6 +77,7 @@ static void omniscient_decision(const rmstate::DecodedFrame &seat_frame, const s
 static void load_omniscient_inputs();
 static const char *knowledge_name(Zone::Ownership seat);
 static std::string versions_text(const std::set<uint64_t> &versions);
+static std::string inferred_seat_name();
 static void write_episode(featurize::EndReason reason, int result_a);
 
 // The decision log's name when --decision-log names none.
@@ -120,6 +121,9 @@ void trajectory_configure_decision_log(unsigned int engine_seed) {
 
 void trajectory_install(unsigned int engine_seed, const std::string agent_specs[2]) {
     traj = nullptr;
+    if (trajectory_omniscient && imported_seat >= 0)
+        fatal_error(std::string("--trajectory-omniscient cannot be used on an --imported game: its omniscient frame ") +
+                    "holds seat " + inferred_seat_name() + "'s inferred (partly invented) hidden cards");
     if (!trajectory_enabled()) {
         if (trajectory_omniscient || trajectory_seats_option != "AB")
             fatal_error("--trajectory-seats and --trajectory-omniscient need --trajectory-out DIR");
@@ -322,6 +326,11 @@ static std::string versions_text(const std::set<uint64_t> &versions) {
     return out;
 }
 
+// The seat whose hidden information an --imported game inferred ("" when not imported).
+static std::string inferred_seat_name() {
+    return imported_seat < 0 ? "" : imported_seat == 0 ? "B" : "A";
+}
+
 // Writes the open episode as DIR/<stem>.g<n>.rmtraj and closes it.
 static void write_episode(featurize::EndReason reason, int result_a) {
     std::unique_ptr<OpenEpisode> ep = std::move(traj->episode);
@@ -355,6 +364,9 @@ static void write_episode(featurize::EndReason reason, int result_a) {
     add_s("knowledge_a", knowledge_name(Zone::PLAYER_A));
     add_s("knowledge_b", knowledge_name(Zone::PLAYER_B));
     add_s("seats", std::string(traj->record[0] ? "A" : "") + (traj->record[1] ? "B" : ""));
+    add_i("closed_decklist", closed_decklist ? 1 : 0);
+    add_i("imported", imported_seat >= 0 ? 1 : 0);
+    add_s("inferred_seats", inferred_seat_name());
     add_s("policy_versions_a", versions_text(ep->versions[0]));
     add_s("policy_versions_b", versions_text(ep->versions[1]));
     add_s("rmlog", replay_mode ? replay_file_path : InputLogger::instance().log_file_name());

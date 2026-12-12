@@ -139,6 +139,11 @@ void cli_print_help(const char* program, const char* version) {
     printf("  --closed-decklist   Each seat's state-format frames carry only its own\n");
     printf("                      registered decklist (default: both lists are open);\n");
     printf("                      name-a-card then offers every vocab card\n");
+    printf("  --imported <A|B>    Mark the game as a recorded (imported) game: that seat's\n");
+    printf("                      hidden information was recorded, the other seat's inferred.\n");
+    printf("                      Changes no play or frame; recorded in the decision log and\n");
+    printf("                      every trajectory episode; refuses --trajectory-omniscient\n");
+    printf("                      and --actor\n");
     printf("\nInput and output:\n");
     printf("  (no option)         Hotseat: every seat without an in-process agent is a human\n");
     printf("                      seat at the terminal (the C++ CLI), each decision shown from\n");
@@ -242,7 +247,8 @@ void cli_print_help(const char* program, const char* version) {
     printf("                      unchanged\n");
     printf("  --trajectory-seats A|B|AB  The seats whose decisions are recorded (default AB)\n");
     printf("  --trajectory-omniscient  Each decision also carries the omniscient frame's\n");
-    printf("                      featurization and the learner targets\n");
+    printf("                      featurization and the learner targets (refused for an\n");
+    printf("                      --imported game: its omniscient frame holds inferred cards)\n");
     printf("  --teacher-a <command> / --teacher-b <command>\n");
     printf("                      Stream that seat's RMSTATE frames (the --machine protocol's\n");
     printf("                      bytes) to <command> (/bin/sh -c) and read one integer line per\n");

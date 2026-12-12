@@ -385,6 +385,9 @@ class App {
         void show_tool(Tool t);
         void draw_game_combo();
         void draw_replay_nav();
+        // An imported game's mark beside the viewer (Match::view_inferred): which seat is inferred,
+        // and when the view shows its partly invented cards.
+        void draw_imported_mark();
         // A background task's phase, a progress bar (fraction -1: unknown) and Cancel, ending at
         // `right_edge`; true when Cancel was pressed.
         bool draw_progress(const std::string &phase, double fraction, float right_edge);

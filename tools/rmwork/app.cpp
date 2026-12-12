@@ -1043,7 +1043,10 @@ std::string App::status_mode_text() const {
         return std::string("Play \xC2\xB7 you are ") + (c.seat == 0 ? "A" : "B") + " \xC2\xB7 vs " +
                opponent_key(c.opponent);
     }
-    return std::string("Replay · view ") + view_name(replay_.view());
+    const Match *m = replay_.match();
+    const int inferred = m ? m->inferred_seat() : -1;
+    return std::string("Replay · view ") + view_name(replay_.view()) +
+           (inferred < 0 ? "" : std::string(" · imported, seat ") + (inferred == VIEW_A ? "A" : "B") + " inferred");
 }
 
 void App::set_mode(Mode m) {
@@ -1558,14 +1561,41 @@ void App::draw_replay_nav() {
     ImGui::AlignTextToFramePadding();
     ImGui::TextDisabled("View");
     ImGui::SameLine(0, 6);
-    const Segment views[] = {{"A", false, Icon::LOGO, "Seat A's frames and its own log"},
-        {"B", false, Icon::LOGO, "Seat B's frames and its own log"},
-        {"Omni", false, Icon::LOGO, "The omniscient frames and the narrative"}};
+    const Match *m = replay_.match();
+    const char *inferred_tip = " (imported game: this seat's hidden cards are inferred, partly invented)";
+    const std::string tips[] = {
+        std::string("Seat A's frames and its own log") + (m && m->view_inferred(VIEW_A) ? inferred_tip : ""),
+        std::string("Seat B's frames and its own log") + (m && m->view_inferred(VIEW_B) ? inferred_tip : ""),
+        std::string("The omniscient frames and the narrative") +
+            (m && m->view_inferred(VIEW_OMNI) ? " (imported game: the inferred seat's hidden cards are partly invented)"
+                                              : "")};
+    const Segment views[] = {{"A", false, Icon::LOGO, tips[0].c_str()}, {"B", false, Icon::LOGO, tips[1].c_str()},
+        {"Omni", false, Icon::LOGO, tips[2].c_str()}};
     int view = replay_.view();
     if (segmented("##view", views, 3, &view)) {
         replay_.set_view(view);
         status(std::string("View: ") + view_name(view));
     }
+    draw_imported_mark();
+}
+
+void App::draw_imported_mark() {
+    const Match *m = replay_.match();
+    const int inferred = m ? m->inferred_seat() : -1;
+    if (inferred < 0) return;
+    const char seat = inferred == VIEW_A ? 'A' : 'B';
+    const bool invented = m->view_inferred(replay_.view());
+    const std::string text = invented ? std::string("IMPORTED \xC2\xB7 this view is partly invented (seat ") + seat +
+                                            "'s hidden cards are inferred)"
+                                      : std::string("IMPORTED \xC2\xB7 seat ") + seat + "'s hidden cards are inferred";
+    ImGui::SameLine(0, 10);
+    ImGui::AlignTextToFramePadding();
+    ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(invented ? tok().BAD : tok().DIM), "%s", text.c_str());
+    ImGui::SetItemTooltip(
+        "A recorded game (the log's FLAGS imported=%c): seat %c's hidden information was recorded, "
+        "seat %c's (its hand and library) was inferred by the converter. The omniscient view and "
+        "seat %c's own show those inferred cards.",
+        seat == 'A' ? 'B' : 'A', seat == 'A' ? 'B' : 'A', seat, seat);
 }
 
 bool App::draw_progress(const std::string &phase, double fraction, float right_edge) {

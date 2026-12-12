@@ -461,6 +461,16 @@ int Match::find_decision(int game, bool sideboarding, int64_t decision) const {
     return it == by_key_.end() ? -1 : it->second;
 }
 
+int Match::inferred_seat() const {
+    const std::string recorded = log.flag_value("imported");
+    return recorded == "A" ? VIEW_B : recorded == "B" ? VIEW_A : -1;
+}
+
+bool Match::view_inferred(int view) const {
+    const int inferred = inferred_seat();
+    return inferred >= 0 && (view == VIEW_OMNI || view == inferred);
+}
+
 std::string Match::title() const {
     return log.deck_a + " vs " + log.deck_b;
 }

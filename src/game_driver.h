@@ -56,6 +56,7 @@ extern bool trace_visibility;
 extern bool trace_handles;
 extern bool trace_events;
 extern bool closed_decklist;
+extern int imported_seat;
 extern std::string rmstate_dump_path;
 extern bool rmstate_card_scripts;
 extern bool state_dump_json;

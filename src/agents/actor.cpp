@@ -237,6 +237,7 @@ static void refuse_options() {
                 !sideboard_a_cards.empty() || !sideboard_b_cards.empty(),
             "the zone presets"},
         {life_a_override >= 0 || life_b_override >= 0, "--life-a / --life-b"},
+        {imported_seat >= 0, "--imported (a recorded game's mark)"},
         {!hand_a_cards.empty() || !hand_b_cards.empty() || !library_a_cards.empty() || !library_b_cards.empty(),
             "--hand-a/-b / --library-a/-b"}};
     for (const Refused &r : refused)

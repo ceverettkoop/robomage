@@ -201,6 +201,13 @@ index).
 **Navigation.** The toolbar: first, previous, play / pause, next, last, next swing; the viewer toggle
 A / B / Omni; in a best of three the list of games and sideboarding phases.
 
+**Imported games.** A log whose `FLAGS` has `imported=A|B` (a recorded human game,
+`docs/game_running.md`) is marked beside the viewer toggle: "IMPORTED · seat X's hidden cards are
+inferred" (secondary text), and on the views that show those cards, the omniscient one and the
+inferred seat's own, "IMPORTED · this view is partly invented" in the error colour; the toggle's
+tooltips and the status bar's mode field ("imported, seat X inferred") say so too
+(`Match::inferred_seat`, `Match::view_inferred`).
+
 **Re-evaluation.** Analysis → Re-evaluate… chooses served policies (Settings → Models' numeric ids)
 and seats. Each policy evaluates each seat's decisions in that seat's own frame (`featurize_seat`,
 never the omniscient frame) through `rmserve`, on the Replay evaluator's thread. The results join the
