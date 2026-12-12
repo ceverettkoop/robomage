@@ -61,6 +61,7 @@ static bool match_attacks(const TriggerEvent &fired);
 static bool match_combat_damage(const TriggerEvent &fired);
 static void bind_triggered_card(Ability &ab, const ObjectRef &card);
 static void capture_triggered_card(Ability &ab, const Event &ev);
+static void bind_combat_damage(Ability &ab, size_t amount, const ObjectRef &damaged);
 static void capture_combat_damage(Ability &ab, const Event &ev);
 static void capture_attacks(Ability &ab, const Event &ev);
 static void capture_becomes_target(Ability &ab, const Event &ev);
@@ -93,6 +94,7 @@ static void bind_damage_done(const TriggerMode &mode, const TriggerLine &t, Abil
     if (t.combat_damage_only) {
         ability.trigger_on = mode.event;
         ability.trigger_only_self = true;  // ValidSource$ Card.Self
+        ability.trigger_damaged_opponent = t.target_opponent;
     }
 }
 
@@ -105,6 +107,7 @@ static void bind_damage_all(const TriggerMode &mode, const TriggerLine &t, Abili
     if (t.combat_damage_only) {
         ability.trigger_on = mode.event;
         ability.trigger_damage_source_youctrl = t.source_creature_youctrl;
+        ability.trigger_damaged_opponent = t.target_opponent;
         ability.trigger_batch_zone_all = true;
     }
 }
@@ -500,8 +503,13 @@ static bool match_attacks(const TriggerEvent &fired) {
 }
 
 // COMBAT_DAMAGE_TO_PLAYER: ValidSource$ Creature.YouCtrl (Forth Eorlingas!), the damaging creature
-// controlled by the trigger's controller.
+// controlled by the trigger's controller; ValidTarget$ Opponent (Questing Beast), the damaged player
+// an opponent of the trigger's controller.
 static bool match_combat_damage(const TriggerEvent &fired) {
+    if (fired.ab.trigger_damaged_opponent &&
+        (!fired.ev.HasParam(Params::PLAYER) ||
+         fired.ev.GetParam<Entity>(Params::PLAYER) == get_player_entity(fired.controller)))
+        return false;
     if (!fired.ab.trigger_damage_source_youctrl) return true;
     return fired.ev.HasParam(Params::ENTITY) &&
            source_controller(fired.ev.GetParam<Entity>(Params::ENTITY)) == fired.controller;
@@ -519,9 +527,21 @@ static void capture_triggered_card(Ability &ab, const Event &ev) {
     if (ev.HasParam(Params::ENTITY)) bind_triggered_card(ab, ObjectRef::of(ev.GetParam<Entity>(Params::ENTITY)));
 }
 
-// For combat damage triggers, capture the damage amount.
+// The damage `amount` and the player `damaged` it was dealt to onto the ability and everything that
+// resolves as part of it.
+static void bind_combat_damage(Ability &ab, size_t amount, const ObjectRef &damaged) {
+    ab.trigger_damage_amount = amount;
+    ab.triggered_target = damaged;
+    for (Ability &sub : ab.subabilities) bind_combat_damage(sub, amount, damaged);
+    for (Ability &mode : ab.charm_choices) bind_combat_damage(mode, amount, damaged);
+}
+
+// For combat damage triggers, capture the damage amount and the damaged player (TriggeredTarget).
 static void capture_combat_damage(Ability &ab, const Event &ev) {
-    if (ev.HasParam(Params::AMOUNT)) ab.trigger_damage_amount = ev.GetParam<uint32_t>(Params::AMOUNT);
+    const size_t amount = ev.HasParam(Params::AMOUNT) ? ev.GetParam<uint32_t>(Params::AMOUNT) : 0;
+    const ObjectRef damaged =
+        ev.HasParam(Params::PLAYER) ? ObjectRef::of(ev.GetParam<Entity>(Params::PLAYER)) : ObjectRef();
+    bind_combat_damage(ab, amount, damaged);
 }
 
 // Defined$ TriggeredDefendingPlayer — bind the defending player of the attack (Goblin Guide's Dig
@@ -558,9 +578,9 @@ static const TriggerMode kTriggerModes[] = {
     {"SpellCast", Events::SPELL_CAST, bind_spell_cast, "ValidCard ValidActivatingPlayer ValidSA ActivatorThisTurnCast",
         card_read_spell_cast, nullptr, nullptr, match_spell_cast, capture_triggered_card},
     {"DamageDone", Events::COMBAT_DAMAGE_TO_PLAYER, bind_damage_done, "ValidSource ValidTarget CombatDamage", nullptr,
-        source_read_self, "Player", match_combat_damage, capture_combat_damage},
+        source_read_self, "Player Opponent", match_combat_damage, capture_combat_damage},
     {"DamageAll", Events::COMBAT_DAMAGE_TO_PLAYER, bind_damage_all, "ValidSource ValidTarget CombatDamage", nullptr,
-        source_read_your_creature, "Player", match_combat_damage, capture_combat_damage},
+        source_read_your_creature, "Player Opponent", match_combat_damage, capture_combat_damage},
     {"Drawn", Events::PLAYER_DREW_CARD, bind_drawn, "ValidCard FirstCardInDrawStep Number", card_read_drawn, nullptr,
         nullptr, match_drawn},
     {"LandPlayed", Events::LAND_PLAYED, bind_land_played, "ValidCard Origin", card_read_move, nullptr, nullptr,

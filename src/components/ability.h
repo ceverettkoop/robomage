@@ -473,6 +473,9 @@ struct AbilityDef {
     // creature (the event's ENTITY) is controlled by this ability's controller. Used by floating
     // triggers (no source permanent), so it cannot rely on trigger_only_self/source scans.
     bool trigger_damage_source_youctrl = false;   // ValidSource$ Creature.YouCtrl on a DamageAll combat-damage trigger
+    // ValidTarget$ Opponent on a combat-damage trigger (Questing Beast): the damaged player (the
+    // COMBAT_DAMAGE_TO_PLAYER event's PLAYER) must be an opponent of this ability's controller.
+    bool trigger_damaged_opponent = false;
 
     // Mode$ Attacks | ValidCard$ Creature.OppCtrl (Tamiyo, Seasoned Scholar's +2 hosted trigger):
     // the attacking creature (CREATURE_ATTACKED's ENTITY) must be controlled by an opponent of
@@ -920,6 +923,11 @@ struct Ability {
 
     // Combat damage trigger (Barrowgoyf): damage amount stored at trigger fire time
     size_t trigger_damage_amount = 0;
+
+    // The object or player a combat-damage trigger's damage was dealt to (Defined$ TriggeredTarget,
+    // a filter's ControlledBy TriggeredTarget: Questing Beast's "target planeswalker that player
+    // controls"), as its row captured it from the event. Empty when no row took one.
+    ObjectRef triggered_target;
 
     // Leaves-the-battlefield ability that operates on the cards its source had exiled
     // (Skyclave Apparition's TrigToken): the trigger-firing code snapshots the source's

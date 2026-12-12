@@ -1,0 +1,38 @@
+{
+  "name": "cr702_10b_questing_beast_haste_and_deathtouch",
+  "why": "CR 702.10b, 702.2b: Questing Beast attacks the turn it is cast (haste), and its 4 damage destroys the 15/15 Emrakul that blocks it (deathtouch).",
+  "hand_a": [
+    "Questing Beast"
+  ],
+  "library_a": [
+    "Forest"
+  ],
+  "battlefield_a": [
+    "Forest",
+    "Forest",
+    "Forest",
+    "Forest"
+  ],
+  "library_b": [
+    "Forest"
+  ],
+  "battlefield_b": [
+    "Emrakul the Aeons Torn"
+  ],
+  "play": [
+    "A:keep",
+    "B:keep",
+    "A:cast:Questing Beast",
+    "A:attack:Questing Beast",
+    "A:attack:done",
+    "B:block:Emrakul",
+    "B:block:done"
+  ],
+  "max_decisions": 12,
+  "expect": [
+    "Player A casts Questing Beast",
+    "Questing Beast attacking Player B",
+    "Questing Beast deals 4 damage to Emrakul",
+    "Emrakul, the Aeons Torn is destroyed"
+  ]
+}

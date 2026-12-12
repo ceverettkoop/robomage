@@ -1,0 +1,27 @@
+{
+  "name": "cr603_3d_questing_beast_trigger_without_an_opposing_planeswalker",
+  "why": "CR 603.3d: with no planeswalker controlled by the damaged opponent, Questing Beast's trigger has no legal target and is removed; A's own Teferi is no target and keeps its loyalty.",
+  "library_a": [
+    "Forest"
+  ],
+  "battlefield_a": [
+    "Questing Beast",
+    "Teferi Time Raveler"
+  ],
+  "library_b": [
+    "Forest"
+  ],
+  "play": [
+    "A:keep",
+    "B:keep",
+    "A:attack:Questing Beast",
+    "A:attack:done"
+  ],
+  "max_decisions": 8,
+  "expect": [
+    "Questing Beast deals 4 damage to Player B"
+  ],
+  "expect_not": [
+    "damage to Teferi"
+  ]
+}

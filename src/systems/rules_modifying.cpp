@@ -116,11 +116,16 @@ bool activation_prohibited(Entity source) {
     return false;
 }
 
-bool damage_cant_be_prevented(bool is_combat) {
+bool damage_cant_be_prevented(Entity source, bool is_combat) {
     for (const auto &as : g_active_statics) {
         if (as.suppressed || !as.condition_met) continue;
         const StaticAbility &sa = *as.sa();
-        if (sa.category == "CantPreventDamage" && (is_combat || !sa.cant_prevent_combat_only)) return true;
+        if (sa.category != "CantPreventDamage" || (!is_combat && sa.cant_prevent_combat_only)) continue;
+        if (sa.cant_prevent_source.empty()) return true;
+        MatchCtx ctx;
+        ctx.controller = as.controller;  // "you" of the ValidSource$ filter (Creature.YouCtrl)
+        ctx.source = as.entity;
+        if (source != 0 && object_matches_filter(source, sa.cant_prevent_source, ctx)) return true;
     }
     return false;
 }
@@ -337,10 +342,14 @@ static bool block_static_prohibits(Entity blocker, Entity attacker) {
         if (as.suppressed || !as.condition_met) continue;
         const StaticAbility &sa = *as.sa();
         if (sa.cant_block && static_reaches(as, blocker, StaticRead::LIVE)) return true;
-        if (sa.category != "CantBlockBy") continue;
+        if (sa.category != "CantBlockBy" && sa.category != "CantBlock") continue;
         MatchCtx ctx;
         ctx.controller = as.controller;
         ctx.source = as.entity;
+        if (sa.category == "CantBlock") {
+            if (permanent_matches_filter(blocker, sa.cant_block_filter, ctx)) return true;
+            continue;
+        }
         if (permanent_matches_filter(attacker, sa.cant_block_attacker, ctx) &&
             (sa.cant_block_blocker.empty() || permanent_matches_filter(blocker, sa.cant_block_blocker, ctx)))
             return true;

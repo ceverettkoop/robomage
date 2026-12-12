@@ -30,6 +30,7 @@ struct TriggerLine {
     bool source_opp_ctrl = false;     // ValidSource$ ...OppCtrl
     bool source_creature_youctrl = false;  // ValidSource$ Creature.YouCtrl
     bool target_self = false;         // ValidTarget$ Card.Self
+    bool target_opponent = false;     // ValidTarget$ Opponent
     bool is_static = false;           // Static$ True
     bool attacking_player_is_you = false;
     bool exclude_first_draw_step = false;
@@ -73,7 +74,8 @@ struct TriggerMode {
     // Does its reader honour ValidCard$ `value`? `floating`: the trigger sits on an Effect. nullptr
     // when it reads none.
     bool (*card_read)(const std::string &value, bool floating);
-    // Does its reader honour ValidSource$ `value`, and the one ValidTarget$ it reads.
+    // Does its reader honour ValidSource$ `value`, and the ValidTarget$ values it reads (space
+    // separated).
     bool (*source_read)(const std::string &value);
     const char *valid_target;
     // Its filters on one event of its event type, past the gates every mode shares

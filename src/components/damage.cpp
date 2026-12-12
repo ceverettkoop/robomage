@@ -72,7 +72,7 @@ static std::string recipient_name(Entity recipient) {
 
 // True (and logged) when a prevention effect stops all of this damage (CR 615, 702.16e).
 static bool damage_prevented(Entity source, Entity recipient, size_t amount, bool is_combat) {
-    if (rules_mod::damage_cant_be_prevented(is_combat)) {  // CR 615.12
+    if (rules_mod::damage_cant_be_prevented(source, is_combat)) {  // CR 615.12
         coverage_row("cant_prevent_damage");
         return false;
     }

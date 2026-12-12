@@ -1,0 +1,12 @@
+{
+  "name": "cr509_1b_questing_beast_cant_be_blocked_by_power_2_or_less",
+  "why": "CR 509.1b: Questing Beast's static CantBlockBy (ValidAttacker$ Creature.Self, ValidBlocker$ Creature.powerLE2) keeps Grizzly Bears (power 2) from blocking it; Frenzied Baloth (power 3) is offered as its blocker.",
+  "library_a": ["Forest"],
+  "battlefield_a": ["Questing Beast"],
+  "library_b": ["Forest"],
+  "battlefield_b": ["Grizzly Bears", "Frenzied Baloth"],
+  "play": ["A:keep", "B:keep", "A:attack:Questing Beast", "A:attack:done"],
+  "max_decisions": 5,
+  "expect_menu": ["Frenzied Baloth"],
+  "expect_menu_not": ["Grizzly Bears"]
+}

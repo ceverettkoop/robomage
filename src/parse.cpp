@@ -145,7 +145,8 @@ static std::vector<AbilityDef> parse_triggered_abilities(const std::string& scri
                                                       const std::map<std::string, std::string>& svars,
                                                       const std::string& card_name = "");
 static std::vector<StaticAbility> parse_static_abilities(const std::string& script, const std::map<std::string, std::string>& svars);
-static StaticAbility parse_one_static_ability(const std::string& line, const std::map<std::string, std::string>& svars);
+static StaticAbility parse_one_static_ability(const std::string& line, const std::map<std::string, std::string>& svars,
+                                              const std::string& mode);
 static void resolve_may_play_form(StaticAbility &sa, bool grants_no_zone_permission);
 static bool reaches_a_library_top(const StaticAbility &sa);
 static void resolve_may_look_form(StaticAbility &sa);
@@ -408,6 +409,7 @@ static bool duration_read(const AbilityDef &ability, const std::string &value);
 static void ability_form_findings(const AbilityDef &ability, const std::string &text,
                                   const std::map<std::string, std::string> &svars);
 static void effect_form_findings(const AbilityDef &ability, const std::map<std::string, std::string> &svars);
+static bool reads_trigger_damage_amount(const AbilityDef &ability);
 static void resolve_amount_svar(AbilityDef& ability, const std::map<std::string, std::string>& svars,
                                 const std::string& card_name);
 static bool resolve_conditional_amount(AbilityDef& ability, const std::string& sv,
@@ -2732,12 +2734,21 @@ static void ability_form_findings(const AbilityDef &ability, const std::string &
         if (!param_form_read(ability, text, key, value))
             parse_finding("ability_param", ability.category + "." + key, ability.category + " " + key + "$ " + value);
     effect_form_findings(ability, svars);
+    if (ability.amount_from_damage && !reads_trigger_damage_amount(ability))
+        parse_finding("ability_param", ability.category + ".DamageAmount",
+                      ability.category + " amount TriggerCount$DamageAmount");
     if (const auto *pp = std::get_if<PumpParams>(&ability.params))
         for (const std::string &kw : pp->grant_keywords)
             if (!granted_keyword_modelled(kw)) parse_finding("keyword", keyword_finding_name(kw), "granted by " + ability.category);
     for (const std::vector<std::string> *list : {&ability.animate_keywords, &ability.add_keywords})
         for (const std::string &kw : *list)
             if (!granted_keyword_modelled(kw)) parse_finding("keyword", keyword_finding_name(kw), "granted by " + ability.category);
+}
+
+// The effects whose amount is the combat damage a trigger captured when amount_from_damage is set
+// (TriggerCount$DamageAmount): the handlers that read Ability::trigger_damage_amount.
+static bool reads_trigger_damage_amount(const AbilityDef &ability) {
+    return ability.category == "Mill" || ability.category == "DealDamage";
 }
 
 // An Effect's static is honoured only as one of the forms parse_ability_text resolves.
@@ -3243,7 +3254,7 @@ static void resolve_effect_static_svars(AbilityDef &ability, const std::string &
     const bool typed_grant = may_play && (param_value(body, "AffectedZone") == "Exile" ||
                                           filter_names_token(param_value(body, "Affected"), "IsRemembered"));
     if (param_value(body, "Mode") == "Continuous" && !typed_grant) {
-        StaticAbility est = parse_one_static_ability(body, svars);
+        StaticAbility est = parse_one_static_ability(body, svars, "Continuous");
         if (!est.category.empty()) ability.effect_statics.push_back(est);
     }
     // StaticAbilities$ <SVar(Mode$ CantGainLife | ValidPlayer$ ...)> — a turn-long life-gain
@@ -3573,6 +3584,9 @@ static TriggerLine read_trigger_line(const std::string &line,
         } else if (key == "ValidTarget") {
             // ValidTarget$ Card.Self — the permanent that became a target must be this source.
             if (value == "Card.Self") t.target_self = true;
+            // ValidTarget$ Opponent — the damaged player must be an opponent of the trigger's
+            // controller (Questing Beast's "deals combat damage to an opponent").
+            if (value == "Opponent") t.target_opponent = true;
         } else if (key == "Activator") {
             // Mode$ TapsForMana | Activator$ You — only the source controller tapping a
             // permanent for mana fires this ("whenever YOU tap ...").
@@ -3873,9 +3887,10 @@ static std::vector<AbilityDef> parse_triggered_abilities(const std::string &scri
 // static SVar) into a StaticAbility. Factored out of parse_static_abilities so a named continuous
 // static referenced elsewhere — e.g. an AB$ Effect emblem's StaticAbilities$ SVar — can be parsed
 // with the same grammar. Returns a StaticAbility with an empty category if the line is not a Mode$
-// static (the caller skips it).
+// static (the caller skips it). `mode` is the one of the line's Mode$ modes this static is.
 static StaticAbility parse_one_static_ability(const std::string &line,
-                                              const std::map<std::string, std::string> &svars) {
+                                              const std::map<std::string, std::string> &svars,
+                                              const std::string &mode) {
     StaticAbility sa;
     if (line.find("Mode$") == std::string::npos) return sa;
 
@@ -3889,7 +3904,7 @@ static StaticAbility parse_one_static_ability(const std::string &line,
     std::string key, value;
     while (next_param(line, param_pos, key, value)) {
             if (key == "Mode") {
-                sa.category = value;
+                sa.category = mode;
             } else if (key == "Condition") {
                 sa.condition = value;
             } else if (key == "AddPower") {
@@ -4019,6 +4034,9 @@ static StaticAbility parse_one_static_ability(const std::string &line,
                         auto it = svars.find("X");
                         if (it != svars.end()) sa.cant_attack_x_svar = it->second;
                     }
+                } else if (sa.category == "CantBlock") {
+                    // The creatures that can't block (Light of Day: "Creature.Black").
+                    sa.cant_block_filter = value;
                 } else if (sa.category == "CantBeActivated") {
                     // Store the full type list (e.g. "Artifact" for Null Rod, or
                     // "Artifact,Creature,Planeswalker" for Clarion Conqueror). The
@@ -4072,6 +4090,8 @@ static StaticAbility parse_one_static_ability(const std::string &line,
                 sa.cant_block_blocker = value;
             } else if (key == "IsCombat" && sa.category == "CantPreventDamage") {
                 sa.cant_prevent_combat_only = (value == "True");
+            } else if (key == "ValidSource" && sa.category == "CantPreventDamage") {
+                sa.cant_prevent_source = value;
             } else if (key == "CharacteristicDefining") {
                 sa.characteristic_defining = (value == "True");
             } else if (key == "SetPower") {
@@ -4282,9 +4302,16 @@ static std::vector<StaticAbility> parse_static_abilities(const std::string &scri
         // Skip alt cost lines (handled separately) and garbage matches
         if (line.find("AlternativeCost") != std::string::npos) continue;
         const FindingLine finding_line("S:" + line);
-        StaticAbility sa = parse_one_static_ability(line, svars);
-        sa.script_line = intern_script_line("S:" + line);
-        if (!sa.category.empty()) result.push_back(sa);
+        const uint32_t script_line = intern_script_line("S:" + line);
+        // A Mode$ naming several modes (Light of Day's "CantAttack,CantBlock") is a static per mode,
+        // each reading the line's params.
+        const std::vector<std::string> modes = split(param_value(line, "Mode"), ',');
+        for (size_t i = 0; i < modes.size(); ++i) {
+            StaticAbility sa = parse_one_static_ability(line, svars, trim(modes[i]));
+            sa.script_line = script_line;
+            sa.line_mode_index = static_cast<uint8_t>(i);
+            if (!sa.category.empty()) result.push_back(sa);
+        }
     }
     return result;
 }
@@ -4917,8 +4944,8 @@ static bool alt_cost_param_assumed(const std::string &key, const std::string &va
 // etbCounter keyword's own). AlternativeCost lines are parsed apart (parse_card_face_body).
 static bool static_mode_modelled(const std::string &mode) {
     static const char *const kModes[] = {"Continuous", "CantBeActivated", "CantBeCast", "RaiseCost", "ReduceCost",
-        "SetCost", "MustAttack", "ManaConvert", "ManaRestriction", "DisableTriggers", "CantAttack", "CantBlockBy",
-        "CantPreventDamage", "EtbCounter"};
+        "SetCost", "MustAttack", "ManaConvert", "ManaRestriction", "DisableTriggers", "CantAttack", "CantBlock",
+        "CantBlockBy", "CantPreventDamage", "EtbCounter"};
     for (const char *m : kModes)
         if (mode == m) return true;
     return false;
@@ -4946,8 +4973,9 @@ static bool static_mode_reads(const std::string &mode, const std::string &key) {
         {"CantBeCast", true, "ValidCard Caster NumLimitEachTurn OnlySorcerySpeed Origin cmcGT"},
         {"CantBeActivated", false, "ValidCard ValidSA AffectedZone Activator"},
         {"CantAttack", true, "ValidCard Target"},
+        {"CantBlock", true, "ValidCard"},
         {"CantBlockBy", true, "ValidAttacker ValidBlocker"},
-        {"CantPreventDamage", true, "IsCombat"},
+        {"CantPreventDamage", true, "IsCombat ValidSource"},
         {"MustAttack", true, "ValidCreature"},
         {"DisableTriggers", false, "ValidCause ValidMode Destination"},
         {"ManaConvert", false, "ManaConversion ValidPlayer ValidCard ValidSA"},
@@ -5116,7 +5144,11 @@ static bool trigger_value_read(const TriggerMode &mode, const TriggerLine &t, co
                                const std::string &value, bool floating) {
     if (key == "ValidCard" || key == "ValidCards") return mode.card_read && mode.card_read(value, floating);
     if (key == "ValidSource") return mode.source_read && mode.source_read(value);
-    if (key == "ValidTarget") return mode.valid_target && value == mode.valid_target;
+    if (key == "ValidTarget") {
+        if (!mode.valid_target) return false;
+        const std::vector<std::string> values = split(mode.valid_target, ' ');
+        return std::find(values.begin(), values.end(), value) != values.end();
+    }
     if (key == "ValidPlayer") return value == "You" || value == "Player";
     if (key == "ValidActivatingPlayer") return value == "You" || value == "Player" || value == "Opponent";
     if (key == "ValidSA") return value == "Spell" || value == "Spell.ManaFromCard.StrictlySelf" || value.rfind("Spell.ManaSpent ", 0) == 0;

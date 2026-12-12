@@ -1,0 +1,31 @@
+{
+  "name": "cr615_12_questing_beast_your_creatures_damage_cant_be_prevented",
+  "why": "CR 615.12: Questing Beast's CantPreventDamage (IsCombat$ True, ValidSource$ Creature.YouCtrl) keeps Maze of Ith from preventing the combat damage of its controller's Grizzly Bears.",
+  "library_a": [
+    "Forest"
+  ],
+  "battlefield_a": [
+    "Questing Beast",
+    "Grizzly Bears"
+  ],
+  "library_b": [
+    "Forest"
+  ],
+  "battlefield_b": [
+    "Maze of Ith"
+  ],
+  "play": [
+    "A:keep",
+    "B:keep",
+    "A:attack:Grizzly Bears",
+    "A:attack:done",
+    "B:activate:Maze of Ith"
+  ],
+  "max_decisions": 10,
+  "expect": [
+    "Grizzly Bears deals 2 damage to Player B"
+  ],
+  "expect_not": [
+    "combat damage from Grizzly Bears .* is prevented"
+  ]
+}

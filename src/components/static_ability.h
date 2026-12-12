@@ -9,6 +9,10 @@
 struct StaticAbility {
     std::string category  = "";  // "Continuous", "MustAttack"
     uint32_t script_line = 0;     // its S: line in the script-line store (script_line_text); 0 = none
+    // Its place among the modes of its S: line: a line naming several (Light of Day's "Mode$
+    // CantAttack,CantBlock") is one static per mode, each read with the line's params; 0 for the
+    // first, the one the state format writes as the line's ability.
+    uint8_t line_mode_index = 0;
     std::string condition = "";  // "Delirium", etc.; empty = always active
     // Continuous mode fields:
     int add_power     = 0;
@@ -120,6 +124,9 @@ struct StaticAbility {
     std::string cant_attack_x_svar = "";
     // AddHiddenKeyword$ CARDNAME can't block.: what it reaches can't be declared as a blocker.
     bool cant_block = false;
+    // CantBlock (Light of Day, CR 509.1b): a creature matching cant_block_filter (ValidCard$) can't
+    // be declared as a blocker.
+    FilterSpec cant_block_filter;
     // CantBlockBy fields (category = "CantBlockBy"; Brazen Borrower): a combat restriction, CR
     // 509.1b: a creature matching cant_block_blocker (ValidBlocker$; empty: any creature) can't be
     // declared as a blocker of an attacker matching cant_block_attacker (ValidAttacker$).
@@ -128,6 +135,9 @@ struct StaticAbility {
     // CantPreventDamage (Frenzied Baloth, CR 615.12): IsCombat$ True says only combat damage can't be
     // prevented; with none, no damage can.
     bool cant_prevent_combat_only = false;
+    // CantPreventDamage ValidSource$ (Questing Beast: "Creature.YouCtrl"): only damage from a source
+    // matching it, read with the static's controller as "you"; empty: damage from any source.
+    FilterSpec cant_prevent_source;
     // CantBeActivated fields (category = "CantBeActivated"):
     FilterSpec cant_activate_card_filter;  // "Artifact" — card type whose activated abilities are suppressed
     // NamedCard fields (RaiseCost / CantBeActivated with ValidCard$ Card.NamedCard, e.g. Disruptor Flute):

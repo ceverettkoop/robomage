@@ -313,6 +313,7 @@ static void append_face_abilities(std::vector<CardAbility> &out, const CardData 
     append_defs(out, face.saga_chapters, which, rmstate::AbilityKind::CHAPTER, true);
     append_defs(out, face.opening_hand_abilities, which, rmstate::AbilityKind::OPENING_HAND, true);
     for (const StaticAbility &s : face.static_abilities) {
+        if (s.line_mode_index > 0) continue;  // one ability per S: line, written as its first mode
         CardAbility a;
         a.face = which;
         a.kind = rmstate::AbilityKind::STATIC;
@@ -339,6 +340,7 @@ static std::vector<CardAbility> token_ability_list(const Token &tok) {
     std::vector<CardAbility> out;
     append_defs(out, tok.abilities, rmstate::Face::FRONT, rmstate::AbilityKind::SPELL, false);
     for (const StaticAbility &s : tok.static_abilities) {
+        if (s.line_mode_index > 0) continue;  // one ability per S: line, written as its first mode
         CardAbility a;
         a.kind = rmstate::AbilityKind::STATIC;
         a.stat = &s;

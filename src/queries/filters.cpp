@@ -315,6 +315,9 @@ static const QualifierRow kQualifierRows[] = {
     // "ControlledBy ParentTarget" (Forge): the object is controlled by the player the parent
     // ability targeted (Cloak and Dagger, Entwined: "up to one target creature they control").
     set_row("ControlledBy ParentTarget", ev_controlled_by_set, ObjectSpec::PARENT_TARGET),
+    // "ControlledBy TriggeredTarget" (Forge): the object is controlled by the player the damage that
+    // fired this trigger was dealt to (Questing Beast: "target planeswalker that player controls").
+    set_row("ControlledBy TriggeredTarget", ev_controlled_by_set, ObjectSpec::TRIGGERED_TARGET),
     // "ControlledBy Remembered": the object's controller is a remembered player (Chaos Defiler's "a
     // nonland permanent that player controls", a RepeatEach's current player).
     set_row("ControlledBy Remembered", ev_controlled_or_owned_by_set, ObjectSpec::REMEMBERED_PLAYERS),

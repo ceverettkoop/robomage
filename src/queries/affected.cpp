@@ -39,6 +39,7 @@ struct DefinedRow {
 static void append_chosen_targets(const Ability &ab, std::vector<Entity> &out);
 static void objects_source(const ObjectSpec &spec, const ResolveCtx &ctx, std::vector<Entity> &out);
 static void objects_triggered_card(const ObjectSpec &spec, const ResolveCtx &ctx, std::vector<Entity> &out);
+static void objects_triggered_target(const ObjectSpec &spec, const ResolveCtx &ctx, std::vector<Entity> &out);
 static void objects_targets(const ObjectSpec &spec, const ResolveCtx &ctx, std::vector<Entity> &out);
 static void objects_targets_matching(const ObjectSpec &spec, const ResolveCtx &ctx, std::vector<Entity> &out);
 static void objects_remembered(const ObjectSpec &spec, const ResolveCtx &ctx, std::vector<Entity> &out);
@@ -58,6 +59,7 @@ static void players_targeted_controller(const ResolveCtx &ctx, std::vector<Zone:
 static void players_parent_targeted_controller(const ResolveCtx &ctx, std::vector<Zone::Ownership> &out);
 static void players_triggered_activator(const ResolveCtx &ctx, std::vector<Zone::Ownership> &out);
 static void players_triggered_player(const ResolveCtx &ctx, std::vector<Zone::Ownership> &out);
+static void players_triggered_target(const ResolveCtx &ctx, std::vector<Zone::Ownership> &out);
 static void players_triggered_card_owner(const ResolveCtx &ctx, std::vector<Zone::Ownership> &out);
 static void players_remembered(const ResolveCtx &ctx, std::vector<Zone::Ownership> &out);
 static bool read_by_change_zone(const AbilityDef &ability);
@@ -194,6 +196,13 @@ static const DefinedRow kDefinedRows[] = {
      players_triggered_player},
     {"TriggeredCardOwner", ObjectSpec::TRIGGERED_CARD_OWNER, Refers::PLAYER, nullptr, players_triggered_card_owner,
      read_by_change_zone_all},
+    // TriggeredTarget — what the damage that fired a combat-damage trigger was dealt to, captured by
+    // the trigger's row (Ability::triggered_target): as an object, that object while it isn't a
+    // player; as a player, that player, or the controller of the object (Questing Beast's filter
+    // "ControlledBy TriggeredTarget": a planeswalker that player controls). A filter's set only: no
+    // effect acts on it as its Defined$.
+    {"TriggeredTarget", ObjectSpec::TRIGGERED_TARGET, Refers::OBJECT_OR_PLAYER, objects_triggered_target,
+     players_triggered_target, read_by_no_ability},
     // TriggeredDefendingPlayer — the effect acts on the defending player of the attack that fired
     // this trigger (Goblin Guide). Bound as the ability's target at trigger-fire time from the
     // CREATURE_ATTACKED event (the opponent of the attacker's controller in a 2-player game), which
@@ -222,6 +231,12 @@ static void objects_triggered_card(const ObjectSpec &spec, const ResolveCtx &ctx
         return;
     }
     if (Entity e = ctx.ability->triggered_card.get()) out.push_back(e);
+}
+
+static void objects_triggered_target(const ObjectSpec &, const ResolveCtx &ctx, std::vector<Entity> &out) {
+    if (!ctx.ability) return;
+    const Entity e = ctx.ability->triggered_target.get();
+    if (e != 0 && !global_coordinator.entity_has_component<Player>(e)) out.push_back(e);
 }
 
 static void objects_targets(const ObjectSpec &, const ResolveCtx &ctx, std::vector<Entity> &out) {
@@ -335,6 +350,13 @@ static void players_triggered_activator(const ResolveCtx &ctx, std::vector<Zone:
 
 static void players_triggered_player(const ResolveCtx &ctx, std::vector<Zone::Ownership> &out) {
     out.push_back(ctx.triggered_player);
+}
+
+static void players_triggered_target(const ResolveCtx &ctx, std::vector<Zone::Ownership> &out) {
+    if (!ctx.ability) return;
+    const Entity e = ctx.ability->triggered_target.lki_entity();
+    if (e == 0) return;
+    out.push_back(global_coordinator.entity_has_component<Player>(e) ? seat_of_player(e) : last_known_controller(e));
 }
 
 // The owner of the card that triggered the ability, its source: ownership never changes (CR 108.3).

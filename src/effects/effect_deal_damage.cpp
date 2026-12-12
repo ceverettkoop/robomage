@@ -36,6 +36,8 @@ HandlerResult deal_damage(Ability &ab, std::shared_ptr<Orderer> orderer, FrameCt
     if (!ab.def->unless_energy_expr.empty() && !pay_switched_energy(ab)) return HandlerResult::DONE_RUN_SUBS;
     // Delirium-conditional damage (Unholy Heat)
     size_t dmg = ab.def->amount;
+    // "That much damage" (Questing Beast): the combat damage its trigger captured.
+    if (ab.def->amount_from_damage) dmg = ab.trigger_damage_amount;
     // Dynamic damage (e.g. Ajani's "damage equal to the number of creatures you control",
     // NumDmg$ X with X = Count$Valid Creature.YouCtrl). Mirrors lose_life/gain_life, which
     // evaluate their dynamic amount at resolution.

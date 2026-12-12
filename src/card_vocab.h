@@ -403,6 +403,8 @@ inline constexpr CardVocabEntry card_vocab_entries[] = {
     {"Perilous Snare", 478},
     {"Theorist's Proxy", 479},
     {"Phyrexian Dragon Engine", 480},
+    {"Light of Day", 481},
+    {"Questing Beast", 482},
 };
 
 inline constexpr int CARD_VOCAB_SIZE = sizeof(card_vocab_entries) / sizeof(card_vocab_entries[0]);

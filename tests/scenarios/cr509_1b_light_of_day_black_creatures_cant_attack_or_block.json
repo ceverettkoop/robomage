@@ -1,0 +1,33 @@
+{
+  "name": "cr509_1b_light_of_day_black_creatures_cant_attack_or_block",
+  "why": "CR 508.1c, 509.1b: Light of Day's one static line Mode$ CantAttack,CantBlock (ValidCard$ Creature.Black) is both restrictions: A's black Orcish Bowmasters isn't offered as an attacker and B's isn't offered as a blocker, while the nonblack Grizzly Bears of each side attack and block.",
+  "library_a": [
+    "Plains"
+  ],
+  "battlefield_a": [
+    "Light of Day",
+    "Orcish Bowmasters",
+    "Grizzly Bears"
+  ],
+  "library_b": [
+    "Plains"
+  ],
+  "battlefield_b": [
+    "Orcish Bowmasters",
+    "Grizzly Bears"
+  ],
+  "play": [
+    "A:keep",
+    "B:keep",
+    "A:attack:Grizzly Bears",
+    "A:attack:done",
+    "B:block:Grizzly Bears"
+  ],
+  "max_decisions": 8,
+  "expect": [
+    "Grizzly Bears deals 2 damage to Grizzly Bears"
+  ],
+  "expect_menu_not": [
+    "Orcish Bowmasters"
+  ]
+}

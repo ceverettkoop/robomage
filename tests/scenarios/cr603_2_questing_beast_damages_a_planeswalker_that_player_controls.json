@@ -1,0 +1,36 @@
+{
+  "name": "cr603_2_questing_beast_damages_a_planeswalker_that_player_controls",
+  "why": "CR 603.2, 120.3c: Questing Beast's combat damage to an opponent (DamageDone ValidTarget$ Opponent) triggers; its DealDamage (NumDmg$ X, X = TriggerCount$DamageAmount) deals that much, 4, to target planeswalker that player controls (ControlledBy TriggeredTarget): Karn or Jace of B's, never A's own Teferi.",
+  "library_a": [
+    "Forest"
+  ],
+  "battlefield_a": [
+    "Questing Beast",
+    "Teferi Time Raveler"
+  ],
+  "library_b": [
+    "Forest"
+  ],
+  "battlefield_b": [
+    "Karn the Great Creator",
+    "Jace the Mind Sculptor"
+  ],
+  "play": [
+    "A:keep",
+    "B:keep",
+    "A:attack:Questing Beast",
+    "A:choice:Player B",
+    "A:target:Karn"
+  ],
+  "max_decisions": 12,
+  "expect": [
+    "Questing Beast deals 4 damage to Player B",
+    "Questing Beast deals 4 damage to Karn, the Great Creator \\(loyalty now 1\\)"
+  ],
+  "expect_menu": [
+    "^Jace, the Mind Sculptor$"
+  ],
+  "expect_menu_not": [
+    "^Teferi, Time Raveler$"
+  ]
+}

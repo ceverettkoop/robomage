@@ -47,6 +47,7 @@ struct ObjectSpec {
         TRIGGERED_DEFENDING_PLAYER,  // bound as the target when it triggered
         YOU_AND_PERMANENTS,          // the controller and their permanents
         REMEMBERED_PLAYERS,          // the players among the remembered objects
+        TRIGGERED_TARGET,            // what the trigger's damage was dealt to, bound when it triggered
     };
 
     Kind kind = DEFAULT;
