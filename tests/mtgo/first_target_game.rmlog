@@ -1,6 +1,6 @@
 RMLOG v3
 SEED 1
-FLAGS no-shuffle machine closed-decklist
+FLAGS no-shuffle machine closed-decklist imported=B
 DECK_A temp/mtgo_968486808_a
 1 Arid Mesa
 1 Wasteland

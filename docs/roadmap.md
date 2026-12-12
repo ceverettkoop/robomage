@@ -227,10 +227,13 @@ state compared with MTGO's snapshots as it goes). The first target game (`tests/
 replays, as do five more of the sample's eight convertible games. A replay is a decision log the
 engine re-executes (`docs/workbench.md` §5), so a game opens only if the engine reproduces it.
 
-1. **Mana payment from the record** (M): the driver runs under auto-mana, whose choice of lands can
-   differ from the player's (CR 601.2g–h) and leave a land the record then uses tapped (one sample
-   game stops there). Run under `--no-auto-mana` and tap what the record's tapped state shows; the
-   state messages do not say which lands paid a cost, only which are tapped afterwards.
+1. **Mana payment from the record** (M, engine): the driver runs under auto-mana, whose choice of
+   lands can differ from the player's (CR 601.2g–h) and leave a land the record then uses tapped
+   (one sample game stops there). Imported games keep auto-mana, as every trained network's menus
+   are auto-mana's (`--no-auto-mana` would add mana rows and payment decisions self-play never
+   shows). So the auto-payer's sources are scripted as shuffles are: entries in the RMLOG header
+   (`pay B "Underground Sea" "Swamp"`) it takes in place of its own choice when they can pay. The
+   state messages say which lands are tapped after a payment, not which paid it.
 2. **An optional mill asks** (S, engine): `DB$ Mill | Optional$ True` (a Moloid token's trigger)
    mills without asking; CR 603.5 has the player choose as it resolves. `effect_mill.cpp` does not
    read `optional_choice`, and `--parse-report` does not flag it. One sample game stops there.
@@ -271,8 +274,9 @@ A game whose opponent matches no list above the threshold writes no RMLOG until 
     different frames beyond `header.decision` (which counts the opponent's extra priority
     decisions). Auto-mana picks the opponent's lands to tap from its hand's color demand, so
     `object.tapped` and `player.potential_*` differ; and a target menu's row order follows entity
-    order, which follows the opponent's deck file. Reading the lands tapped from the record (item 1)
-    removes the first; the second is a menu order to make canonical.
+    order, which follows the opponent's deck file. Scripted payment sources (item 1) remove the
+    first; the second is a menu order to make canonical (training scores each row on its own, so
+    neither changes a label).
 13. **A revealed opponent hand** has no example in the sample: the rule pinning the hand's slots at
     a reveal is covered by synthetic tests only.
 14. **Sideboard outs** come from the sideboard guide where the matchup has one; no sample matchup

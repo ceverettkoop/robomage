@@ -582,8 +582,9 @@ class Driver:
         cmd = [os.path.realpath(self.binary), "--machine", "--narrative", "--seed", "1",
                "--deck-a", temp + "_a", "--deck-b", temp + "_b", "--no-shuffle", "--closed-decklist",
                "--random-script", "resources/decks/temp/%s.random" % self.stem]
-        # The engine's mark of an imported game (which seat is the recorded user's) goes here, as
-        # one more flag of the command (it is recorded in the decision log's header).
+        # The engine's mark of an imported game: the seat whose hidden information was recorded
+        # (recorded in the decision log's header).
+        cmd += ["--imported", self.setup["user_seat"]]
         if self.out:
             cmd += ["--decision-log", os.path.abspath(self.out)]
         return cmd
