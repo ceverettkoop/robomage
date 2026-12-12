@@ -86,6 +86,9 @@ static void check_replays(const rmcheck::Options &opt, const ActorRun &a,
     std::vector<std::string> *fails);
 static void report(
     rmcheck::Report &rep, const char *part, const std::vector<std::string> &fails, const char *tier = TIER);
+static void check_rerun(const ActorRun &a, const ActorRun &b, std::vector<std::string> *fails);
+static bool rmlog_has_flag(const std::string &rmlog, const std::string &flag);
+static void part_closed(const rmcheck::Options &opt, rmcheck::Report &rep);
 static void part_main(const rmcheck::Options &opt, rmcheck::Report &rep);
 static void part_cap(const rmcheck::Options &opt, rmcheck::Report &rep);
 static void part_teacher(const rmcheck::Options &opt, rmcheck::Report &rep);
@@ -379,6 +382,95 @@ static void report(
         rep.error(tier, std::string(part) + ": " + std::to_string(fails.size() - MAX_FAILS) + " more failures");
 }
 
+// The rerun `b` of `a`: the same decision logs byte for byte and the same results lines but the
+// paths and the timing.
+static void check_rerun(const ActorRun &a, const ActorRun &b, std::vector<std::string> *fails) {
+    for (const char *purpose : {"train", "eval"}) {
+        const std::string d1 = rmcheck::path_join(a.out, std::string(purpose) + "/rmlog"),
+                          d2 = rmcheck::path_join(b.out, std::string(purpose) + "/rmlog");
+        const std::vector<std::string> l1 = rmcheck::list_dir(d1, ".rmlog"), l2 = rmcheck::list_dir(d2, ".rmlog");
+        if (l1 != l2) fails->push_back("the rerun wrote other decision logs");
+        for (const std::string &name : l1) {
+            std::string x, y;
+            rmcheck::read_file(rmcheck::path_join(d1, name), &x);
+            rmcheck::read_file(rmcheck::path_join(d2, name), &y);
+            if (x != y || x.empty()) fails->push_back("the rerun's " + name + " differs");
+        }
+    }
+    if (a.lines.size() != b.lines.size()) fails->push_back("the rerun wrote another number of results lines");
+    for (size_t i = 0; i < a.lines.size() && i < b.lines.size(); ++i) {
+        Json x = a.lines[i], y = b.lines[i];
+        for (Json *j : {&x, &y})
+            for (const char *k : {"seconds", "rmlog", "episode"}) j->erase(k);
+        if (canonical(x) != canonical(y))
+            fails->push_back("the rerun's results line " + std::to_string(i) + " differs");
+    }
+}
+
+// Whether a decision log's FLAGS line holds the bare flag `flag` (written without its leading "--").
+static bool rmlog_has_flag(const std::string &rmlog, const std::string &flag) {
+    std::string text;
+    if (!rmcheck::read_file(rmlog, &text)) return false;
+    for (const std::string &line : rmcheck::split_lines(text)) {
+        if (line.compare(0, 6, "FLAGS ") != 0) continue;
+        for (const std::string &token : rmcheck::split(line.substr(6), ' '))
+            if (token == flag) return true;
+        return false;
+    }
+    return false;
+}
+
+// Eight bo1 matches of a schedule with an open and a closed-decklist entry (capped at 40 decisions a
+// game): each match's results line says whether it was closed, its decision log records
+// --closed-decklist exactly then, each log replayed alone writes the same episodes, and a rerun
+// writes the same logs and results.
+static void part_closed(const rmcheck::Options &opt, rmcheck::Report &rep) {
+    std::vector<std::string> fails;
+    const std::string base = rmcheck::path_join(opt.out(TIER), "closed");
+    rmcheck::remove_tree(base);
+    rmcheck::make_dirs(base);
+    ActorRun a, b;
+    a.dir = b.dir = base;
+    a.schedule = b.schedule = rmcheck::path_join(base, "schedule.json");
+    a.out = rmcheck::path_join(base, "run1");
+    b.out = rmcheck::path_join(base, "run2");
+    write_schedule(a.schedule,
+        "{\"version\": \"closed\", \"defaults\": {\"format\": \"bo1\", \"deck_a\": \"league/burn\", "
+        "\"deck_b\": \"league/bug\", \"agent_a\": \"explore\", \"agent_b\": \"random\", "
+        "\"max_game_decisions\": 40},\n\"entries\": [{\"id\": \"open\"}, {\"id\": \"closed\", "
+        "\"closed_decklist\": true}]}\n");
+    const long matches = 8, seed = opt.seed + 950;
+    std::vector<ActorRun *> runs = {&a, &b};
+    rmcheck::parallel_for(2, opt.jobs, [&](size_t i) { run_actor(opt, runs[i], matches, seed); });
+    if (!read_outputs(&a, &fails) || !read_outputs(&b, &fails)) return report(rep, "closed", fails);
+    check_run(a, matches, "done", &fails);
+    std::map<std::string, std::vector<rmcheck::EpisodeFile>> eps;
+    std::string err;
+    if (!episodes_by_stem(rmcheck::path_join(a.out, "train/traj"), &eps, &err)) fails.push_back(err);
+    check_footers(a, eps, &fails);
+    std::map<std::string, int> entries;
+    for (const Json &l : a.lines) {
+        const std::string entry = jstr(l, "entry");
+        ++entries[entry];
+        const Json *closed = l.get("closed_decklist");
+        const bool want = entry == "closed";
+        const std::string match = "match " + std::to_string(jint(l, "match"));
+        if (!closed || !closed->is_bool() || closed->as_bool() != want)
+            fails.push_back(match + ": its results line's closed_decklist is not " + (want ? "true" : "false"));
+        if (rmlog_has_flag(jstr(l, "rmlog"), "closed-decklist") != want)
+            fails.push_back(match + " (entry " + entry + "): its decision log's FLAGS " +
+                            (want ? "lack" : "hold") + " --closed-decklist");
+    }
+    if (entries.size() != 2) fails.push_back("the eight matches did not play both entries");
+    check_replays(opt, a, eps, "", &fails);
+    check_rerun(a, b, &fails);
+    if (fails.empty())
+        rep.info("actorloop closed: " + std::to_string(matches) + " matches (" + std::to_string(entries["open"]) +
+                 " open, " + std::to_string(entries["closed"]) +
+                 " closed), --closed-decklist in exactly the closed logs; replays and rerun identical");
+    report(rep, "closed", fails);
+}
+
 // Six matches of a two-entry schedule (a bo1 entry swapping sides, a bo3 entry swapping decks): the
 // run, its status and results against the episodes, every match's decision log replayed alone to
 // the same episodes, and a rerun with the same run seed and actor id, its schedule's defaults
@@ -430,27 +522,7 @@ static void part_main(const rmcheck::Options &opt, rmcheck::Report &rep) {
     }
     if (entries.size() != 2) fails.push_back("the six matches did not play both entries");
     check_replays(opt, a, eps, "", &fails);
-    // The rerun: the same decision logs byte for byte and the same results lines but the paths and
-    // the timing.
-    for (const char *purpose : {"train", "eval"}) {
-        const std::string d1 = rmcheck::path_join(a.out, std::string(purpose) + "/rmlog"),
-                          d2 = rmcheck::path_join(b.out, std::string(purpose) + "/rmlog");
-        const std::vector<std::string> l1 = rmcheck::list_dir(d1, ".rmlog"), l2 = rmcheck::list_dir(d2, ".rmlog");
-        if (l1 != l2) fails.push_back("the rerun wrote other decision logs");
-        for (const std::string &name : l1) {
-            std::string x, y;
-            rmcheck::read_file(rmcheck::path_join(d1, name), &x);
-            rmcheck::read_file(rmcheck::path_join(d2, name), &y);
-            if (x != y || x.empty()) fails.push_back("the rerun's " + name + " differs");
-        }
-    }
-    if (a.lines.size() != b.lines.size()) fails.push_back("the rerun wrote another number of results lines");
-    for (size_t i = 0; i < a.lines.size() && i < b.lines.size(); ++i) {
-        Json x = a.lines[i], y = b.lines[i];
-        for (Json *j : {&x, &y})
-            for (const char *k : {"seconds", "rmlog", "episode"}) j->erase(k);
-        if (canonical(x) != canonical(y)) fails.push_back("the rerun's results line " + std::to_string(i) + " differs");
-    }
+    check_rerun(a, b, &fails);
     if (fails.empty())
         rep.info("actorloop main: 6 matches, " + std::to_string(a.lines.size()) + " games (" +
                  std::to_string(entries["bo1_sides"]) + " bo1, " + std::to_string(entries["bo3_decks"]) + " bo3), " +
@@ -1218,7 +1290,7 @@ void actor_sb_explore_check(const Options &opt, Report &rep, const ActorSetup &s
 
 void tier_actorloop(const Options &opt, Report &rep) {
     const std::vector<void (*)(const Options &, Report &)> parts = {
-        part_main, part_cap, part_teacher, part_change_stop, part_sb_explore, part_sb_schedule_errors};
+        part_main, part_cap, part_teacher, part_change_stop, part_sb_explore, part_sb_schedule_errors, part_closed};
     parallel_for(parts.size(), opt.jobs, [&](size_t i) { parts[i](opt, rep); });
 }
 

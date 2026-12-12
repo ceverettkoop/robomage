@@ -29,8 +29,8 @@ cd bin
 
 The command line's `--deck-a/-b`, `--bo3`, `--agent-a/-b`, `--teacher-a/-b`, `--teacher-mix`,
 `--teacher-timeout`, `--knowledge-a/-b`, `--max-game-decisions`, `--trajectory-seats`,
-`--trajectory-omniscient`, `--no-auto-mana` and `--closed-decklist` are defaults under every entry;
-an entry or the schedule's `defaults` can override all but the last two, which apply to every match.
+`--trajectory-omniscient`, `--closed-decklist` and `--no-auto-mana` are defaults under every entry;
+an entry or the schedule's `defaults` can override all but the last, which applies to every match.
 Refused under `--actor`: what fixes one game (`--seed`, `--game-seed`, `--replay`, `--play`,
 `--actions`, `--player`, the zone presets, `--life-a/-b`, `--hand-a/-b`, `--library-a/-b`), the
 outputs the schedule decides (`--decision-log`, `--log-decisions`, `--trajectory-out`),
@@ -89,6 +89,7 @@ unless `swap` moves them:
 | `max_game_decisions` | ≥ 0: the per-game decision cap (§5) |
 | `trajectory_seats` | `A`, `B` or `AB` (default): the recorded sides |
 | `trajectory_omniscient` | bool: the episodes' omniscient part |
+| `closed_decklist` | bool (default `--closed-decklist`): the match is played under `--closed-decklist` (each seat's frames carry only its own registered decklist, `docs/state_format.md` registers 11 and 11a), which its decision log records |
 | `rmlog_dir`, `trajectory_dir` | override the purpose's outputs |
 | `sb_explore` | structured sideboard exploration (below); the whole object replaces the defaults' |
 
@@ -175,6 +176,7 @@ before a game writes no line for that game. One JSON object per line:
 | `entry`, `purpose`, `schedule` | the entry's id and purpose, the schedule's version |
 | `format`, `swapped`, `side_a_seat` | `bo1` / `bo3`; whether the coin swapped (the entry's `swap`); the seat side a's agent sat in |
 | `deck_a`, `deck_b`, `agent_a`, `agent_b`, `teacher_a`, `teacher_b`, `teacher_mix`, `knowledge_a`, `knowledge_b` | per **seat** (after the swap); a `--replay` of the log must be given the same knowledge levels to write the same episodes |
+| `closed_decklist` | whether the match was played under `--closed-decklist` (the entry's `closed_decklist`) |
 | `game_seed`, `engine_seed` | the match's (§6) |
 | `first` | `A` / `B`: who played first |
 | `wins_a`, `wins_b` | the match score at the game's start |
