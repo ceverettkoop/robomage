@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
 """Checks of the MTGO log reader that need no raw log: the committed game file
 `tests/mtgo/first_target_game.jsonl` (its structure, counts and consistency), the text-line
-parser on synthetic lines, and the reconstruction of the committed game (its setup against the
-simulator and the committed `tests/mtgo/first_target_game.setup.json`).
+parser on synthetic lines, the reconstruction of the committed game (its setup against the
+simulator and the committed `tests/mtgo/first_target_game.setup.json`), the lockstep driver's
+intent builder and menu matcher on synthetic inputs, and, when the engine `bin/debug/robomage`
+is built, the game converted again: the committed `tests/mtgo/first_target_game.rmlog` byte for
+byte, its replay and the recorded result.
 Run: python3 tools/mtgo_import/check.py
 """
 
@@ -16,6 +19,8 @@ sys.path.insert(0, HERE)
 
 import anonymize  # noqa: E402
 import cards as cardmod  # noqa: E402
+import drive  # noqa: E402
+import intents as intentmod  # noqa: E402
 import gamefile  # noqa: E402
 import logfile as lf  # noqa: E402
 import reconstruct  # noqa: E402
@@ -23,6 +28,7 @@ import textline  # noqa: E402
 
 FIXTURE = os.path.join(HERE, "..", "..", "tests", "mtgo", "first_target_game.jsonl")
 SETUP = os.path.join(HERE, "..", "..", "tests", "mtgo", "first_target_game.setup.json")
+RMLOG = os.path.join(HERE, "..", "..", "tests", "mtgo", "first_target_game.rmlog")
 
 failures = []
 
@@ -125,6 +131,9 @@ def check_parser():
     r = p("@PBob_7 casts @[Sorcery@:50,10:@] targeting Alice.")
     check(r["targets"] == [{"player": 1}], "parser: player target %r" % r["targets"])
 
+    r = p("@PAlice casts @[Prismatic Ending@:64,13:@] (with 2 colors) targeting @[Phelia@:24,12:@].(X is 1.)")
+    check(r["ability_text"] == "with 2 colors; X is 1." and r["targets"][0]["card"]["name"] == "Phelia",
+          "parser: a cast's two parenthesised parts %r" % r)
     r = p("@PAlice casts @[Quantum Riddler@:60,11:@] by paying {1U} with warp.")
     check(r.get("cost") == "{1U}" and r.get("how") == "warp", "parser: warp cast")
     r = p("@PAlice casts @[Once Upon a Time@:62,12:@] without paying its mana cost.")
@@ -270,11 +279,168 @@ def check_reconstruction():
                                                      "tests/mtgo/first_target_game.setup.json"))
 
 
+def _text(line, text, players):
+    return {"kind": "text", "line": line, "text": text, "parsed": textline.parse_line(text, players)}
+
+
+def _snap(line, cards, life=(20, 20)):
+    return {"kind": "snapshot", "line": line, "cards": cards,
+            "players": [{"seat": 0, "life": life[0], "hand": 7, "library": 53},
+                        {"seat": 1, "life": life[1], "hand": 7, "library": 53}]}
+
+
+def check_intents():
+    """The intent builder on a synthetic game: lines, snapshots and a setup timeline."""
+    players = {0: "Alice", 1: "Bob"}
+    header = {"cards": {"1": {"name": "Wasteland"}, "2": {"name": "Tundra"}, "3": {"name": "Murktide Regent"},
+                        "4": {"name": "Brainstorm"}, "5": {"name": "Ponder"}, "6": {"name": "Grizzly Bears"},
+                        "7": {"name": "Llanowar Elves"}}}
+    records = [
+        _text(10, "@PAlice's turn 1.", players),
+        _text(11, "@PTurn 1: Alice", players),
+        _snap(12, [[100, 1, "Battlefield", "Battlefield", 0, 0], [101, 2, "Battlefield", "Battlefield", 1, 1],
+                   [102, 4, "Graveyard", "Graveyard", 0, 0], [103, 5, "Graveyard", "Graveyard", 0, 0]]),
+        _text(13, "@PAlice activates an ability of @[Wasteland@:9,100:@] (Destroy target nonbasic land.) "
+                  "targeting @[Tundra@:9,101:@].", players),
+        _snap(14, [[101, 2, "Battlefield", "Battlefield", 1, 1], [104, 1, "Graveyard", "Graveyard", 0, 0],
+                   [102, 4, "Graveyard", "Graveyard", 0, 0], [103, 5, "Graveyard", "Graveyard", 0, 0]]),
+        _text(15, "@PAlice casts @[Murktide Regent@:9,110:@].", players),
+        _snap(16, [[101, 2, "Battlefield", "Battlefield", 1, 1], [104, 1, "Graveyard", "Graveyard", 0, 0],
+                   [112, 4, "Exile", "Exile", 0, 0], [113, 5, "Exile", "Exile", 0, 0],
+                   [110, 3, "Stack", "Stack", 0, 0]]),
+        _snap(16.5, [[120, 6, "Battlefield", "Battlefield", 0, 0], [121, 7, "Battlefield", "Battlefield", 0, 0],
+                     [130, 6, "Battlefield", "Battlefield", 1, 1], [131, 7, "Battlefield", "Battlefield", 1, 1]]),
+        _text(17, "@PBob is being attacked by @[Grizzly Bears@:9,120:@] and @[Llanowar Elves@:9,121:@]", players),
+        _text(18, "@P@[Grizzly Bears@:9,130:@] blocks @[Grizzly Bears@:9,120:@].", players),
+        _text(19, "@P@[Grizzly Bears@:9,130:@] stops blocking.", players),
+        _text(20, "@P@[Llanowar Elves@:9,131:@] blocks @[Llanowar Elves@:9,121:@].", players),
+        _text(21, "@PBob has conceded from the game.", players),
+    ]
+    setup = {"seats": {"A": {"mtgo_seat": 0}, "B": {"mtgo_seat": 1}}, "timeline": []}
+    got, _mom = intentmod.build_intents(header, records, setup)
+    kinds = [(x.seat, x.kind) for x in got]
+    check(kinds == [("A", "activate"), ("A", "target"), ("A", "cast"), ("A", "delve"), ("A", "attack"),
+                    ("B", "block"), ("B", "concede")], "intents: kinds %s" % kinds)
+    by = {x.kind: x for x in got}
+    check(by["target"].target == {"card": "Tundra"} and by["target"].optional and by["target"].parent is by["activate"],
+          "intents: the activation's target")
+    check(sorted(by["delve"].cards) == ["Brainstorm", "Ponder"], "intents: delve from the snapshots %s" % by["delve"].cards)
+    check(by["cast"].stack == [] and by["cast"].origin is None, "intents: the cast's moment and origin")
+    check(by["attack"].cards == ["Grizzly Bears", "Llanowar Elves"]
+          and by["attack"].pairs == [["Grizzly Bears", {"player": "B"}], ["Llanowar Elves", {"player": "B"}]],
+          "intents: the attack %s" % by["attack"].pairs)
+    check(by["block"].pairs == [["Llanowar Elves", "Llanowar Elves"]] and by["block"].ids == [121],
+          "intents: a block taken back is no part of the declaration %s" % by["block"].pairs)
+
+
+class _FakeView:
+    """A decision as the matcher reads it, built by hand."""
+
+    def __init__(self, rows, objects=None, handles=None, stack=()):
+        self.menu = rows
+        self.cats = {r.cat for r in rows}
+        self.objects = objects or {}
+        self.handles = handles or [0] * len(rows)
+        self.stack = list(stack)
+        self.pending_card = None
+        self.record_pt = None
+
+    def by_record_pt(self, rows, mtgo_id, line):
+        return drive.View.by_record_pt(self, rows, mtgo_id, line)
+
+
+def check_matcher():
+    """The menu matcher on synthetic menus: by meaning, never by index."""
+    I = intentmod.Intent
+    R = drive.Row
+    v = _FakeView([R(0, "PASS_PRIORITY", "Pass priority", type_="PASS"),
+                   R(1, "CAST_SPELL", "Cast Force of Will", card="Force of Will"),
+                   R(2, "CAST_SPELL", "Cast Force of Will (alternate cost)", card="Force of Will", variants=["ALT_COST"]),
+                   R(3, "PLAY_LAND", "Play Wasteland", card="Wasteland")])
+    rows = drive.match_rows(I("A", "cast", card="Force of Will", how="alt"), v)
+    check([r.index for r in rows] == [2], "matcher: the pitch cast %s" % [r.index for r in rows])
+    rows = drive.match_rows(I("A", "cast", card="Force of Will"), v)
+    check([r.index for r in rows] == [1], "matcher: the cast for mana")
+    rows = drive.match_rows(I("A", "play_land", card="Wasteland"), v)
+    check([r.index for r in rows] == [3], "matcher: the land")
+    check(drive.match_rows(I("A", "cast", card="Brainstorm"), v) == [], "matcher: a card not offered")
+    # A spell cast from exile is the row whose card is in exile.
+    v = _FakeView([R(0, "CAST_SPELL", "Cast Quantum Riddler", card="Quantum Riddler"),
+                   R(1, "CAST_SPELL", "Cast Quantum Riddler (from exile)", card="Quantum Riddler")],
+                  objects={7: {"zone": "HAND"}, 8: {"zone": "EXILE"}}, handles=[7, 8])
+    x = I("B", "cast", card="Quantum Riddler")
+    x.origin = "exile"
+    check([r.index for r in drive.match_rows(x, v)] == [1], "matcher: the cast from exile")
+    # Targets: a card, a player, a spell on the stack, no target.
+    v = _FakeView([R(0, "SELECT_TARGET", "No target"), R(1, "SELECT_TARGET", "Tundra", card="Tundra"),
+                   R(2, "SELECT_TARGET", "Player B (20 life)", player="B"),
+                   R(3, "SELECT_TARGET", "Misty Rainforest's ability", card="Misty Rainforest")])
+    for t, want in (({"card": "Tundra"}, [1]), ({"player": "B"}, [2]), ({"text": "Misty Rainforest"}, [3]),
+                    ({"none": True}, [0])):
+        got = [r.index for r in drive.match_rows(I("A", "target", target=t), v)]
+        check(got == want, "matcher: target %s -> %s" % (t, got))
+    # Delve: how many, then which; a yes / no by its negative row.
+    v = _FakeView([R(0, "CHOOSE_X", "Exile 1 cards from graveyard (Delve)"),
+                   R(1, "CHOOSE_X", "Exile 2 cards from graveyard (Delve)")])
+    x = I("A", "delve", cards=["Brainstorm", "Ponder"])
+    check([r.index for r in drive.match_rows(x, v)] == [1], "matcher: the delve count")
+    v = _FakeView([R(0, "CHOOSE_CARD", "Exile Brainstorm (Delve)"), R(1, "CHOOSE_CARD", "Exile Ponder (Delve)")])
+    drive.advance(x, v, v.menu[0])
+    check([r.index for r in drive.match_rows(x, v)] == [1], "matcher: the delve card left")
+    v = _FakeView([R(0, "OPTIONAL_YESNO", "Don't search"), R(1, "OPTIONAL_YESNO", "Search")])
+    check([r.index for r in drive.match_rows(I("B", "optional", card="Erode", yes=False), v)] == [0]
+          and [r.index for r in drive.match_rows(I("B", "optional", card="Erode", yes=True), v)] == [1],
+          "matcher: a may by its negative row")
+    # Of two same-named attackers a block is the one with the record's power / toughness.
+    v = _FakeView([R(0, "BLOCK_TARGET", "Moonshadow [4/4]", card="Moonshadow"),
+                   R(1, "BLOCK_TARGET", "Moonshadow [1/1]", card="Moonshadow")],
+                  objects={5: {"power": 4, "toughness": 4}, 6: {"power": 1, "toughness": 1}}, handles=[5, 6])
+    v.record_pt = lambda mid, line: {464: (4, 4), 530: (1, 1)}.get(mid)
+    x = I("B", "block", pairs=[["Knight of the Reliquary", "Moonshadow"]], ids=[530])
+    check([r.index for r in drive.match_rows(x, v)] == [1], "matcher: the block by the record's P/T")
+    # The stack as recorded: a spell and an ability of the same card are told apart.
+    check(drive.stack_fits([{"quantumriddler"}], ["quantumriddler"])
+          and not drive.stack_fits([{"quantumriddler+ability"}], ["quantumriddler"])
+          and drive.stack_fits([{"a+ability", "b+ability"}, {"b+ability"}], ["a+ability", "b+ability"]),
+          "matcher: stack fits")
+
+
+def check_conversion():
+    """The committed game converted again by the lockstep driver: the committed decision log's
+    bytes, its replay and the recorded result. Skipped without a built engine."""
+    if not os.path.exists(drive.DEFAULT_BINARY):
+        print("mtgo_import check: no %s, the conversion check is skipped (make NO_PROVISION=1)"
+              % os.path.relpath(drive.DEFAULT_BINARY))
+        return
+    import tempfile
+    with open(SETUP, encoding="utf-8") as f:
+        setup = json.load(f)
+    with tempfile.TemporaryDirectory() as tmp:
+        out = os.path.join(tmp, "game.rmlog")
+        # The default stem: the decks' names are in the log's header.
+        d = drive.Driver(FIXTURE, setup, out=out, log=lambda *a, **k: None)
+        report = d.finish(d.run())
+        check(report["converted"], "conversion: %s" % report.get("stopped"))
+        check(d.result_lines == ["GAME_RESULT: 1 Player A wins"], "conversion: result %s" % d.result_lines)
+        if not os.path.exists(out):
+            failures.append("conversion: no decision log written")
+            return
+        with open(out, "rb") as f, open(RMLOG, "rb") as g:
+            check(f.read() == g.read(), "conversion: %s differs from the committed %s" % (out, RMLOG))
+        ok, msg = drive.replay_check(drive.DEFAULT_BINARY, out, d.narrative, d.result_lines)
+        check(ok, "conversion: replay: %s" % msg)
+        check(report["comparisons"]["soft"] == [] and report["defaults"] and len(report["defaults"]) == 1,
+              "conversion: soft differences or defaults changed")
+
+
 def main():
     check_fixture()
     check_parser()
     check_anonymizer()
     check_reconstruction()
+    check_intents()
+    check_matcher()
+    check_conversion()
     for f in failures:
         print("FAIL: " + f)
     print("mtgo_import check: %s" % ("%d failures" % len(failures) if failures else "ok"))

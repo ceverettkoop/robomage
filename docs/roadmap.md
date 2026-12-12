@@ -192,8 +192,10 @@ with sideboarding from the start.
 ## 5. MTGO games in the workbench
 
 A game the user played on Magic Online, read from the files the client writes and opened in Replay
-like an engine game (re-evaluation, Attribution, the seat's knowledge). Nothing is built. The MTGO
-process is never touched: no tool attaches to it or runs beside it.
+like an engine game (re-evaluation, Attribution, the seat's knowledge). The importer
+(`tools/mtgo_import/`, its README) converts a single game to an RMLOG the engine replays; what
+follows is what it does not do yet. The MTGO process is never touched: no tool attaches to it or
+runs beside it.
 
 **The source.** `mtgo.log` (under `%LOCALAPPDATA%\Apps\2.0\`, found by searching that tree) holds,
 per game, in the order the client received them:
@@ -217,77 +219,46 @@ per game, in the order the client received them:
 The user's own messages to the server are logged by type only. In a sample session of ten league
 games, eight have every card seen, and the user's whole list, in the vocab.
 
-**The obstacle** is on this side: a replay is a decision log the engine re-executes
-(`docs/workbench.md` §5), so an MTGO game opens only if the engine reproduces it.
+**Built:** the log reader and its anonymized game files, the reconstruction of a game's setup (both
+decks in draw order, each shuffle's top cards), scripted random outcomes (`--random-script`,
+`docs/game_running.md`), the state-message decoder and the lockstep driver
+(`tools/mtgo_import/drive.py`: every engine decision answered from the record, the engine's public
+state compared with MTGO's snapshots as it goes). The first target game (`tests/mtgo/`) converts and
+replays, as do five more of the sample's eight convertible games. A replay is a decision log the
+engine re-executes (`docs/workbench.md` §5), so a game opens only if the engine reproduces it.
 
-**First target:** one short game of the sample, every card in the vocab: ten turns, 61 log lines,
-127 snapshots. It has a mulligan to six with a card put on the bottom, a surveil from each player,
-a fetch land's search and shuffle, Once Upon a Time cast free with its reveal, Wasteland twice,
-Karakas returning a creature, a warp cast and its return trigger, an attack with an attack trigger,
-and a concession. The items below are what reproducing it needs, in order.
-
-1. **The log reader** (S): `tools/mtgo_import/` (Python, stdlib). `mtgo.log` split into one file
-   per game: the snapshots, the log lines, the raw state messages (item 8), the deck used,
-   the match the game belongs to and its number in it. Player names are replaced in every game
-   file, by names of the same length so the raw messages keep their layout. Raw logs stay in the
-   git-ignored `logs/mtgo/`; only anonymized game files a test reads are committed. Card names come from the log lines; a deck
-   card never seen in a line needs catalog id → name (Scryfall's `mtgo_id`, cached beside
-   `tools/scryfall/`). A check that every name is in the vocab (`src/card_vocab.h`), listing the
-   rest: the coverage count over a directory of logs.
-2. **The reconstruction** (M): from a whole game, what the engine must be set up with.
-   - Seats: the player who played first is seat A (a game is converted alone, as a bo1).
-   - The user's deck: the deck used. Its library order: each card id's first appearance in the
-     user's hand, in snapshot order, is a draw; the opening seven, the mulligan's seven, the card
-     put on the bottom and every later draw follow from the snapshots.
-   - The opponent's deck: every card seen, each assigned to a draw no later than its first
-     appearance, the rest of the sixty padded with vocab cards. The omniscient view of an imported
-     game is therefore partly invented and is marked so in the log's header and in Replay.
-   - Each shuffle's top cards (item 3): what that library gave up before its next shuffle. A
-     search's choice and a surveil's or a scry's are in the snapshots when the user's (the card id
-     moves), and in the log lines when the opponent's card becomes visible.
-3. **Scripted randomness** (M): the engine's stacked libraries (`--library-a/-b`, `--no-shuffle`)
-   fix the opening order only. A list of outcomes in the RMLOG header, each the next of its kind in
-   the order the game asks for them, taken in place of the generator's result; no seed is searched
-   for (a library has far more orders than there are seeds).
-   - **A shuffle** names the cards it leaves on top, e.g. `shuffle B top "Brainstorm" "Thoughtseize"
-     "Force of Will"`. `Orderer::shuffle_library` permutes with the game generator as it does now
-     (later unscripted draws stay aligned, and the cards the line does not name keep that order),
-     then moves a copy of each named card to positions 0, 1, 2, … and emits the same `obs_shuffle`.
-     A mulligan's shuffle is one of these.
-   - **A random pick** (a coin flip, a random discard) names its result.
-   - The order is set at the shuffle, not between decisions: a shuffle and a draw can share one
-     resolution, and a shuffle is the one moment a reorder breaks no seat's known positions
-     (`--selfcheck-knowledge`). A revealed hand sets nothing: its cards are placed at the draws
-     that brought them (item 2).
-   - The next line's index is game state (in the snapshot); `--replay` reads the list back from the
-     header. A named card absent from the library is fatal, naming the shuffle.
-4. **The lockstep driver** (L): the engine run over `--machine` under `--closed-decklist` with
-   item 2's setup, each decision answered from the recorded game, the RMLOG written as it goes.
-   - A log line is an intent matched against the live menu, as a `--play` spec is
-     (`src/agents/play_spec.h`): `casts X targeting Y` is the cast row and then the target row;
-     `plays`, `activates an ability of` (the ability picked by its quoted text), `is being attacked
-     by`, `blocks`, `mulligans`, `chooses to use`, `discards`, `has conceded`.
-   - A priority decision no line answers is a pass: the user was not shown the window (MTGO's
-     stops and yields) or passed.
-   - A choice no line narrates is read from the next snapshots: the card a search took, the card
-     put on the bottom, a surveil's or a scry's destination (card ids changing zone).
-   - Where MTGO and the engine ask in a different order, or one asks what the other does not
-     (auto-mana against MTGO's payment, a one-row decision the engine never asks, trigger order),
-     the driver answers the engine's question from the same lines.
-   - After each decision the engine's public state (life, zone counts, each zone's cards by name)
-     is compared with the snapshot that follows the matched line; the first difference stops the
-     run, naming the decision, the line and both states.
-5. **Replay's mark** (S): an imported log's header says so (a `FLAGS` word), and Replay shows the
-   omniscient and the opponent's views as partly invented.
-6. **A check:** the first target's anonymized game file with its RMLOG under `tests/mtgo/`,
-   a tier case converting it again to the same bytes and replaying it.
-7. **Bo3 and sideboarding** (M): a match's games as one RMLOG: who plays first in games 2 and 3 as
+1. **Mana payment from the record** (M): the driver runs under auto-mana, whose choice of lands can
+   differ from the player's (CR 601.2g–h) and leave a land the record then uses tapped (one sample
+   game stops there). Run under `--no-auto-mana` and tap what the record's tapped state shows; the
+   state messages do not say which lands paid a cost, only which are tapped afterwards.
+2. **An optional mill asks** (S, engine): `DB$ Mill | Optional$ True` (a Moloid token's trigger)
+   mills without asking; CR 603.5 has the player choose as it resolves. `effect_mill.cpp` does not
+   read `optional_choice`, and `--parse-report` does not flag it. One sample game stops there.
+3. **Replay's mark** (S): an imported log's header says so (a `FLAGS` word) and names its decks
+   (they are `temp/mtgo_<id>_a` / `_b` now); Replay shows the omniscient and the opponent's views as
+   partly invented (the opponent's unseen cards are filler).
+4. **Bo3 and sideboarding** (M): a match's games as one RMLOG: who plays first in games 2 and 3 as
    MTGO recorded it, each game's deck used as the sideboarding decisions' answer.
-8. **The state messages in the driver** (M): the decoder exists (`docs/mtgo_log_format.md`); what
-   is missing is its use: item 2's reconstruction reading tapped state, combat, the stack and the
-   turn and phase from the states, item 4's driver matching the engine's menu against the actions
-   MTGO offered at each prompt, and names for the property keys those need (about a hundred are
-   unnamed; tapped, attacking and power / toughness are inferred, not verified).
+5. **Random picks** (S): a third scripted outcome kind beside the shuffle and the random order, for a
+   random discard or reveal (`effect_discard.cpp`, `effect_reveal.cpp`, `effect_choose_card.cpp`).
+   No sample game needs it.
+6. **An unrecorded bottom order** (S): the cards a dig puts on the bottom in a random order
+   (Once Upon a Time) follow the generator; a game that draws them again diverges.
+7. **One shuffle per search** (S, engine): a search that finds several cards shuffles after each
+   one; CR 701.23 has one search and one shuffle. Unverified against a sample game.
+8. **The gate** (S): `tools/mtgo_import/check.py` (the reader, the reconstruction, the driver on the
+   fixture: same RMLOG bytes, replay, result) is run by hand; make it a tier case.
+9. **Text lines the reader does not parse** (S): about 3% of a wider sample's lines (search and
+   cycling reveals, scry, prevented damage, "couldn't put a triggered ability on the stack", a loss
+   on the match clock, which the engine has no equal of).
+10. **More of the state messages** (M): the driver reads the turn and phase, tapped state and power /
+   toughness (inferred keys, compared as soft differences); about a hundred property keys are
+   unnamed, among them the stack's order and damage assignment. The anonymizer alters a byte of
+   some state strings' pseudonyms.
+11. **Cards** (L): a match recorded only as a `Match_GameLog_*.dat` cannot be reconstructed (no
+   snapshots, no deck); with its `mtgo.log`, two further sample matches need 35 cards the vocab
+   lacks (Martyr of Sands, Psychic Frog, Ketramose, an Eldrazi list; `tools/onboard/`), and two
+   sample games need Staff of the Storyteller.
 
 Limits: a game converts only when all its seen cards are in the vocab and the engine's rules agree
 with MTGO's through the whole game; every stop of item 4 is a difference to classify (an engine bug,

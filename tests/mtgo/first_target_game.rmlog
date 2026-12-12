@@ -1,0 +1,289 @@
+RMLOG v3
+SEED 1
+FLAGS no-shuffle machine closed-decklist
+DECK_A temp/mtgo_968486808_a
+1 Arid Mesa
+1 Wasteland
+1 Plains
+1 Phelia, Exuberant Shepherd
+1 Wasteland
+1 Flooded Strand
+1 Quantum Riddler
+1 Force of Will
+1 Meticulous Archive
+1 Wastes
+1 Wastes
+1 Wastes
+1 Wastes
+1 Wastes
+1 Wastes
+1 Wastes
+1 Wastes
+1 Wastes
+1 Wastes
+1 Wastes
+1 Wastes
+1 Wastes
+1 Wastes
+1 Wastes
+1 Wastes
+1 Wastes
+1 Wastes
+1 Wastes
+1 Wastes
+1 Wastes
+1 Wastes
+1 Wastes
+1 Wastes
+1 Wastes
+1 Wastes
+1 Wastes
+1 Wastes
+1 Wastes
+1 Wastes
+1 Wastes
+1 Wastes
+1 Wastes
+1 Wastes
+1 Wastes
+1 Wastes
+1 Wastes
+1 Wastes
+1 Wastes
+1 Wastes
+1 Wastes
+1 Wastes
+1 Wastes
+1 Wastes
+1 Wastes
+1 Wastes
+1 Wastes
+1 Wastes
+1 Wastes
+1 Wastes
+1 Wastes
+
+SIDEBOARD:
+END_DECK
+DECK_B temp/mtgo_968486808_b
+1 Endurance
+1 Dryad Arbor
+1 Gaea's Cradle
+1 Prismatic Ending
+1 Forest
+1 Windswept Heath
+1 Windswept Heath
+1 Wooded Foothills
+1 Wooded Foothills
+1 Windswept Heath
+1 Windswept Heath
+1 Wasteland
+1 Wasteland
+1 Wasteland
+1 Wasteland
+1 Collector Ouphe
+1 Plains
+1 Swords to Plowshares
+1 Swords to Plowshares
+1 Swords to Plowshares
+1 Swords to Plowshares
+1 Frenzied Baloth
+1 Frenzied Baloth
+1 Scryb Ranger
+1 Savannah
+1 Savannah
+1 Noble Hierarch
+1 Noble Hierarch
+1 Noble Hierarch
+1 Noble Hierarch
+1 Knight of the Reliquary
+1 Knight of the Reliquary
+1 Knight of the Reliquary
+1 Knight of the Reliquary
+1 Icetill Explorer
+1 Karakas
+1 Keen-Eyed Curator
+1 Horizon Canopy
+1 Lush Portico
+1 Misty Rainforest
+1 Mole Man, Moloid Master
+1 Green Sun's Zenith
+1 Green Sun's Zenith
+1 Green Sun's Zenith
+1 Green Sun's Zenith
+1 Once Upon a Time
+1 Once Upon a Time
+1 Once Upon a Time
+1 Prismatic Ending
+1 Questing Beast
+1 Ghost Quarter
+1 Forest
+1 Sylvan Safekeeper
+1 Carnivorous Cultivator
+1 Carnivorous Cultivator
+1 Birds of Paradise
+1 Badgermole Cub
+1 Badgermole Cub
+1 Badgermole Cub
+1 Badgermole Cub
+
+SIDEBOARD:
+2 Endurance
+2 Choke
+3 Doorkeeper Thrull
+1 Gaddock Teeg
+2 Force of Vigor
+1 Light of Day
+1 Outland Liberator
+3 Thalia, Guardian of Thraben
+END_DECK
+RANDOM_SCRIPT
+strict
+shuffle B top "Noble Hierarch" "Green Sun's Zenith" "Once Upon a Time" "Sylvan Safekeeper" "Collector Ouphe" "Badgermole Cub" "Lush Portico" "Swords to Plowshares" "Scryb Ranger" "Dryad Arbor" "Prismatic Ending" "Birds of Paradise" "Karakas" "Knight of the Reliquary" "Badgermole Cub" "Ghost Quarter" "Noble Hierarch"
+shuffle A top "Force of Will" "Wastes" "Wastes" "Wastes" "Wastes" "Wastes" "Wastes"
+order B unrecorded
+END_RANDOM_SCRIPT
+DECISIONS
+0
+1
+0
+0
+0
+0
+1
+0
+0
+0
+0
+0
+0
+0
+0
+0
+0
+0
+0
+0
+0
+0
+0
+1
+0
+0
+0
+0
+0
+0
+0
+0
+0
+0
+0
+0
+0
+0
+1
+0
+1
+0
+1
+0
+0
+0
+1
+3
+0
+0
+0
+0
+0
+0
+0
+1
+4
+1
+1
+0
+0
+0
+0
+0
+0
+0
+0
+0
+0
+0
+0
+0
+1
+2
+0
+0
+1
+3
+0
+0
+0
+0
+0
+0
+0
+0
+0
+0
+1
+0
+0
+0
+0
+0
+0
+0
+0
+0
+0
+0
+1
+0
+0
+0
+0
+1
+1
+0
+0
+0
+0
+0
+0
+0
+0
+0
+1
+0
+0
+0
+0
+0
+0
+0
+0
+0
+0
+0
+0
+0
+0
+0
+0
+0
+0
+0
+0
+0
+0
+0
+0
+0
+-2

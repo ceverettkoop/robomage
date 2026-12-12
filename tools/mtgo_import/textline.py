@@ -117,11 +117,20 @@ def skeleton(text, players):
     # The ability text: the parenthesised part (a trigger's or activation's text, a spell's
     # chosen X). It may hold parentheses itself, so it runs from the first "(" to the last ")"
     # that is followed only by an optional targeting clause and the full stop.
+    # A spell's chosen X after its full stop, behind another parenthesised part and a targeting
+    # clause ("casts X (with 2 colors) targeting Y.(X is 1.)"), joins that part's text.
+    chosen_x = None
+    mx = re.search(r"\.\((X is \d+\.?)\)$", sk)
+    if mx and "(" in sk[:mx.start()]:
+        chosen_x = mx.group(1)
+        sk = sk[:mx.start()] + "."
     quote = None
     m = re.search(r"(\.?) ?\((.*)\)(?=(?: targeting [^()]*)?\.?$)", sk)
     if m:
         quote = m.group(2)
         sk = sk[:m.start()] + m.group(1) + " <Q>" + sk[m.end():]
+    if chosen_x:
+        quote = quote + "; " + chosen_x if quote else chosen_x
     return sk, cards, prefixes, quote
 
 

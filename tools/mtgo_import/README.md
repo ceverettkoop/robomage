@@ -17,6 +17,9 @@ python3 tools/mtgo_import/mtgo_log.py show  GAMEFILE [--messages] [--no-events]
 python3 tools/mtgo_import/mtgo_log.py leaks LOG GAMEFILE...            # no account name or login id of LOG
 python3 tools/mtgo_import/mtgo_log.py dat   LOG DATFILE...             # Match_GameLog .dat vs LOG's lines
 python3 tools/mtgo_import/reconstruct.py GAMEFILE... [--out SETUP.json] [--report] [--engine STEM]
+python3 tools/mtgo_import/intents.py GAMEFILE [--setup SETUP.json]   # the game's intents
+python3 tools/mtgo_import/drive.py GAMEFILE [--setup SETUP.json] [--out GAME.rmlog] [--report R.json]
+        [--verbose] [--narrative FILE] [--binary PATH] [--stem STEM] [--no-replay]
 python3 tools/mtgo_import/check.py                                     # checks; no raw log needed
 ```
 
@@ -44,6 +47,8 @@ python3 tools/mtgo_import/check.py                                     # checks;
   `--out` writes the setup (one game), `--engine STEM` its engine inputs (one game; below, "The
   engine's inputs") and prints the engine's command line. It exits 1 when the simulator finds a
   mismatch.
+- `drive.py` plays a game in the engine in lockstep with its record (below, "The lockstep
+  driver") and writes its decision log; `intents.py` prints the intents it drives by.
 
 Card names: a catalog id is named from the log's own text lines (`name_source: "log"`), else from
 Scryfall's `/cards/mtgo/<id>` (`"scryfall"`; the request carries only the id, a generic
@@ -56,8 +61,12 @@ Files: `logfile.py` (records, games, raw messages, account names, the `.dat` rea
 `textline.py` (the text-line parser), `anonymize.py` (pseudonyms, the leak check), `cards.py`
 (names, the vocab), `gamefile.py` (the game file: build, read, render), `mtgo_log.py` (the CLI),
 `reconstruct.py` (the reconstruction and its simulator), `forge_script.py` (what a card script
-says an ability does to a library), `check.py` (the checks; they also reconstruct the committed
-game and compare the result with `tests/mtgo/first_target_game.setup.json`).
+says an ability does to a library), `statemsg.py` (the state messages' decoder), `intents.py`
+(the game's intents), `drive.py` (the lockstep driver), `check.py` (the checks; they also
+reconstruct the committed game and compare the result with
+`tests/mtgo/first_target_game.setup.json`, unit-check the intent builder and the menu matcher,
+and, with `bin/debug/robomage` built, convert the committed game again against
+`tests/mtgo/first_target_game.rmlog`).
 
 ## The source
 
@@ -123,7 +132,8 @@ time, `HH:MM:SS`):
 **`parsed`** (from `textline.py`): `kind`; `actor` (the seat acting, or null); `cards`, every card
 reference in order, each `{name, catalog_id, text_id, card_id}`; `targets` (after "targeting":
 `{card}`, `{player: seat}` or `{text}`); `ability_text` (the parenthesised text: a trigger's or
-activation's rules text, a cast's "X is 2."); and the kind's own fields (`card`, `objects`,
+activation's rules text, a cast's "X is 2."; a cast's "(with 2 colors) targeting Y.(X is 1.)" gives
+"with 2 colors; X is 1."); and the kind's own fields (`card`, `objects`,
 `source`, `count`, `number`, `counter`, `cost`, `how`, `token`, `revealed`, `hand_size`,
 `defender`, `player`, …). Kinds: turn, roll, joined, left, play_first, opening_hand, mulligan,
 mulligan_bottom, skip_draw, draw, play_land, cast, activate, trigger, library_top,
@@ -434,3 +444,108 @@ swapped, a wrong opening hand), runs the substitution path under a vocab without
 user's deck cards, and compares the committed setup file with a fresh one (rewrite it with
 `reconstruct.py tests/mtgo/first_target_game.jsonl --out tests/mtgo/first_target_game.setup.json`
 after an intended change, or when the vocab changes).
+
+## The lockstep driver
+
+`drive.py GAMEFILE` starts the engine on the setup's inputs (the setup is reconstructed afresh, or
+read with `--setup`) with `--machine --narrative --seed 1 --no-shuffle --closed-decklist
+--random-script …` (and `--decision-log GAME.rmlog` with `--out`), from `bin/`, its inputs under
+`bin/resources/decks/temp/<stem>` (default `mtgo_<game id>`; the deck names, and so the stem, are
+in the decision log's header). Auto-mana is on, as for every engine consumer: costs are paid by
+the engine, so the record's choice of lands is not replayed (the comparison below reads tapped
+state as soft). It answers every decision of both seats: a decision an intent answers takes the
+matching row, a priority decision with nothing to do passes, a mandatory choice no intent answers
+takes a documented default or stops the run. The game ends with the record's concession (`-2`) or
+by the rules (the record's last attack); the driver then checks the engine's `GAME_RESULT` against
+the record's winner and, with `--out`, replays the log (`--replay … --narrative`) and requires the
+same narrative and result lines.
+
+### Intents
+
+`intents.py` reads the game file into intents, in record order. Each has a seat, a kind, its
+record line, its moment (the game turn from the turn lines, the step from the latest state
+message whose turn element is that turn's, `PHASE_STEP`), and for a priority action the stack at
+it (the latest snapshot's stack objects: a spell by its name, an ability, an id no cast line names,
+by its source's name and `ABILITY`). Optional intents are sub-choices the engine may not ask (a
+one-row decision is taken unasked); they are dropped when their parent action is done.
+
+| Kind | From | Answers |
+|---|---|---|
+| `keep`, `mulligan`, `bottom` | the opening hand and mulligan lines; the setup timeline's `bottom` events | the mulligan decisions, the cards put on the bottom |
+| `play_land`, `cast`, `activate` | the line; `how` (warp, free, evoke, flashback; `alt` for a cost the line spells out) picks the cast row; `origin` (exile, graveyard: one fewer of the card there in the snapshot after) picks the row whose card is in that zone | a priority decision at the moment and stack |
+| `target` | a cast's or activation's targets | `SELECT_TARGET` / `DIVIDE_DAMAGE`: a card (by name), a player, a spell or ability on the stack (its source's name) |
+| `x` | "X is N" in the line | `CHOOSE_X` "X = N" |
+| `delve`, `pay_exile` | the caster's cards new in exile in the snapshot after a cast: from the graveyard (delve), from the hand (a pitch cost); a pitch's "exiles … with with" line | the delve count and cards, a `PAYING_COSTS` exile |
+| `sacrifice`, `return_cost` | the actor's permanents gone to the graveyard across an action (other than its source); "returns P … with with S" before S's activation | `SACRIFICE_PERMANENT`, `RETURN_PERMANENT` |
+| `enter_as` | a cast card whose snapshot name differs from its cast name within `ENTERED_AS_SNAPSHOTS` (a clone) | `CHOOSE_CARD` "Enter as a copy of …" |
+| `trigger_target` | a trigger line's targets; a trigger line with none chose none (an "up to one") | the trigger's target |
+| `number` | energy paid ("removes N energy counters from <player>") | a resolving spell's `CHOOSE_X` N |
+| `attack` | "is being attacked by" lines in a row: each attacker and what it attacks (the player, or the planeswalker or battle) | `SELECT_ATTACKER` per creature, `ATTACK_TARGET`, the confirm |
+| `block` | block lines in a row (a "stops blocking" removes that blocker's pair); the attacker's MTGO id | `SELECT_BLOCKER`, `BLOCK_TARGET`, the confirm |
+| `surveil` | "on top" / "into the graveyard" lines (the card from the setup's seat-filtered latest one-card look) | a surveil's or put-back's rows |
+| `search`, `dig` | the setup timeline's `search` (at its snapshot) and `take_from_top` events | the search, the dig pick |
+| `discard`, `shuffle`, `optional` | discard, shuffle, "chooses to / declines to use" lines | the discard, `SHUFFLE` / `DONT_SHUFFLE`, `OPTIONAL_YESNO` (a declining row: one beginning `NEGATIVE_WORDS`) |
+| `concede` | the concession line | `-2` at the conceding seat's first decision at or after its moment |
+
+### Matching and passing
+
+Rows are matched by meaning (category, card name folded, a token's " Token" off, variants, the
+source object's zone), never by index. At a priority decision the driver looks at the first
+required intent: one of the other seat, or not yet at its moment (turn, step, stack: the recorded
+stack's names each one of an engine stack object's names, `View.stack_fits`; an ability is also
+known by its source as a copy and a delayed trigger by the card that created it), is a pass; a
+sub-choice waits for its action. An intent whose moment the engine has passed stops the run
+("went past the moment"), naming the menu it had at the moment, or the stack it had there. A
+mandatory choice takes the first matching intent of its seat, skipping optional ones and, counted
+as `reordered`, the other seat's. MTGO's one combat damage phase is the first-strike damage step in
+a turn whose combat had one. Of several same-named rows a block's attacker is the one with the
+power and toughness of the record's MTGO object (its latest state message).
+
+### Defaults
+
+A mandatory choice no intent answers takes one of these, each listed in the report:
+
+- **no attackers / no blockers**: the confirm, when the record declares none;
+- **the defending player**: an attack target the record does not name;
+- **trigger order** (`ORDER_TRIGGERS`): the order of the record's trigger lines (the first put on
+  the stack first);
+- **the top of a library** (`TOP_LIBRARY`): cards put back from the hand (Brainstorm) are the
+  setup's `put_back` event's (for the opponent, the setup's assumption), the one the game draws
+  last deepest; a rearrangement puts each card at the depth the setup's library model
+  (`intents.library_top_order`: the order the game then took cards from the top) gives it, a card
+  the model does not list deepest;
+- **a clone entering as itself**: `Enter as <itself>` when the record's catalog never changed;
+- **convoke among same-named creatures**: the first (the record does not say which);
+- **damage assignment** (`ASSIGN_DAMAGE`): lethal damage to the blockers the record shows going to
+  a graveyard in that combat, then done.
+
+Any other unanswered mandatory choice stops the run with the menu and the next intent.
+
+### Comparison
+
+At every decision outside a cast, activation, trigger placement or resolution in progress the
+engine's state is compared with the record's snapshots between the last matched intent's line and
+the next required one's, of the same turn and step, outside a multi-snapshot window and not taken
+mid-action (a state message with a prompt and no turn element), whose stack fits the engine's. One
+equal snapshot is enough. **Hard** (the run stops at the first difference, with the snapshot, the
+intents around it and the two states side by side): both players' life, hand and library counts,
+the battlefield per controller, graveyards and exile per owner by name, and the user's hand by
+name. **Soft** (listed, never a stop): tapped state and power / toughness of the battlefield from
+the state message (a 0/0, a noncreature's, left out). A step whose last snapshot shows another
+stack (MTGO took none after the stack emptied) is not compared against an earlier snapshot.
+
+### The report
+
+Printed (and with `--report` written as JSON): decisions, intents, matched, passes, each default
+with its decision and reason, the dropped optional intents (`dropped (not asked)`), the reordered
+ones, the comparisons (decisions that agreed with a snapshot, those with none comparable, the
+turns compared, every soft difference), the result lines, the replay's verdict, and where and why
+it stopped. `converted` is true when the game ended with no required intent left, the result is
+the record's and the replay reproduces the run. `--verbose` prints one line per decision: the
+choice and why.
+
+`check.py` converts the committed game again from the committed setup and requires the bytes of
+`tests/mtgo/first_target_game.rmlog`, its replay, the recorded result, one default and no soft
+difference (rewrite the log with `drive.py tests/mtgo/first_target_game.jsonl --setup
+tests/mtgo/first_target_game.setup.json --out tests/mtgo/first_target_game.rmlog` after an
+intended change).
