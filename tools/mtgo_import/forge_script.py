@@ -44,14 +44,18 @@ def parse_params(body):
 
 
 class Script:
-    """One card script: its `A:` and `T:` lines (in order), its SVars, its oracle text."""
+    """One card script: its `A:` and `T:` lines (in order), its SVars, its oracle text, its type
+    line's words."""
 
     def __init__(self, text):
         self.abilities = []  # [(kind "A" | "T", params)]
         self.svars = {}
         self.oracle = ""
+        self.types = []
         for line in text.splitlines():
-            if line.startswith("A:"):
+            if line.startswith("Types:"):
+                self.types = line[6:].split()
+            elif line.startswith("A:"):
                 self.abilities.append(("A", parse_params(line[2:])))
             elif line.startswith("T:"):
                 self.abilities.append(("T", parse_params(line[2:])))
@@ -195,3 +199,24 @@ def library_steps(script, ability):
         elif api == "RearrangeTopOfLibrary":
             steps.append({"step": "rearrange", "may_shuffle": p.get("MayShuffle") == "True"})
     return steps
+
+
+def is_land(name):
+    """Whether a card's front face is a land (its type line has `Land`); None without a script."""
+    script = load_script(name)
+    if script is None:
+        return None
+    return "Land" in script.types
+
+
+def reveals_hand(name):
+    """Whether a card's script has a player reveal their whole hand: a `RevealHand`, or a
+    `Discard` whose `Mode$` reveals the hand first (Thoughtseize's `RevealYouChoose`)."""
+    script = load_script(name)
+    if script is None:
+        return False
+    for p in [p for _, p in script.abilities] + list(script.svars.values()):
+        api = p.get("_api")
+        if api == "RevealHand" or (api == "Discard" and p.get("Mode", "").startswith("Reveal")):
+            return True
+    return False

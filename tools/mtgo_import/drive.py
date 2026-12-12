@@ -3,19 +3,24 @@
 engine, every decision of both seats answered from the record, the engine's state checked
 against the record's snapshots as it goes, and the game's decision log (RMLOG) written.
 
-    python3 tools/mtgo_import/drive.py GAMEFILE [--setup SETUP.json] [--out GAME.rmlog]
-        [--report REPORT.json] [--verbose] [--narrative FILE] [--binary PATH] [--stem STEM] [--no-replay]
+    python3 tools/mtgo_import/drive.py GAMEFILE [--setup SETUP.json | --match] [--opp-deck STEM]
+        [--opp-threshold T] [--out GAME.rmlog] [--report REPORT.json] [--verbose] [--narrative FILE]
+        [--binary PATH] [--stem STEM] [--no-replay]
 
 The engine runs on the machine protocol (`--machine`) with both seats on its stream, under
 `--closed-decklist`, `--no-shuffle`, the setup's decks and random script (`reconstruct.py`,
 README.md "The engine's inputs") and `--decision-log`, with auto-mana on: mana is paid by the
 engine's auto-payer and MTGO's payments are no decisions. The intents are `intents.py`'s; the
 matching, passing and default rules, the comparison and the report are in README.md ("The
-lockstep driver"). Exit status: 0 when the game converted (every intent matched, the recorded
-end reached, the result and the replay agreeing), 1 otherwise.
+lockstep driver"). With `--out` it writes beside the decision log the provenance sidecar
+`<stem>.provenance.json` (provenance.py). A game whose opponent needs a deck (no list at or
+above the threshold, no `--opp-deck`) is not played and writes neither. Exit status: 0 when the
+game converted (every intent matched, the recorded end reached, the result and the replay
+agreeing, the opponent's hand at each of its decisions the setup's), 1 otherwise.
 """
 
 import argparse
+import collections
 import json
 import os
 import re
@@ -30,6 +35,7 @@ sys.path.insert(0, os.path.join(REPO, "python"))
 import cards as cardmod  # noqa: E402
 import gamefile  # noqa: E402
 import intents as intentmod  # noqa: E402
+import provenance  # noqa: E402
 import reconstruct  # noqa: E402
 import statemsg  # noqa: E402
 
@@ -553,6 +559,12 @@ class Driver:
         self.stack_miss = None
         self.first_strike_turn = None
         self.concede_sent = False
+        # Provenance: per decision the deciding seat and, for the opponent's, its hand by class.
+        self.opp = "A" if self.user == "B" else "B"
+        self.hand_timeline = provenance.HandTimeline(setup, self.mom)
+        self.provenance = {}
+        self.provenance_errors = []
+        self.put_back_done = {}  # (snapshot, the put-back's cards) -> the keys already put back
 
     # The trigger lines without targets, per seat: the order hints of an ORDER_TRIGGERS decision.
     def _trigger_lines(self):
@@ -570,6 +582,8 @@ class Driver:
         cmd = [os.path.realpath(self.binary), "--machine", "--narrative", "--seed", "1",
                "--deck-a", temp + "_a", "--deck-b", temp + "_b", "--no-shuffle", "--closed-decklist",
                "--random-script", "resources/decks/temp/%s.random" % self.stem]
+        # The engine's mark of an imported game (which seat is the recorded user's) goes here, as
+        # one more flag of the command (it is recorded in the decision log's header).
         if self.out:
             cmd += ["--decision-log", os.path.abspath(self.out)]
         return cmd
@@ -612,6 +626,7 @@ class Driver:
         return step
 
     def decide(self, view):
+        self._note_provenance(view)
         view.record_pt = self._record_pt
         if view.step == "FIRST_STRIKE_DAMAGE":
             self.first_strike_turn = view.turn
@@ -629,6 +644,24 @@ class Driver:
             self.concede_sent = True
             return CONCEDE_GAME
         return view.wire(row)
+
+    def _note_provenance(self, view):
+        """The decision's provenance entry: its seat; for the opponent's, its hand by class
+        (provenance.py), the engine's hand at the decision checking the timeline's."""
+        entry = {"seat": view.seat}
+        if view.seat == self.opp:
+            hand = [o["name"] for o in view.objects.values() if o["zone"] == "HAND" and o["owner"] == view.seat]
+            nxt = self._next_required()
+            hi = nxt.rec if nxt is not None else len(self.records)
+            counts, why = self.hand_timeline.at(hand, hi)
+            if counts is None:
+                entry["error"] = why
+                self.provenance_errors.append("decision %d: %s" % (view.decision, why))
+            else:
+                entry["hand"] = counts
+                if why:
+                    entry["ambiguous"] = True
+        self.provenance[view.decision] = entry
 
     def _died_in_combat(self, view):
         """The names (keys) of the cards that went to a graveyard in this turn's combat damage
@@ -751,6 +784,11 @@ class Driver:
 
     def _priority(self, view):
         x = self._next_required()
+        if x is None and self.last_matched is not None and view.turn == self.last_matched.turn:
+            # The record's last action is done and its end (a combat's damage) follows in this
+            # turn: a seat with something it could do passes.
+            self.stats["passes"] += 1
+            return view.pass_row(), "pass (the record's actions are done; its end follows in this turn)"
         if x is None:
             raise Stop("decision %d: the record has no intent left and the game goes on" % view.decision,
                        ["at %s, Player %s to act" % (view.where(), view.seat)] + view.menu_text())
@@ -875,6 +913,12 @@ class Driver:
                  % (", ".join(sorted(died)) or "none"), hit[:1] or done)
         elif "TOP_LIBRARY" in cats:
             d = self._top_order(view)
+        elif view.turn == 0 and any(r.desc.startswith("Decline: begin the game with") or r.desc.endswith("opening-hand ability")
+                                    for r in view.menu):
+            # An opening-hand action (Leyline, Gemstone Caverns) no intent answers: the record
+            # shows no such card acting before the first turn (it may be a card of the fill).
+            d = ("decline an opening-hand action the record does not show",
+                 [r for r in view.menu if r.desc.startswith("Decline: ")])
         elif cats == {"CHOOSE_CARD"} and all(r.desc.lower().startswith("enter as") for r in view.menu):
             own = view.pending_card
             d = ("a clone entered as itself (the record shows its own catalog)",
@@ -895,23 +939,30 @@ class Driver:
     def _top_order(self, view):
         """TOP_LIBRARY (a rearrangement or put-back of the top): the card the setup's library model
         has at this row's depth from the top (`intents.library_top_order`: the order the game then
-        took the cards from the top); a row with no depth (each pick put on top, the first deepest)
-        takes the deepest of the cards that model lists."""
+        took the cards from the top, started where the cards now on top fit it best); a row with
+        no depth (each pick put on top, the first deepest) takes the deepest of the cards that
+        model lists. Cards put back from the hand go one per decision, the put-back's cards in the
+        order the model takes them after it."""
         lo = self.last_matched.rec if self.last_matched is not None else 0
         snap = self.mom.snapshot[lo]
-        order = intentmod.library_top_order(self.setup, view.seat, snap, self.vocab)
-        keys = [key(n) for n in order]
         rows = [r for r in view.menu if r.cat == "TOP_LIBRARY"]
+        order = intentmod.library_top_order(self.setup, view.seat, snap, self.vocab, [r.card for r in rows])
+        keys = [key(n) for n in order]
         if rows and all(view.objects.get(r_src, {}).get("zone") == "HAND" for r_src in self._row_sources(view, rows)):
             # Cards put back from the hand (Brainstorm): which ones the setup's put_back event says
             # (the opponent's are its assumption), deepest first in the order the game drew them.
             back = intentmod.put_back_cards(self.setup, view.seat, snap, self.vocab)
+            keys = [key(n) for n in intentmod.library_top_order(self.setup, view.seat, snap, self.vocab,
+                                                                after_put_back=True)]
             if back:
-                pending = [key(n) for n in back]
-                cand = [r for r in rows if key(r.card) in pending]
+                # The put-back's cards not yet put back (one is put back per decision).
+                done = self.put_back_done.setdefault((snap, tuple(back)), [])
+                pending = collections.Counter(key(n) for n in back) - collections.Counter(done)
+                cand = [r for r in rows if pending[key(r.card)] > 0]
                 if cand:
                     # A card the game never took from the top again stayed deepest.
                     ranked = sorted(cand, key=lambda r: keys.index(key(r.card)) if key(r.card) in keys else len(keys))
+                    done.append(key(ranked[-1].card))
                     return ("put back from the hand per the setup (%s)" % ", ".join(back), [ranked[-1]])
         depth = rows[0].ordinal if rows else -1
         if depth >= 0 and depth < len(keys):
@@ -1038,7 +1089,10 @@ class Driver:
             "reordered": st["reordered"], "comparisons": {"hard_ok": st["compared"], "uncompared": st["uncompared"],
                                                          "turns_compared": sorted(t + 1 for t in st["turns_compared"]),
                                                          "soft": st["soft"]},
-            "result": self.result_lines, "converted": False}
+            "result": self.result_lines, "converted": False,
+            "opponent_list": {k: (self.setup.get("opponent_list") or {}).get(k) for k in ("stem", "score", "status")},
+            "provenance": provenance.totals(self.setup, self.provenance)}
+        report["provenance"]["errors"] = self.provenance_errors
         if stop is not None:
             report["stopped"] = {"reason": stop.reason, "detail": stop.detail}
             nxt = self._next_required()
@@ -1050,8 +1104,11 @@ class Driver:
         else:
             expected = self._expected_result()
             got = self.result_lines[0] if self.result_lines else None
-            if expected and got and expected in got:
+            if expected and got and expected in got and not self.provenance_errors:
                 report["converted"] = True
+            elif self.provenance_errors:
+                report["stopped"] = {"reason": "the opponent's hand differs from the setup's timeline at %d decisions"
+                                               % len(self.provenance_errors), "detail": self.provenance_errors[:5]}
             else:
                 report["stopped"] = {"reason": "the result differs: record %r, engine %r" % (expected, got)}
         return report
@@ -1089,11 +1146,32 @@ def replay_check(binary, log_path, narrative, result_lines):
 rm_driver._DIAGNOSTIC_PREFIXES_STR = tuple(p.decode() for p in rm_driver._DIAGNOSTIC_PREFIXES)
 
 
-def load_setup(game, setup_path):
+def load_setup(game, setup_path, match=False, threshold=reconstruct.opplist.DEFAULT_THRESHOLD, opp_deck=None,
+               fill_seed=None, match_evidence=None):
+    """The setup: read from `setup_path`, else reconstructed (with `match` over the game's match)."""
     if setup_path:
         with open(setup_path, encoding="utf-8") as f:
             return json.load(f)
-    return reconstruct.reconstruct(game)[0]
+    for _ev, games in reconstruct.read_games([game], match, cardmod.Vocab(), threshold, opp_deck, fill_seed,
+                                             match_evidence):
+        for path, setup, _h, _r in games:
+            if os.path.abspath(path) == os.path.abspath(game):
+                return setup
+    raise ValueError("%s: not reconstructed" % game)
+
+
+def write_sidecar(path, setup, entries, rmlog):
+    """The provenance sidecar (provenance.py) of a decision log."""
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(provenance.sidecar(setup, entries, os.path.basename(rmlog)), f, indent=1)
+        f.write("\n")
+    os.replace(tmp, path)
+
+
+def sidecar_path(rmlog):
+    stem = rmlog[:-len(".rmlog")] if rmlog.endswith(".rmlog") else rmlog
+    return stem + ".provenance.json"
 
 
 def print_report(report, out=print):
@@ -1101,6 +1179,14 @@ def print_report(report, out=print):
     out("  decisions %d, intents %d, matched %d, passes %d, defaults %d, dropped (not asked) %d, reordered %d" % (
         report["decisions"], report["intents"], report["matched"], report["passes"], len(report["defaults"]),
         len(report["dropped"]), len(report["reordered"])))
+    ol, pv = report.get("opponent_list") or {}, report.get("provenance") or {}
+    if ol.get("stem"):
+        out("  opponent list %s (score %.2f, %s)" % (ol["stem"], ol["score"], ol["status"]))
+    if pv:
+        hc = pv["hand_cards"]
+        out("  provenance: %d opponent decisions (%d exact, %d ambiguous); hand cards over them %d certain, "
+            "%d assigned, %d list; slots %s" % (pv["opponent_decisions"], pv["opponent_exact"], pv["opponent_ambiguous"],
+                                               hc["certain"], hc["assigned"], hc["list"], pv["slots"]))
     c = report["comparisons"]
     out("  comparisons: %d decisions agreed with a snapshot, %d had no comparable snapshot; turns compared %s; "
         "%d soft differences" % (c["hard_ok"], c["uncompared"], c["turns_compared"], len(c["soft"])))
@@ -1132,13 +1218,22 @@ def main(argv=None):
     ap.add_argument("--verbose", action="store_true", help="one line per decision: the choice and why")
     ap.add_argument("--no-replay", action="store_true", help="skip the --replay check of the written log")
     ap.add_argument("--narrative", metavar="FILE", help="write the engine's narrative to FILE")
+    ap.add_argument("--match", action="store_true",
+                    help="reconstruct the game with the other games of its match (the opponent's evidence pooled)")
+    reconstruct.add_list_args(ap)
     args = ap.parse_args(argv)
     if not os.path.exists(args.binary):
         print("drive.py: no engine at %s (make NO_PROVISION=1)" % args.binary, file=sys.stderr)
         return 2
-    setup = load_setup(args.game, args.setup)
-    if not setup.get("convertible"):
-        print("drive.py: %s is not convertible: %s" % (args.game, "; ".join(setup.get("reasons", []))), file=sys.stderr)
+    try:
+        setup = load_setup(args.game, args.setup, args.match, args.opp_threshold, args.opp_deck, args.fill_seed,
+                           reconstruct.load_match_evidence(args.match_evidence))
+    except ValueError as e:
+        ap.error(str(e))
+    why = reconstruct.not_ready_reason(setup)
+    if why:
+        # No decision log and no sidecar for a game that cannot be played.
+        print("drive.py: %s %s" % (args.game, why), file=sys.stderr)
         return 1
     d = Driver(args.game, setup, binary=args.binary, out=args.out, stem=args.stem, verbose=args.verbose)
     stop = d.run()
@@ -1150,6 +1245,8 @@ def main(argv=None):
         ok, msg = replay_check(args.binary, args.out, d.narrative, d.result_lines)
         report["replay"] = msg
         report["converted"] = ok
+    if args.out and os.path.exists(args.out):
+        write_sidecar(sidecar_path(args.out), setup, d.provenance, args.out)
     print_report(report)
     if args.report:
         with open(args.report, "w", encoding="utf-8") as f:

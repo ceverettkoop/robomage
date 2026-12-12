@@ -260,6 +260,30 @@ engine re-executes (`docs/workbench.md` §5), so a game opens only if the engine
    lacks (Martyr of Sands, Psychic Frog, Ketramose, an Eldrazi list; `tools/onboard/`), and two
    sample games need Staff of the Storyteller.
 
+**The opponent's hidden cards** are inferred (`tools/mtgo_import/README.md`): its seen cards pooled
+over the match and placed in the hand slots the record allows (`certain` where one card fits,
+`assigned` otherwise: timing rarely forces a slot, so a game has 0 to 2 certain ones), the unseen
+slots filled from the local decklist that best matches the pooled cards (`list`), and the counts of
+each kind in the opponent's hand written per decision beside the RMLOG (`<stem>.provenance.json`).
+A game whose opponent matches no list above the threshold writes no RMLOG until the user names one
+(`--opp-deck`). What remains:
+
+12. **The user's frames depend on the fill** (M, engine): two fills of one game give the user's seat
+    different frames beyond `header.decision` (which counts the opponent's extra priority
+    decisions). Auto-mana picks the opponent's lands to tap from its hand's color demand, so
+    `object.tapped` and `player.potential_*` differ; and a target menu's row order follows entity
+    order, which follows the opponent's deck file. Reading the lands tapped from the record (item 1)
+    removes the first; the second is a menu order to make canonical.
+13. **A revealed opponent hand** has no example in the sample: the rule pinning the hand's slots at
+    a reveal is covered by synthetic tests only.
+14. **Sideboard outs** come from the sideboard guide where the matchup has one; no sample matchup
+    does, so what left for a sided-in card is the unseen card of its kind with the most copies.
+
+Deferred, perhaps for good: a hand consistent with the play. A list card is placed without regard to
+what the opponent did (a land in hand through a missed land drop, a free counterspell while a spell
+resolved); excluding such hands, or sampling fills weighted by the policy's probability of the
+recorded actions, is not planned.
+
 Limits: a game converts only when all its seen cards are in the vocab and the engine's rules agree
 with MTGO's through the whole game; every stop of item 4 is a difference to classify (an engine bug,
 a `docs/rules_deviations.md` entry, or a driver gap). An ambiguity between the user's passing and

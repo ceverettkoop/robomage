@@ -16,10 +16,12 @@ python3 tools/mtgo_import/mtgo_log.py split LOG --out DIR [--game ID] [--name FI
 python3 tools/mtgo_import/mtgo_log.py show  GAMEFILE [--messages] [--no-events]
 python3 tools/mtgo_import/mtgo_log.py leaks LOG GAMEFILE...            # no account name or login id of LOG
 python3 tools/mtgo_import/mtgo_log.py dat   LOG DATFILE...             # Match_GameLog .dat vs LOG's lines
-python3 tools/mtgo_import/reconstruct.py GAMEFILE... [--out SETUP.json] [--report] [--engine STEM]
+python3 tools/mtgo_import/reconstruct.py GAMEFILE... [--match] [--out SETUP.json] [--out-dir DIR] [--report]
+        [--engine STEM] [LIST OPTIONS]
 python3 tools/mtgo_import/intents.py GAMEFILE [--setup SETUP.json]   # the game's intents
-python3 tools/mtgo_import/drive.py GAMEFILE [--setup SETUP.json] [--out GAME.rmlog] [--report R.json]
-        [--verbose] [--narrative FILE] [--binary PATH] [--stem STEM] [--no-replay]
+python3 tools/mtgo_import/drive.py GAMEFILE [--setup SETUP.json | --match] [LIST OPTIONS] [--out GAME.rmlog]
+        [--report R.json] [--verbose] [--narrative FILE] [--binary PATH] [--stem STEM] [--no-replay]
+# LIST OPTIONS: [--opp-deck STEM] [--opp-threshold T] [--fill-seed N] [--match-evidence SETUP.json]
 python3 tools/mtgo_import/check.py                                     # checks; no raw log needed
 ```
 
@@ -42,13 +44,22 @@ python3 tools/mtgo_import/check.py                                     # checks;
 - `dat` compares a `Match_GameLog_<match token>.dat` with the log's opcode `0x1103` lines of the
   same match.
 - `reconstruct.py` computes a game's setup file (below) and runs the simulator on it: one summary
-  line per game (convertible, shuffles per seat, the opponent's known and invented cards, the
-  windows it could not explain, conflicts, the simulator's result), `--report` the whole account,
-  `--out` writes the setup (one game), `--engine STEM` its engine inputs (one game; below, "The
-  engine's inputs") and prints the engine's command line. It exits 1 when the simulator finds a
-  mismatch.
+  line per game (convertible, shuffles per seat, the opponent's list, its score and the cards
+  brought in and cut, the placement's counts, the windows it could not explain, conflicts, the
+  simulator's result), `--report` the whole account,
+  `--out` writes the setup (one game), `--out-dir DIR` each game's as `DIR/<game file stem>.setup.json`,
+  `--engine STEM` its engine inputs (one game; below, "The engine's inputs") and prints the
+  engine's command line. `--match` reads each named game with the other games of its match (below,
+  "The match evidence") and prints each match's pooled evidence after its games. The list options
+  are below ("The opponent's list and the fill"); `--match-evidence SETUP.json` takes the match
+  evidence from a setup file written with `--match`, for a game whose other games are not at hand
+  (the committed fixture). It exits 1 when the simulator finds a mismatch, and when a game is not
+  ready to play (it then writes no engine inputs and prints why: "needs an opponent deck: pass
+  --opp-deck <stem>", "not convertible: …").
 - `drive.py` plays a game in the engine in lockstep with its record (below, "The lockstep
-  driver") and writes its decision log; `intents.py` prints the intents it drives by.
+  driver") and writes its decision log and the log's provenance sidecar (below, "Provenance");
+  `--match` and the list options are `reconstruct.py`'s, for the setup it reconstructs.
+  `intents.py` prints the intents it drives by.
 
 Card names: a catalog id is named from the log's own text lines (`name_source: "log"`), else from
 Scryfall's `/cards/mtgo/<id>` (`"scryfall"`; the request carries only the id, a generic
@@ -60,13 +71,18 @@ null name.
 Files: `logfile.py` (records, games, raw messages, account names, the `.dat` reader),
 `textline.py` (the text-line parser), `anonymize.py` (pseudonyms, the leak check), `cards.py`
 (names, the vocab), `gamefile.py` (the game file: build, read, render), `mtgo_log.py` (the CLI),
-`reconstruct.py` (the reconstruction and its simulator), `forge_script.py` (what a card script
-says an ability does to a library), `statemsg.py` (the state messages' decoder), `intents.py`
+`reconstruct.py` (the reconstruction and its simulator), `placement.py` (the opponent's hand
+placement), `evidence.py` (the opponent's evidence over a match), `opponent_list.py` (the
+opponent's list, the game's sixty and the fill), `provenance.py` (the provenance sidecar),
+`forge_script.py` (what a card
+script says an ability does to a library, whether it reveals a hand, whether it is a land), `statemsg.py` (the state messages' decoder), `intents.py`
 (the game's intents), `drive.py` (the lockstep driver), `check.py` (the checks; they also
 reconstruct the committed game and compare the result with
-`tests/mtgo/first_target_game.setup.json`, unit-check the intent builder and the menu matcher,
-and, with `bin/debug/robomage` built, convert the committed game again against
-`tests/mtgo/first_target_game.rmlog`).
+`tests/mtgo/first_target_game.setup.json`, unit-check the match evidence, the list's score and
+tie-break, the needs-deck outcome, the game's sixty, the provenance timeline and sidecar, the
+placement solver, the intent builder and the menu matcher, and, with `bin/debug/robomage` built,
+convert the committed game again against `tests/mtgo/first_target_game.rmlog` and
+`tests/mtgo/first_target_game.provenance.json`; below, "The checks").
 
 ## The source
 
@@ -361,14 +377,172 @@ shuffle's **tops**. Cards put on top (surveil kept, put back) are known cards, n
 puts everything back into the middle.
 
 The user's slots are named from the hand ids and library views. The opponent's are named when a
-card comes out of the hand (the hand's known card of that name, else its **earliest** unnamed
-card: an opening-hand card before a drawn one), the library's top (mill, surveil) or a search.
-The opponent's cards that left the hand unseen (a mulligan's bottom, a Brainstorm's put-back)
-are taken to be its latest unnamed ones. Every opponent card never named is invented.
+card comes out of the library's top (mill, surveil) or a search, and, for the cards that come out
+of its hand, by the placement below. Every opponent card never named is filled from the
+opponent's list (below, "The opponent's list and the fill").
+
+### The opponent's hand: placement by necessity
+
+The opponent's hand is never shown, only its count; a card is seen when it leaves the hand. Which
+hand slot (an opening-hand card or a draw, each a slot of the library model) a seen card was is
+decided after the whole game is read (`placement.py`). During the run every card that leaves the
+opponent's hand stands for a slot not yet chosen, and the hand becomes a list of events in record
+order: a card drawn (from a slot of the library, or a card put back or bounced coming back), a
+seen card leaving it (played, cast, discarded, pitched; the line's kind is kept), a card leaving
+it unseen into the library (a mulligan's bottom card, each card of a put-back), a card put back
+named in the library (milled, surveilled, searched), a mulligan (the whole hand back into the
+library), a revealed hand (a reveal line listing cards, from a card whose script reveals a hand:
+a `RevealHand`, or a `Discard` whose `Mode$` reveals first, as Thoughtseize's). What the record
+forces:
+
+- a card that left the hand was drawn before it left (every card in the hand at that moment is
+  one it can be, nothing drawn later);
+- a card that came out of the library (searched, milled, surveilled, revealed from the top, dug)
+  is a library slot of its own and was not in the hand; a card left on top (a surveil or scry
+  kept on top, a put-back) is the slot the next draw takes, unless a shuffle comes first, so a
+  put-back card drawn again, or named in the library, is the card that was put back;
+- a revealed hand holds exactly its cards: a reveal as large as the hand names every card then in
+  it, a smaller one names that many of them; a card seen later that it did not show was drawn
+  after it;
+- a mulligan takes the earlier hand: none of it can be a card seen later; a bounced card is back
+  in the hand under its name (`hand_in`), the same physical card and so the same slot;
+- a card known by name in the hand can only leave as that name.
+
+The counts already agree with the events (the reconstruction checks them window by window), so
+these are the only constraints; a choice of which card left is free otherwise. The solver tests
+feasibility exactly over states reduced to types (a card in the hand or put back is unnamed,
+named, or the one slot under test with the name it must end with): unnamed cards are
+interchangeable for everything later. The assignment is made in record order, each choice the
+first by the tie-break that keeps the rest feasible:
+
+- a seen card is a card of its name already known to be in the hand (a bounced card cast again);
+  else, a land played in the opponent's turn n (n > 1) when it played no land in its turn n − 1
+  is that turn's draw (its draw step's); else the earliest drawn card (an opening-hand card
+  before a drawn one);
+- a card leaving unseen (a put-back, a mulligan's bottom card) is the latest drawn card, the
+  cards of one put-back keeping their draw order (the earlier drawn on top).
+
+Each opponent **hand slot** (each card drawn from the library into the hand, the deal and the
+mulligans' sevens included) is then classified: `certain` when every feasible assignment gives it
+the same name, `assigned` when the assignment named it and another name (or none) is feasible,
+`list` when the assignment left it unnamed (the fill names it from the opponent's list). The names a slot
+can hold are found by asking, for each name seen after its draw and for none, whether an
+assignment exists with the slot fixed to it. The opponent's **library slots** (its cards made
+public from the library): a search's find is `certain`; cards one mill names together are taken
+in the line's order, any other order fitting the record as well, so each is `assigned` with the
+line's other names as alternatives (`certain` when they share one name). When the constraints
+cannot all hold, the first event no state reaches is listed under `conflicts` (prefixed "the
+opponent's hand:") and the assignment falls back to the tie-break alone; `placement.feasible` is
+false.
+
+### The match evidence
+
+`reconstruct.py --match GAMEFILE...` reads each named game with every game file of its directory
+that has its match id (`evidence.match_games`); each game is reconstructed alone, and the
+opponent's evidence is pooled over the match's games (`evidence.pool`): per card name the most
+copies the opponent showed **at one moment** in any game (its cards in public zones in one
+snapshot, each card id under the name it first showed, plus a revealed hand's cards at the
+reveal), a lower bound on its count in the 75; the games it was seen in, and whether game 1 showed
+it (main deck for certain) or only games 2 and 3 did (perhaps a sideboard card). At one moment,
+because a card that goes back into the library and comes out again is a new slot to the
+reconstruction: the reconstruction's own per-game count (`known_cards`) can count it twice. Every
+game's setup carries its match's evidence as `match_evidence`; without `--match` the pool is the
+game alone.
+
+### The opponent's list and the fill
+
+Every opponent card the record never shows (an unseen hand slot, the library below the cards the
+game reached, a shuffle's top no event names) is a card of a real deck list, the one that best
+holds what the opponent showed over the match (`opponent_list.py`).
+
+**The candidates** are every `.dk` under `bin/resources/decks/` but `temp/` and `tests/` (the pool
+`league/`, `candidates/`, the top level), by stem (`league/stoneblade`).
+
+**The score** of a list is the share of the match evidence's copies (per card the most seen at
+once, above) that its 75 holds: `Σ min(seen, in the 75) / Σ seen`. Ties on the score are broken,
+in order, by the more game-1 seen copies its main deck holds (`main_game_1`: game 1 showed the
+main deck), by the fewer seen copies beyond its main deck's count over every game
+(`contradicted`: copies that would have to be sideboard cards or deviations), and by the stem. In
+the sample, `league/stoneblade` and `league/uwx_control` both score 0.88 on match 291520971 and
+both hold the 16 game-1 copies; stoneblade has 5 seen copies beyond its main deck, uwx_control 6,
+so stoneblade is chosen. The fixture's game alone (9 cards) ties the two lists at 1.00 on every
+measure but the stem; over its match stoneblade scores 1.00 and uwx_control 0.97.
+
+**The threshold** (`--opp-threshold`, default 0.85): the best list is `chosen` when its score is
+at least the threshold. `--opp-deck STEM` (a full stem, or a last part naming one list) names the
+list outright, whatever its score (`named`). Below the threshold with no `--opp-deck` the game
+**needs a deck** (`needs_deck`): no list, no fill, no engine inputs; the setup records the five
+best `candidates`, and `reconstruct.py` and `drive.py` print "needs an opponent deck: pass
+--opp-deck <stem> (best: …)" and exit 1, the driver writing no decision log and no sidecar.
+
+**Not convertible**: a list holding a card that is not in the vocab (the deck's 75, the main deck
+or the sideboard) makes the game not convertible ("the opponent's list … has cards not in the
+vocab: …").
+
+**The game's sixty** (`compose`), from the list's main deck:
+
+1. A main deck larger than the game's library (the 80-card Yorion lists) is cut to its size,
+   lands and nonlands in the list's proportion (`round(size · lands / main)` lands kept), each
+   copy out the card of that kind with the most copies no seen card needs (ties by name), never a
+   copy of a card this game or game 1 showed (`trimmed`). A smaller main deck cannot fill the game
+   (`fill_failed`).
+2. Game 1 showed the main deck: each card game 1 showed more copies of than the main deck holds
+   comes in, from the list's sideboard when it has one ("seen in game 1, a sideboard card of the
+   list: in the main deck"), else as a deviation ("seen in game 1, not in the list").
+3. Then this game's seen cards: in games 2 and 3 a list sideboard card comes in as **sided in**;
+   in game 1 a list sideboard card is a deviation, and so is any card not in the list ("not in the
+   list: a deviation").
+4. Each card coming in puts one copy out, land for land and nonland for nonland, a copy no seen
+   card needs: when sideboarding, the outs of the sideboard guide's row for the matchup
+   (`python/sideboard_guides.json`, both decks pool decks: the user's identified by its 75), else
+   the card of that kind with the most such copies (ties by name); with none of that kind left the
+   other kind's (a `note`).
+5. The sideboard is the list's, less the sideboard cards brought in, plus the cards that went
+   out for them (15 for a 15-card sideboard); a deviation's card out and the trimmed cards leave
+   the 75.
+
+The setup's `opponent_list` records the outcome (below). The sample's lists (stoneblade, hogaak)
+have no guide row, so the fallback rule applies.
+
+**The fill** (`physical_fill`, `fill`). The sixty are physical cards, each a **seen** copy (up to
+the game's seen copies of its name) or a **list** card (the rest), followed through the setup:
+the opening order's named slots take a seen copy of their name, else a list one; its unseen slots
+take list cards in an order drawn from the generator, and the rest of the opening library follows
+in another drawn order. The timeline is then replayed for the opponent: draws, digs, mills and
+searches take their slots' cards out of the library (a deep search the deepest copy of its name
+no later slot needs), put-backs, bottoms and a mulligan's return put them back, and at each
+shuffle its named tops take a copy of their name from the library (a seen copy first), its unseen
+tops the library's list cards in a drawn order (then its seen copies). So every filled card was in
+the library, at the place the shuffle model gives it, when the game takes it. When a name the
+events need runs out (the seen copies at once are a lower bound), one more copy of it is added to
+the composition (`extra_seen`, as a card coming in) and the fill is redone, up to 20 times. The
+generator is `random.Random(game id)`; `--fill-seed N` seeds it with N instead (another fill of
+the same game). The same setup and seed give the same fill.
+
+What the fill writes: the opponent's `initial_order` and `opening_hands`, the shuffles' tops, the
+random outcomes, the timeline's cards (a filled event `filled: true`), the placement's unseen
+slots (`placement: "list"`, named), the opponent's deck (`decks`), and the assumption naming the
+list and the seed. Every opponent slot is then `certain`, `assigned` or `list`. No card is
+invented: there is no padding card, and no `invented` flag (`Wastes` remains only the stand-in for
+an unseen user deck card not in the vocab, `substitutions`).
+
+Filled cards stay hidden information, but the engine shows some effects of them to the user's
+seat: a filled instant the opponent could cast makes it decide at more priority windows, so the
+decision numbers (`header.decision`) the user's frames carry shift (the fixture: 143 decisions
+with the old padding, 145 with the fill, 143 under fill seed 7); auto-mana picks the lands a cost
+taps by the other cards in the hand's color demand, so which of the opponent's lands are tapped
+(public) can depend on the fill (a soft difference with the record either way); and a menu's
+rows for the opponent's permanents can come in another order (inferred: the order of entity ids,
+which follows the opponent's deck file). `check.py` measures the fixture (below, "The checks"):
+under fill seed 7 its user frames differ only in `header.decision`; under `--opp-deck
+league/uwx_control` they do not differ. Game 968487268 under fill seed 7 differs, besides the
+decision number, in `object.tapped` and `player.potential_u` (in 38 and 15 of the user's frames:
+the opponent's lands auto-mana tapped) and in one frame's order of two rows (the
+targets of the user's Wasteland).
 
 ### The setup file
 
-JSON, `"kind": "setup"`, `"format": "robomage-mtgo-setup"`, `"version": 2`. Card names are MTGO's
+JSON, `"kind": "setup"`, `"format": "robomage-mtgo-setup"`, `"version": 3`. Card names are MTGO's
 (the engine's for every card in the vocab); `lines` are the game file's `line` numbers (the
 source log's), `snapshot` 1-based snapshot numbers as `mtgo_log.py show` counts them.
 
@@ -378,16 +552,19 @@ source log's), `snapshot` 1-based snapshot numbers as `mtgo_log.py show` counts 
 | `seats` | `{A, B}`: `mtgo_seat`, `name` (pseudonym), `user`, `plays_first`. The player who played first is seat A |
 | `user_seat` | `"A"` or `"B"` |
 | `convertible`, `reasons` | false when a card seen in a line or a snapshot (outside the sideboard) is not in the vocab (`src/card_vocab.h` as it is now, not the game file's `vocab` flags), when a line's card has no name, when the user's main deck does not have the game's library size, or when there is no deck record |
-| `decks` | per seat `main`, `sideboard` (`[{name, count}]`). The user's: the deck record is the registered list even after sideboarding, so when the first snapshot shows the user's `Sideboard` zone the main deck is the registered 75 minus those cards; `substitutions` `[{name, catalog_id, count, part, seen, stand_in}]` lists each deck card not in the vocab: never seen, it is replaced by `Wastes` (an entry with `stands_in_for`); seen, it stays under its own name (`not_in_vocab`) and the game is not convertible. The opponent's: its known cards plus `Wastes` (`invented: true`) to the game's library size; `known`, `invented`, `known_cards`, `padding_card` |
-| `initial_order` | per seat the whole library in draw order before its first shuffle (`--no-shuffle` / `--library-*` style): the opening order's slots (`{name, slot, invented}`), then the deck's other cards with `slot: null` (the user's in decklist order, the opponent's known ones alphabetically, then the padding) |
+| `decks` | per seat `main`, `sideboard` (`[{name, count}]`). The user's: the deck record is the registered list even after sideboarding, so when the first snapshot shows the user's `Sideboard` zone the main deck is the registered 75 minus those cards; `substitutions` `[{name, catalog_id, count, part, seen, stand_in}]` lists each deck card not in the vocab: never seen, it is replaced by `Wastes` (an entry with `stands_in_for`); seen, it stays under its own name (`not_in_vocab`) and the game is not convertible. The opponent's: the game's sixty and sideboard from its list (above; empty with no list), `list` (the list's stem), `known` (slots the record names), `unseen` (the others), `known_cards` |
+| `initial_order` | per seat the whole library in draw order before its first shuffle (`--no-shuffle` / `--library-*` style): the opening order's slots (`{name, slot}`, and for an opponent's hand or library slot its `placement` class, `list` for a filled one), then the deck's other cards with `slot: null` (the user's in decklist order; the opponent's in the fill's drawn order, `placement: "list"` for a list card; with no list the known ones alphabetically, then `name: null` entries) |
 | `opening_hands` | per seat the first seven of `initial_order` |
 | `shuffles` | every shuffle in the engine's order: `index`, `seat`, `seat_index` (that seat's n-th), `cause` (`mulligan`, `<card> (search)`, `<card> (into its library)`, `shuffle line`, a card), `lines`, `snapshot`, `tops`: the slots, in order, the game took from the top before that library's next shuffle |
-| `random_outcomes` | what the engine will take from its generator, in its order: `{kind: "shuffle", seat, shuffle, top: [names]}` and `{kind: "random_order", seat, cause, cards, order: null}` (a random order the record does not show: Once Upon a Time's rest, Endurance's graveyard) |
+| `random_outcomes` | what the engine will take from its generator, in its order: `{kind: "shuffle", seat, shuffle, top: [names]}` and `{kind: "random_order", seat, cause, cards, slots, order: null}` (a random order the record does not show: Once Upon a Time's rest, Endurance's graveyard) |
 | `shuffle_counts` | shuffles per seat |
-| `timeline` | the library and hand events, in order: `seq`, `kind`, `seat`, `snapshot` (the window's last snapshot), `card`/`slot` or `cards`/`slots`, `invented`, `cause`, `to`, `position`, `k`, `lines`, `ids` (MTGO card ids). Kinds: `draw` (cause `deal`, `mulligan`, `draw`, `draw with X`), `mulligan_return` (the hand into the library), `shuffle` (`epoch`, `shuffle`: its index), `bottom` (a mulligan's bottom card), `put_back`, `look` (the top `k`, in order as reconstructed), `take_from_top` (a card out of the top `k` to the hand: a dig's choice), `take_top` (mill, surveil to the graveyard), `search` / `search_fail`, `top_to_bottom` (a dig's rest, `random`), `hand_out` (to a public zone: play, cast, discard, exile), `hand_in` (bounced or returned), `public_to_library` |
+| `timeline` | the library and hand events, in order: `seq`, `kind`, `seat`, `snapshot` (the window's last snapshot), `card`/`slot` or `cards`/`slots`, `filled` (an opponent card the fill named), `cause`, `to`, `position`, `k`, `lines`, `ids` (MTGO card ids). Kinds: `draw` (cause `deal`, `mulligan`, `draw`, `draw with X`), `mulligan_return` (the hand into the library), `shuffle` (`epoch`, `shuffle`: its index), `bottom` (a mulligan's bottom card), `put_back`, `look` (the top `k`, in order as reconstructed), `take_from_top` (a card out of the top `k` to the hand: a dig's choice), `take_top` (mill, surveil to the graveyard), `search` / `search_fail`, `top_to_bottom` (a dig's rest, `random`), `hand_out` (to a public zone: play, cast, discard, exile), `hand_in` (bounced or returned), `public_to_library`, `reveal_hand` (the opponent's hand revealed: `cards`) |
+| `placement` | the opponent's placement: `seat`, `feasible`; `hand_slots` and `library_slots`, each `{slot label: {name, placement, alternatives, …}}` with `name` the slot's card (the fill's for a `list` slot; null with no list), `placement` `certain` / `assigned` / `list`, `alternatives` the other names it could hold (null: no seen card), a hand slot's `drawn` `{cause, turn}` (the opponent's own turn number, for a draw in its turn), a library slot's `how` (`take_top`, `search`); `counts` `{hand, library}` per class; `rules`: how many events of each kind the placement had (`left_hand`, `drawn_again_or_returned`, `put_away`, `named_in_library`, `mulligan`, `revealed_hand`), the land tie-break's choices (`land_tie_break`) and the choices where the tie-break's first preference was infeasible (`forced_off_preference`). The opponent's hand at any moment is the timeline's draws less its `hand_out`, `put_back`, `bottom` and `mulligan_return` events, by slot label |
+| `match_evidence` | the opponent's evidence over the match (above): `match_id`, `games` `[{game_id, game_number, source}]`, `game_1_loaded`, `cards` `[{name, copies, games, in_game_1, per_game: {game number: copies}, vocab}]`, `copies` (their sum), `main_deck_copies` (the sum over the cards game 1 showed) |
+| `opponent_list` | the opponent's list (above): `status` (`chosen`, `named`, `needs_deck`, `not_in_vocab`, `fill_failed`), `by` (`score` / `--opp-deck`), `stem`, `score`, `held` / `seen` (the copies the 75 holds of those seen), `main_game_1`, `contradicted`, `lacking` (`[{name, seen, in_list}]`: seen cards the list holds fewer of), `runners_up` (the next five, `{stem, score, main_game_1, contradicted}`), `tie` (when the best lists tie on the score: those lists and their measures), `threshold`, `rule`; with `needs_deck` `candidates` (the best five) instead; `guide` (the sideboard guide's row used, or null); `composition` (`main`, `sideboard`, `changes` `[{in, out, why}]`, `trimmed`, `notes`, `extra_seen`); `fill` (`seed`, `filled_slots`, `rule`); `error` for `fill_failed`, `missing` for `not_in_vocab` |
 | `checks` | `windows`; `unsettled_snapshots` (inside multi-snapshot windows: states in transition, not checked); `simulator`: `checked`, `skipped`, `mismatches` |
 | `engine` | the engine's inputs (below): `decks` per seat the deck file's text, `random_script` the random script's lines |
-| `assumptions`, `unknowns`, `uninterpreted`, `conflicts` | what was assumed (each opponent assignment rule, each order the record does not give), what the record leaves open (random orders, causes that never resolved), windows no explanation fits, contradictions between the model and the record |
+| `assumptions`, `unknowns`, `uninterpreted`, `conflicts` | what was assumed (the placement's tie-break, each put-back or bottom card the record does not name, each order the record does not give), what the record leaves open (random orders, causes that never resolved), windows no explanation fits, contradictions between the model and the record |
 
 **The engine's order.** Pregame (`src/game_driver.cpp`): `Orderer::draw_hands` deals A's seven
 then B's; the keep / mulligan decisions go by rounds, the first seat (A) first, a seat that kept
@@ -441,9 +618,8 @@ whole library as a multiset, or the top k). Every mismatch names its snapshot an
 Over the ten games of the sample all snapshots so checked agree; `check.py` reconstructs the
 committed game, checks its facts and that the simulator catches a corrupted setup (two tops
 swapped, a wrong opening hand), runs the substitution path under a vocab without two of the
-user's deck cards, and compares the committed setup file with a fresh one (rewrite it with
-`reconstruct.py tests/mtgo/first_target_game.jsonl --out tests/mtgo/first_target_game.setup.json`
-after an intended change, or when the vocab changes).
+user's deck cards, checks the placement's counts and the game's own evidence, and compares the
+committed setup file with a fresh one (below, "The checks").
 
 ## The lockstep driver
 
@@ -458,7 +634,10 @@ matching row, a priority decision with nothing to do passes, a mandatory choice 
 takes a documented default or stops the run. The game ends with the record's concession (`-2`) or
 by the rules (the record's last attack); the driver then checks the engine's `GAME_RESULT` against
 the record's winner and, with `--out`, replays the log (`--replay … --narrative`) and requires the
-same narrative and result lines.
+same narrative and result lines. A setup that is not ready (no opponent list, not convertible, a
+failed fill) starts no engine: the driver prints why and exits 1, writing no decision log and no
+sidecar. The engine's command is built in one place, `Driver.command`, where the engine's mark of
+an imported game goes.
 
 ### Intents
 
@@ -494,7 +673,9 @@ source object's zone), never by index. At a priority decision the driver looks a
 required intent: one of the other seat, or not yet at its moment (turn, step, stack: the recorded
 stack's names each one of an engine stack object's names, `View.stack_fits`; an ability is also
 known by its source as a copy and a delayed trigger by the card that created it), is a pass; a
-sub-choice waits for its action. An intent whose moment the engine has passed stops the run
+sub-choice waits for its action. With no required intent left, a priority decision in the turn
+of the last matched intent passes (the record's end, a concession or the last attack's damage,
+follows in that turn). An intent whose moment the engine has passed stops the run
 ("went past the moment"), naming the menu it had at the moment, or the stack it had there. A
 mandatory choice takes the first matching intent of its seat, skipping optional ones and, counted
 as `reordered`, the other seat's. MTGO's one combat damage phase is the first-strike damage step in
@@ -510,10 +691,16 @@ A mandatory choice no intent answers takes one of these, each listed in the repo
 - **trigger order** (`ORDER_TRIGGERS`): the order of the record's trigger lines (the first put on
   the stack first);
 - **the top of a library** (`TOP_LIBRARY`): cards put back from the hand (Brainstorm) are the
-  setup's `put_back` event's (for the opponent, the setup's assumption), the one the game draws
-  last deepest; a rearrangement puts each card at the depth the setup's library model
-  (`intents.library_top_order`: the order the game then took cards from the top) gives it, a card
-  the model does not list deepest;
+  setup's `put_back` event's (for the opponent, the setup's assumption), one per decision, the one
+  the game draws last deepest; a rearrangement puts each card at the depth the setup's library
+  model (`intents.library_top_order`: the order the game then took cards from the top) gives it,
+  a card the model does not list deepest. A window's events are not in the order they happened,
+  so a card put back may be listed after its own draw: the order starts at the window's start or
+  just after one of its put-backs, whichever's first cards hold the most of the cards on top (for
+  a put-back being made, just after the put-back);
+- **an opening-hand action** (Leyline, Gemstone Caverns: "begin the game with …", "use …'s
+  opening-hand ability"): declined, since the record shows no such action before the first turn
+  (a filled card can be one);
 - **a clone entering as itself**: `Enter as <itself>` when the record's catalog never changed;
 - **convoke among same-named creatures**: the first (the record does not say which);
 - **damage assignment** (`ASSIGN_DAMAGE`): lethal damage to the blockers the record shows going to
@@ -540,12 +727,82 @@ Printed (and with `--report` written as JSON): decisions, intents, matched, pass
 with its decision and reason, the dropped optional intents (`dropped (not asked)`), the reordered
 ones, the comparisons (decisions that agreed with a snapshot, those with none comparable, the
 turns compared, every soft difference), the result lines, the replay's verdict, and where and why
-it stopped. `converted` is true when the game ended with no required intent left, the result is
-the record's and the replay reproduces the run. `--verbose` prints one line per decision: the
-choice and why.
+it stopped, the opponent's list (`opponent_list`: stem, score, status) and the provenance
+totals (`provenance`, below, with `errors`). `converted` is true when the game ended with no
+required intent left, the result is the record's, the replay reproduces the run and the
+opponent's hand agreed with the setup's at every decision. `--verbose` prints one line per
+decision: the choice and why.
 
-`check.py` converts the committed game again from the committed setup and requires the bytes of
-`tests/mtgo/first_target_game.rmlog`, its replay, the recorded result, one default and no soft
-difference (rewrite the log with `drive.py tests/mtgo/first_target_game.jsonl --setup
-tests/mtgo/first_target_game.setup.json --out tests/mtgo/first_target_game.rmlog` after an
-intended change).
+### Provenance
+
+With `--out GAME.rmlog` the driver writes `GAME.provenance.json` beside the log (when the log
+exists, converted or not; `provenance.py`): per decision how much of the opponent's hand is the
+record's. Each opponent card is `certain` (the record forces its slot, or names the card: a
+search's find, a milled card), `assigned` (seen, its slot chosen by the placement's tie-break) or
+`list` (never seen: filled from the list). At each opponent decision the driver reads the
+opponent's hand from its own frame and finds it in the setup timeline's hand (its hand events
+replayed by slot): of a window's events (not listed in the order they happened) any subset in
+order, a put-back's cards one at a time, from the previous decision's window on, preferring the
+states at or before the record's next required intent. A hand that is no such state is an
+**error** (the run is then not converted); several matching states whose counts differ (a seen
+card and a filled copy of one name) take the latest and count the decision `ambiguous`.
+
+The sidecar (JSON, `"format": "robomage-mtgo-provenance"`, `"version": 1`):
+
+| Key | |
+|---|---|
+| `rmlog` | the decision log's file name |
+| `game_id`, `match_id`, `game_number` | MTGO's ids, the game's number in its match |
+| `user_seat`, `opponent_seat` | `"A"` / `"B"` |
+| `opponent_list` | `{stem, score, status}` (the setup's `opponent_list`) |
+| `decision_key` | what the keys of `decisions` are (text) |
+| `totals` | `decisions`, `user_decisions`, `opponent_decisions`, `opponent_exact` (opponent decisions whose hand holds no `assigned` or `list` card), `opponent_ambiguous`, `hand_cards` (`{certain, assigned, list}` summed over the opponent's decisions), `slots` (the placement's counts: `{hand, library}` per kind) |
+| `decisions` | `{decision: {seat, hand?, ambiguous?, error?}}`; `hand` `{certain, assigned, list}` for an opponent decision |
+
+**The decision key** is the engine's decision number in the game, `header.decision` of the
+deciding seat's STATE frame: from 1, over the decisions the engine asks (a one-row decision is
+taken unasked, neither numbered nor logged), the n-th `DECISIONS` entry of the decision log, and a
+trajectory episode's `step.decision`. Checked on the fixture: `robomage --replay
+first_target_game.rmlog --trajectory-out DIR` writes one episode of 145 steps whose
+`(step.decision, step.seat)` (`python/rmtraj.py`) are the sidecar's keys and seats, in order.
+
+## The checks
+
+`python3 tools/mtgo_import/check.py` (no raw log needed; the engine cases are skipped when
+`bin/debug/robomage` is not built):
+
+- the game file, the parser, the anonymizer (above);
+- the reconstruction of the fixture with its match's evidence (committed in its setup file):
+  its facts, the simulator catching a corrupted setup, the substitution path, the placement's
+  counts, the list (stoneblade over the match, 1.00; uwx_control 0.97 the runner-up; the game's
+  own evidence ties them, broken by the stem), the 80-card list cut to the sixty, a fill naming
+  every slot with no `Wastes`, another fill seed changing only list slots, and the committed setup
+  equal to a fresh one (the same seed gives the same fill);
+- the list on synthetic lists: the score, each tie-break measure, the threshold's `needs_deck`
+  and `--opp-deck`; the fixture below the threshold: no fill, no engine inputs, both tools exit 1
+  with "needs an opponent deck: pass --opp-deck <stem>", the driver writing no log or sidecar;
+- the game's sixty on synthetic lists: deviations in game 1 (nonland for nonland, land for land,
+  the most copies out), sided-in cards in game 2, the guide's outs first, a game-1 sideboard card
+  in game 2's main deck, the cut to the game's size, a list too small;
+- the provenance timeline and the sidecar's totals on a synthetic setup;
+- the evidence, the placement, the intents and the matcher (synthetic);
+- with the engine: the fixture converted again from the committed setup: the bytes of
+  `tests/mtgo/first_target_game.rmlog`, its replay, the result, one default, no soft difference,
+  no provenance error, `tests/mtgo/first_target_game.provenance.json` equal to the run's sidecar,
+  the trajectory episode's decisions and seats equal to the sidecar's; and the fixture under fill
+  seed 7 converted, its user seat's RMSTATE stream (`--teacher-<seat>` recording it, frame for
+  frame on the user's decisions) equal to the committed log's but in `header.decision`
+  (`FILL_DEPENDENT_FIELDS`: the default fill gives the opponent an Erode, an instant, and so two more priority decisions than seed 7).
+
+The fixture is one game of its match: it is reconstructed with the match's evidence the committed
+setup records (`--match-evidence`), the list chosen by score (not named). After an intended
+change, rewrite the files with
+
+```
+python3 tools/mtgo_import/reconstruct.py tests/mtgo/first_target_game.jsonl \
+  --match-evidence tests/mtgo/first_target_game.setup.json --out tests/mtgo/first_target_game.setup.json
+python3 tools/mtgo_import/drive.py tests/mtgo/first_target_game.jsonl \
+  --setup tests/mtgo/first_target_game.setup.json --out tests/mtgo/first_target_game.rmlog
+```
+
+(the second writes `tests/mtgo/first_target_game.provenance.json` too).

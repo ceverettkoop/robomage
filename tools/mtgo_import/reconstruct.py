@@ -24,15 +24,17 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
 import cards as cardmod  # noqa: E402
+import evidence  # noqa: E402
 import forge_script  # noqa: E402
 import gamefile  # noqa: E402
+import opponent_list as opplist  # noqa: E402
+import placement  # noqa: E402
 
 FORMAT = "robomage-mtgo-setup"
-VERSION = 2
-# The vocab card the opponent's unseen cards are, and the stand-in for a deck card of the user's
-# that is not in the vocab and was never seen. A basic land with no basic land type: inert in a
-# hand, and no fetch land (which searches by land type) can find it.
-PADDING_CARD = "Wastes"
+VERSION = 3
+# The stand-in for a deck card of the user's that is not in the vocab and was never seen. A basic
+# land with no basic land type: inert in a hand, and no fetch land (which searches by land type)
+# can find it.
 STAND_IN = "Wastes"
 PUBLIC = ("Stack", "Battlefield", "Graveyard", "Exile")
 MAX_WINDOW = 8  # snapshots a window may span before it is closed unexplained
@@ -48,13 +50,16 @@ def _letter_order(letter):
 
 class Slot:
     """One physical card of a seat: where it entered the reconstruction (`origin`: the opening
-    order or a shuffle's tops, `("epoch", e, i)`; a search below the known top, `("deep",)`),
-    its name once known, and its current library id (the user's, from a library view)."""
+    order or a shuffle's tops, `("epoch", e, i)`; a search below the known top, `("deep",)`; an
+    opponent's card out of its hand whose slot the placement decides, `("proxy",)`), its name
+    once known, its current library id (the user's, from a library view), and for an opponent's
+    slot its placement class."""
 
     def __init__(self, seat, label, origin, name=None):
         self.seat, self.label, self.origin, self.name = seat, label, origin, name
         self.lib_id = None
         self.named_by = None  # the record line that revealed the name
+        self.placement = None  # an opponent's hand or library slot: {role, placement, alternatives, …}
 
     def __repr__(self):
         return "<%s %s>" % (self.label, self.name)
@@ -198,6 +203,26 @@ class Reconstruction:
         self.assumptions, self.unknowns, self.uninterpreted, self.conflicts = [], [], [], []
         self._phys_cache = {}
         self._mull_shuffles = {s: [] for s in self.seats}
+        # Each record's turn: (the active seat, that seat's turn number); (None, 0) before turn 1.
+        self.turn_at = []
+        self.land_turns = set()  # (seat, its turn number) in which it played a land
+        cur = (None, 0)
+        for r in records:
+            if r["kind"] == "text":
+                p = r["parsed"]
+                if p["kind"] == "turn" and p["actor"] is not None:
+                    cur = (p["actor"], p.get("number") or 0)
+                elif p["kind"] == "play_land" and p["actor"] == cur[0]:
+                    self.land_turns.add(cur)
+            self.turn_at.append(cur)
+        # The opponent's hand as placement events (placement.py), solved after the run.
+        self.place = placement.Problem()
+        self.proxies = set()  # the opponent's cards whose hand slot the placement decides
+        self.away = set()  # of those, the ones put into the library unseen
+        self._opp_dealt = []  # the opponent's hand since its last mulligan (the pregame)
+        self._opp_draw_turns = set()  # the opponent's turns whose draw step drew
+        self.opp_lib_out = []  # (slot, how, lines): the opponent's library cards made public
+        self.placement = None
 
     # ── snapshot reading ──
 
@@ -228,6 +253,45 @@ class Reconstruction:
             out[cid] = (name, z, owner, ctrl)
         self._phys_cache[pos] = out
         return out
+
+    def opponent_seen_at_once(self):
+        """{name: the most cards of that name the opponent owns that the record shows at one
+        moment}: its physical cards in public zones in one snapshot (each card id under the name
+        it first showed, so a copy or a card turned to its other face counts as itself), with
+        the cards of a revealed hand added to the snapshot before the reveal."""
+        o = self.opp
+        first = {}
+        best = collections.Counter()
+
+        def public(pos):
+            cur = collections.Counter()
+            for cid, cat, _zone, actual, owner, _ctrl in self.snaps[pos][1]["cards"]:
+                if owner != o or cid < 0 or cat <= 0 or cat in self.tokens or actual not in PUBLIC:
+                    continue
+                if actual == "Stack" and cid not in self.spell_ids:
+                    continue
+                if cid not in first:
+                    first[cid] = self.name(cat)
+                if first[cid]:
+                    cur[first[cid]] += 1
+            return cur
+
+        pos = -1
+        cur = collections.Counter()
+        for i, r in enumerate(self.records):
+            if r["kind"] == "snapshot":
+                pos += 1
+                cur = public(pos)
+            elif r["kind"] == "text" and r["parsed"]["kind"] == "reveal" and r["parsed"]["actor"] == o \
+                    and r["parsed"].get("revealed") and r["parsed"].get("source") \
+                    and forge_script.reveals_hand(r["parsed"]["source"]["card"]["name"]):
+                cur = cur + collections.Counter(self.alias.get(x["card"]["name"], x["card"]["name"])
+                                                for x in r["parsed"]["revealed"] if "card" in x)
+            else:
+                continue
+            for k, v in cur.items():
+                best[k] = max(best[k], v)
+        return best
 
     def counts(self, pos):
         return {p["seat"]: (p["library"], p["hand"]) for p in self.snaps[pos][1]["players"]}
@@ -315,6 +379,7 @@ class Reconstruction:
             if c.state == "pending" and (c.has("search") or c.has("hand_to_library")):
                 self.unknowns.append("line %d: %s's %s (%s) never resolved in the record; no library event "
                                      "taken for it" % (c.line_no, self.pseudo(c.actor), c.source, c.kind))
+        self._place_opponent()
 
     def pseudo(self, seat):
         for p in self.header["players"]:
@@ -381,7 +446,7 @@ class Reconstruction:
         # Line tallies.
         tal = {s: {"draws": [], "mull": [], "bottom": [], "shuffle": [], "lib_named": [], "hand_ids": set()}
                for s in self.seats}
-        bounces, uses, cancels = [], [], []
+        bounces, uses, cancels, hand_reveals = [], [], [], []
         new_causes = []
         for i, r in lines:
             p = r["parsed"]
@@ -407,6 +472,10 @@ class Reconstruction:
                 bounces.append((i, r, self.alias.get(nm, nm), p["card"]["card"]["card_id"]))
             elif k == "use_ability":
                 uses.append((i, r, actor, p["card"]["card"]["name"], p.get("how") == "chooses"))
+            elif k == "reveal" and actor == self.opp and p.get("revealed") and p.get("source") \
+                    and forge_script.reveals_hand(p["source"]["card"]["name"]):
+                names_r = [self.alias.get(x["card"]["name"], x["card"]["name"]) for x in p["revealed"] if "card" in x]
+                hand_reveals.append((i, r, names_r))
             elif k in ("counter_spell", "fizzle"):
                 obj = p.get("object") or {}
                 nm = obj.get("card", {}).get("name") or obj.get("text", "")
@@ -684,7 +753,9 @@ class Reconstruction:
                     break
             key = line[0] if line else first_pos_with(nid)
             op(key, 1, "hand_out", o, new_id=nid, name=new[nid][0], to=new[nid][1],
-               lines=[line[1]["line"]] if line else [])
+               lines=[line[1]["line"]] if line else [], via=line[1]["parsed"]["kind"] if line else None)
+        for i, r, names_r in hand_reveals:
+            op(i, 0, "reveal_hand", o, names=names_r, lines=[r["line"]])
         for nid, (i, r, nm, lid) in opp_take_top:
             op(i, 0, "take_top", o, new_id=nid, name=nm, to="Graveyard", lines=[r["line"]])
         for i, r, g, hid in opp_bounce:
@@ -756,20 +827,83 @@ class Reconstruction:
         self.timeline.append(e)
         return e
 
-    def hand_slot_by_name(self, seat, name, line):
-        """The opponent's hand card a public card of this name came from: a known card of that
-        name in the hand, else the hand's earliest unnamed card, which takes the name."""
-        hand = self.hands[seat]
-        for s in hand:
-            if s.name == name:
+    def _proxy(self, seat, name=None):
+        """A card of the opponent's that left its hand: which hand slot it was is the placement's
+        to decide (placement.py); until then it stands for that slot."""
+        s = Slot(self.letter[seat], "%s:card" % self.letter[seat], ("proxy",), name)
+        self.proxies.add(s)
+        return s
+
+    def _where(self, d, b):
+        lines = d.get("lines") or []
+        return "line %s" % lines[0] if lines else "snapshot %d" % (b + 1)
+
+    def _land_rule_turn(self, d):
+        """The opponent's turn whose draw a land it plays is taken to be: a land played in its
+        turn n (n > 1) when it played none in its turn n - 1; else None."""
+        if d.get("via") != "play_land":
+            return None
+        seat, n = self.turn_at[d["key"][0]]
+        if seat != self.opp or n < 2 or (seat, n - 1) in self.land_turns:
+            return None
+        return n
+
+    def _place_opponent(self):
+        """Solves the opponent's hand placement (placement.py), names the slots it assigns,
+        replaces every stand-in card by its slot, and classifies the opponent's slots: the hand
+        slots by the placement, the library slots made public by how they left (a search's find
+        is the card found; cards one line mills together are in the line's order, any other
+        order fitting the record as well)."""
+        o = self.opp
+        sol = placement.solve(self.place)
+        self.placement = sol
+        self.conflicts.extend("the opponent's hand: " + c for c in sol.conflicts)
+        lib = self.libs[o]
+        fallback = {}
+
+        def res(s):
+            if s is None or s not in self.proxies:
                 return s
-        for s in hand:
-            if s.name is None:
-                s.name, s.named_by = name, line
-                return s
-        self.conflicts.append("line %s: %s's %s came out of a hand with no unnamed card left" % (
-            line, self.pseudo(seat), name))
-        return hand[-1] if hand else None
+            r = sol.root(s)
+            if r in self.proxies:
+                # No hand card could be it (a conflict is listed): a card of its own.
+                if r not in fallback:
+                    fallback[r] = lib.new_slot(("public",), r.name)
+                    fallback[r].named_by = r.named_by
+                r = fallback[r]
+            return r
+
+        for root, name in sorted(sol.names.items(), key=lambda kv: kv[0].label):
+            if root in self.proxies:
+                continue
+            self._name(root, name, [sol.named_by[root].get("named_by")] if sol.named_by.get(root) else [])
+        for e in self.timeline:
+            if e.get("slot") is not None:
+                e["slot"] = res(e["slot"])
+            if e.get("slots"):
+                e["slots"] = [res(x) for x in e["slots"]]
+        for e in self.outcomes:
+            if e.get("cards_slots"):
+                e["cards_slots"] = [res(x) for x in e["cards_slots"]]
+        lib.top = [res(x) for x in lib.top]
+        lib.bottom = [res(x) for x in lib.bottom]
+        self.pub = {k: res(v) for k, v in self.pub.items()}
+        self.hands[o] = []
+        for key, d in sol.slots.items():
+            key.placement = {"role": "hand", "placement": d["placement"], "alternatives": d["alternatives"],
+                             "drawn": {k: d["info"][k] for k in ("cause", "turn") if d["info"].get(k) is not None}}
+        by_line = collections.defaultdict(list)
+        for slot, how, lines in self.opp_lib_out:
+            if how == "take_top":
+                by_line[lines].append(slot)
+        for slot, how, lines in self.opp_lib_out:
+            if getattr(slot, "placement", None) is not None:
+                continue
+            alts = []
+            if how == "take_top":
+                alts = sorted(set(s.name for s in by_line[lines]) - {slot.name})
+            slot.placement = {"role": "library", "how": how, "placement": "assigned" if alts else "certain",
+                              "alternatives": alts}
 
     def apply(self, plan, b):
         for c in plan["new_causes"]:
@@ -801,16 +935,20 @@ class Reconstruction:
                     self._name(slot, nm, lines)
                     self.hand_by_id[d["hand_id"]] = slot
                 slot.lib_id = None
-                hand.append(slot)
+                if seat == u:
+                    hand.append(slot)
+                else:
+                    self._opp_draw(slot, d, b)
                 self.event("draw", seat, plan, slot=slot, cause=d["cause"], lines=lines,
                            ids=[d["hand_id"]] if d.get("hand_id") else [])
             elif k == "mulligan_return":
                 if seat == u:
                     slots = [self.hand_by_id.pop(h) for h in d["hand_ids"] if h in self.hand_by_id]
+                    for s in slots:
+                        hand.remove(s)
                 else:
-                    slots = list(hand)
-                for s in slots:
-                    hand.remove(s)
+                    slots, self._opp_dealt = self._opp_dealt, []
+                    self.place.mulligan(what="%s: the mulligan" % self._where(d, b))
                 lib.rest += len(slots)
                 self.event("mulligan_return", seat, plan, slots=slots, lines=lines)
             elif k == "shuffle":
@@ -824,28 +962,43 @@ class Reconstruction:
             elif k == "bottom":
                 if seat == u and d.get("hand_id") in self.hand_by_id:
                     slot = self.hand_by_id.pop(d["hand_id"])
-                else:
+                    hand.remove(slot)
+                elif seat == u:
                     unnamed = [s for s in hand if s.name is None]
                     slot = (unnamed or hand)[-1]
-                    if seat != u:
-                        self.assumptions.append("line %s: the card %s put on the bottom after the mulligan is "
-                                                "taken to be an unseen one" % (lines[0] if lines else "?",
-                                                                               self.pseudo(seat)))
-                hand.remove(slot)
+                    hand.remove(slot)
+                else:
+                    slot = self._proxy(seat)
+                    self.away.add(slot)
+                    self.place.put_away(slot, what="%s: the card put on the bottom" % self._where(d, b))
+                    self.assumptions.append("line %s: which card %s put on the bottom after the mulligan is not in "
+                                            "the record; taken to be the latest drawn one the record allows" % (
+                                                lines[0] if lines else "?", self.pseudo(seat)))
                 lib.bottom.append(slot)
                 self.event("bottom", seat, plan, slot=slot, lines=lines,
                            ids=[d["hand_id"]] if d.get("hand_id") else [])
             elif k == "put_back":
-                if seat == u and d.get("hand_ids"):
-                    slots = [self.hand_by_id.pop(h) for h in d["hand_ids"] if h in self.hand_by_id]
+                if seat == u:
+                    if d.get("hand_ids"):
+                        slots = [self.hand_by_id.pop(h) for h in d["hand_ids"] if h in self.hand_by_id]
+                    else:
+                        unnamed = [s for s in hand if s.name is None]
+                        slots = (unnamed[-d["n"]:] if len(unnamed) >= d["n"] else hand[-d["n"]:])
+                        self.assumptions.append("line %s: the %d card(s) %s put back with %s are taken to be "
+                                                "its latest unseen ones" % (lines[0] if lines else "?", d["n"],
+                                                                            self.pseudo(seat), d["cause"]))
+                    for s in slots:
+                        hand.remove(s)
                 else:
-                    unnamed = [s for s in hand if s.name is None]
-                    slots = (unnamed[-d["n"]:] if len(unnamed) >= d["n"] else hand[-d["n"]:])
-                    self.assumptions.append("line %s: the %d card(s) %s put back with %s are taken to be its "
-                                            "latest unseen ones" % (lines[0] if lines else "?", d["n"],
-                                                                    self.pseudo(seat), d["cause"]))
-                for s in slots:
-                    hand.remove(s)
+                    slots = [self._proxy(seat) for _ in range(d["n"])]
+                    self.assumptions.append("line %s: which %d card(s) %s put back with %s is not in the record; "
+                                            "taken to be the latest drawn ones the record allows" % (
+                                                lines[0] if lines else "?", d["n"], self.pseudo(seat), d["cause"]))
+                    # The deepest first: each takes the latest drawn card the record allows, so the
+                    # cards keep their draw order, the earlier drawn on top.
+                    for s in reversed(slots):
+                        self.away.add(s)
+                        self.place.put_away(s, what="%s: a card put back with %s" % (self._where(d, b), d["cause"]))
                 if d.get("bottom"):
                     lib.bottom.extend(slots)
                 else:
@@ -879,6 +1032,8 @@ class Reconstruction:
                 self._name(slot, d["name"], lines)
                 slot.lib_id = None
                 self.pub[d["new_id"]] = slot
+                if seat != u and slot not in self.proxies:
+                    self.opp_lib_out.append((slot, "take_top", tuple(lines)))
                 self.event("take_top", seat, plan, slot=slot, to=d["to"], lines=lines, ids=[d["new_id"]])
             elif k == "search":
                 slot = None
@@ -897,6 +1052,8 @@ class Reconstruction:
                 self._name(slot, d["name"], lines)
                 slot.lib_id = None
                 self.pub[d["new_id"]] = slot
+                if seat != u and slot not in self.proxies:
+                    self.opp_lib_out.append((slot, "search", tuple(lines)))
                 self.event("search", seat, plan, slot=slot, to=d["to"], cause=d["cause"], lines=lines,
                            ids=[d["new_id"]])
             elif k == "search_fail":
@@ -909,11 +1066,11 @@ class Reconstruction:
                     elif slot in hand:
                         hand.remove(slot)
                 else:
-                    slot = self.hand_slot_by_name(seat, d["name"], lines[0] if lines else None)
-                    if slot is not None:
-                        hand.remove(slot)
-                        if slot.named_by is None:
-                            slot.named_by = lines[0] if lines else "snapshot %d" % (b + 1)
+                    slot = self._proxy(seat, d["name"])
+                    slot.named_by = lines[0] if lines else "snapshot %d" % (b + 1)
+                    self.place.leave(slot, d["name"], prefer_turn=self._land_rule_turn(d),
+                                     what="%s: %s to %s" % (self._where(d, b), d["name"], d["to"]),
+                                     named_by=slot.named_by)
                 self.pub[d["new_id"]] = slot
                 self.event("hand_out", seat, plan, slot=slot, to=d["to"], lines=lines, ids=[d["new_id"]])
             elif k == "hand_in":
@@ -921,12 +1078,19 @@ class Reconstruction:
                 if slot is None:
                     slot = lib.new_slot(("public",), d["name"])
                 self._name(slot, d["name"], lines)
-                hand.append(slot)
-                if seat == u and d.get("hand_id") is not None:
-                    self.hand_by_id[d["hand_id"]] = slot
+                if seat == u:
+                    hand.append(slot)
+                    if d.get("hand_id") is not None:
+                        self.hand_by_id[d["hand_id"]] = slot
+                else:
+                    self.place.draw(slot, name=None if slot in self.away else slot.name, slot=False,
+                                    what="%s: %s back to the hand" % (self._where(d, b), d["name"]))
                 self.event("hand_in", seat, plan, slot=slot, lines=lines,
                            ids=[x for x in (d["gone_id"], d.get("hand_id")) if x is not None],
                            **({"note": d["note"]} if d.get("note") else {}))
+            elif k == "reveal_hand":
+                self.place.reveal(d["names"], what="%s: the hand revealed" % self._where(d, b))
+                self.event("reveal_hand", seat, plan, cards=list(d["names"]), lines=lines)
             elif k == "relink":
                 slot = self.pub.pop(d["gone_id"], None)
                 if slot is not None:
@@ -970,10 +1134,29 @@ class Reconstruction:
         for c in plan["resolved"]:
             c.state = "resolved"
 
+    def _opp_draw(self, slot, d, b):
+        """An opponent's card into its hand from the library, as a placement event."""
+        seat, n = self.turn_at[d["key"][0]]
+        draw_step = False
+        if d["cause"] == "draw" and seat == self.opp and n not in self._opp_draw_turns:
+            self._opp_draw_turns.add(n)
+            draw_step = True
+        self._opp_dealt.append(slot)
+        if slot in self.proxies:
+            self.place.draw(slot, name=None if slot in self.away else slot.name, slot=False,
+                            what="%s: a card drawn again" % self._where(d, b))
+            return
+        self.place.draw(slot, name=slot.name, opening=d["cause"] in ("deal", "mulligan"),
+                        turn=n if seat == self.opp else None, draw_step=draw_step, cause=d["cause"],
+                        what="%s: a draw (%s)" % (self._where(d, b), d["cause"]))
+
     def _name(self, slot, name, lines):
         if slot.name is None:
             slot.name = name
             slot.named_by = lines[0] if lines else None
+            if slot in self.away:
+                self.place.name_away(slot, name, what="line %s: %s named in the library" % (
+                    lines[0] if lines else "?", name), named_by=slot.named_by)
         elif slot.name != name:
             self.conflicts.append("%s: slot %s is %s, the record says %s" % (
                 "line %s" % lines[0] if lines else "a snapshot", slot.label, slot.name, name))
@@ -1081,53 +1264,48 @@ class Reconstruction:
         for e in main:
             user_deck[e["name"]] += e["count"]
 
-        # Name every opponent slot; count known vs invented.
+        # The opponent's slots the record names; the others stay unnamed (None) until the fill
+        # (opponent_list.py) names them from the opponent's list.
         all_opp = self._all_slots(o)
         known = [s for s in all_opp if s.name is not None]
-        opp_deck = collections.Counter(s.name for s in known)
+        opp_known = collections.Counter(s.name for s in known)
         n_opp = self.deck_size[o]
-        n_known = sum(opp_deck.values())
+        n_known = sum(opp_known.values())
         if n_known > n_opp:
             reasons.append("the opponent shows %d distinct cards, more than its %d-card library" % (n_known, n_opp))
-        opp_deck[PADDING_CARD] += max(0, n_opp - n_known)
-        for s in all_opp:
-            if s.name is None:
-                s.invented = True
-                s.name = PADDING_CARD
-            else:
-                s.invented = False
-        for s in self._all_slots(u):
-            s.invented = False
 
         def slot_json(s):
             d = {"name": s.name, "slot": s.label}
-            if getattr(s, "invented", False):
-                d["invented"] = True
+            if s.placement is not None:
+                d["placement"] = s.placement["placement"]
             return d
 
         initial = {}
-        for seat, deck in ((u, user_deck), (o, opp_deck)):
+        for seat in (u, o):
             rec0 = self.libs[seat].records[0]
             order = [slot_json(s) for s in rec0]
-            left = collections.Counter(deck)
+            if seat == u:
+                left = collections.Counter(user_deck)
+                fill_order = [e["name"] for e in main]
+            else:
+                # Before the fill: the named cards the opening order does not hold, then unnamed
+                # cards to the library's size.
+                left = collections.Counter(opp_known)
+                left[None] += max(0, n_opp - n_known)
+                fill_order = sorted(n for n in left if n is not None) + [None]
             for s in rec0:
                 left[s.name] -= 1
-            bad = [n for n, c in left.items() if c < 0]
+            bad = [n for n, c in left.items() if c < 0 and n is not None]
             if bad:
                 self.conflicts.append("seat %s: the opening order takes more %s than the deck has" % (
                     self.letter[seat], ", ".join(bad)))
-            fill_order = [e["name"] for e in main] if seat == u else (
-                sorted(n for n in left if n != PADDING_CARD) + [PADDING_CARD])
             done = set()
             for nm in fill_order:
                 if nm in done:
                     continue
                 done.add(nm)
                 for _ in range(max(0, left[nm])):
-                    d = {"name": nm, "slot": None}
-                    if seat == o and nm == PADDING_CARD:
-                        d["invented"] = True
-                    order.append(d)
+                    order.append({"name": nm, "slot": None})
             initial[self.letter[seat]] = order
 
         # Shuffles and random outcomes, in the engine's order.
@@ -1149,7 +1327,8 @@ class Reconstruction:
             else:
                 outcomes.append({"kind": "random_order", "seat": e["seat"], "cause": e["cause"], "lines": e["lines"],
                                  "snapshot": e["snapshot"],
-                                 "cards": [s.name if s else None for s in e["cards_slots"]], "order": None})
+                                 "cards": [s.name if s else None for s in e["cards_slots"]],
+                                 "slots": [s.label if s else None for s in e["cards_slots"]], "order": None})
 
         timeline = []
         epoch_to_shuffle = {(d["seat"], d["seat_index"]): d["index"] for d in shuffles}
@@ -1159,8 +1338,6 @@ class Reconstruction:
                 if k == "slot":
                     d["card"] = v.name if v else None
                     d["slot"] = v.label if v else None
-                    if v is not None and getattr(v, "invented", False):
-                        d["invented"] = True
                 elif k == "slots":
                     d["cards"] = [s.name for s in v]
                     d["slots"] = [s.label for s in v]
@@ -1176,9 +1353,6 @@ class Reconstruction:
             seats[self.letter[p["seat"]]] = {"mtgo_seat": p["seat"], "name": p["name"], "user": p["local"],
                                             "plays_first": p["seat"] == self.first}
         n_shuffles = {lu: sum(1 for d in shuffles if d["seat"] == lu), lo: sum(1 for d in shuffles if d["seat"] == lo)}
-        opp_main = [{"name": n, "count": c} for n, c in sorted(opp_deck.items()) if n != PADDING_CARD]
-        if opp_deck[PADDING_CARD]:
-            opp_main.append({"name": PADDING_CARD, "count": opp_deck[PADDING_CARD], "invented": True})
         self._notes()
         setup = {
             "kind": "setup", "format": FORMAT, "version": VERSION,
@@ -1188,9 +1362,8 @@ class Reconstruction:
             "convertible": not reasons, "reasons": reasons,
             "decks": {
                 lu: {"main": main, "sideboard": side, "substitutions": subs},
-                lo: {"main": opp_main, "sideboard": [], "known": n_known, "invented": max(0, n_opp - n_known),
-                     "known_cards": [{"name": n, "count": c} for n, c in opp_known_list],
-                     "padding_card": PADDING_CARD},
+                lo: {"main": [], "sideboard": [], "known": n_known, "unseen": max(0, n_opp - n_known),
+                     "known_cards": [{"name": n, "count": c} for n, c in opp_known_list]},
             },
             "initial_order": initial,
             "opening_hands": {letter: [x["name"] for x in order[:7]] for letter, order in initial.items()},
@@ -1198,14 +1371,43 @@ class Reconstruction:
             "random_outcomes": outcomes,
             "shuffle_counts": n_shuffles,
             "timeline": timeline,
+            "placement": self._placement_json(all_opp),
             "checks": {"windows": self.windows, "unsettled_snapshots": sorted(set(self.unsettled))},
             "assumptions": self.assumptions,
             "unknowns": self.unknowns,
             "uninterpreted": self.uninterpreted,
             "conflicts": self.conflicts,
         }
-        setup["engine"] = engine_inputs(setup, self.vocab)
         return setup
+
+    def _placement_json(self, all_opp):
+        """The setup's `placement`: the opponent's hand and library slots with their class and
+        alternatives, the counts per class, and how often each placement rule had something to
+        act on."""
+        sol = self.placement
+        out = {"seat": self.letter[self.opp], "feasible": sol.feasible, "hand_slots": {}, "library_slots": {}}
+        counts = {"hand": collections.Counter(), "library": collections.Counter()}
+        for s in sorted(all_opp, key=_slot_order):
+            if s.placement is None:
+                continue
+            d = {"name": s.name, "placement": s.placement["placement"],
+                 "alternatives": s.placement["alternatives"]}
+            role = s.placement["role"]
+            if role == "hand":
+                d["drawn"] = s.placement["drawn"]
+            else:
+                d["how"] = s.placement["how"]
+            out[role + "_slots"][s.label] = d
+            counts[role][d["placement"]] += 1
+        out["counts"] = {role: {k: c[k] for k in ("certain", "assigned", "unseen")} for role, c in counts.items()}
+        ev = sol.counts
+        out["rules"] = {
+            "left_hand": ev["out"], "drawn_again_or_returned": sum(1 for e in self.place.events
+                                                                   if e["kind"] == "in" and not e["slot"]),
+            "put_away": ev["away"], "named_in_library": ev["named"], "mulligan": ev["mulligan"],
+            "revealed_hand": ev["reveal"], "land_tie_break": len(sol.tie_breaks), "forced_off_preference": len(sol.forced),
+        }
+        return out
 
     def _user_deck_parts(self):
         """[("main", [(name, catalog id, count)]), ("sideboard", …)]. The deck record is the
@@ -1273,20 +1475,25 @@ class Reconstruction:
 
     def _notes(self):
         o = self.opp
-        self.assumptions.insert(0, "the opponent's seen cards are placed in its hand by the earliest unnamed card "
-                                   "there when each first comes out of the hand (an opening-hand card before a "
-                                   "drawn one); a card of a name already known to be in its hand (one returned "
-                                   "to it) is taken to be that card")
+        self.assumptions.insert(0, "the opponent's seen cards are placed in its hand slots by necessity (placement.py): "
+                                   "of the assignments the record allows, the one that takes, for each card in "
+                                   "record order, a card of its name already known to be in the hand (one returned "
+                                   "to it); else, for a land played in a turn after one in which the opponent "
+                                   "played no land, that turn's draw; else the earliest drawn card (an "
+                                   "opening-hand card before a drawn one). The setup's `placement` lists each "
+                                   "slot's class and the names it could hold instead")
         self.assumptions.insert(1, "cards drawn together (a mulligan's seven, a draw of several) were drawn in "
                                    "the order of their new hand ids")
-        self.assumptions.insert(2, "every opponent card never seen is a %s (invented): the %d it held or drew "
-                                   "unseen and the rest of its library" % (
-                                       PADDING_CARD, sum(1 for s in self._all_slots(o) if getattr(s, "invented", False))))
-        self.assumptions.insert(3, "the library order below the cards a game reached is the decklist order "
+        self.assumptions.insert(2, "the library order below the cards a game reached is the decklist order "
                                    "(the opening order) or left to the generator (after a shuffle)")
 
 
 # ── The simulator ───────────────────────────────────────────────────────────────────────────────
+
+
+def _name_order(n):
+    """A sort key for card names of which some may be unnamed (None)."""
+    return (n is None, n or "")
 
 
 def simulate(setup, header, records):
@@ -1360,7 +1567,7 @@ def simulate(setup, header, records):
                     L[0:0] = cs
             elif k == "look":
                 top = L[:e["k"]]
-                if sorted(top) != sorted(e["cards"]):
+                if sorted(top, key=_name_order) != sorted(e["cards"], key=_name_order):
                     fail(e, "top %d are %s, the view shows %s" % (e["k"], top, e["cards"]))
             elif k == "take_from_top":
                 kk = e.get("k") or len(L)
@@ -1440,9 +1647,9 @@ def report(setup, sim):
         out.append("  substitution: %d %s (%s) %s" % (sub["count"], sub["name"], sub["part"],
                                                      "-> %s (never seen)" % sub["stand_in"] if sub["stand_in"]
                                                      else "SEEN: not convertible"))
-    out.append("opponent's deck (seat %s): %d known, %d invented (%s)" % (o, do["known"], do["invented"],
-                                                                         do["padding_card"]))
+    out.append("opponent's deck (seat %s): %d slots named by the record, %d not" % (o, do["known"], do["unseen"]))
     out.append("  known: " + ", ".join("%d %s" % (e["count"], e["name"]) for e in do["known_cards"]))
+    out.extend(opponent_list_lines(setup))
     for letter in ("A", "B"):
         order = setup["initial_order"][letter]
         reached = [x for x in order if x.get("slot")]
@@ -1477,7 +1684,7 @@ def report(setup, sim):
         if e["kind"] == "shuffle":
             extra.append("shuffle #%s" % e.get("shuffle"))
         out.append("  s%-4d %s %-17s %s%s%s%s" % (
-            e["snapshot"], e["seat"], e["kind"], what, " (invented)" if e.get("invented") else "",
+            e["snapshot"], e["seat"], e["kind"], what, " (list)" if e.get("filled") else "",
             "  [" + ", ".join(extra) + "]" if extra else "",
             "  lines " + ",".join(str(x) for x in e["lines"]) if e.get("lines") else ""))
     for title, key in (("assumptions", "assumptions"), ("unknowns", "unknowns"),
@@ -1485,6 +1692,18 @@ def report(setup, sim):
         out.append("")
         out.append("%s (%d):" % (title, len(setup[key])))
         out.extend("  - " + x for x in setup[key])
+    pl = setup["placement"]
+    out.append("")
+    out.append("placement of the opponent's cards (seat %s)%s:" % (pl["seat"], "" if pl["feasible"] else " INFEASIBLE"))
+    for role in ("hand", "library"):
+        c = pl["counts"][role]
+        out.append("  %s slots: %s" % (role, ", ".join("%d %s" % (n, k) for k, n in c.items())))
+    out.append("  events: " + ", ".join("%s %d" % kv for kv in pl["rules"].items()))
+    for role in ("hand", "library"):
+        for label, d in pl[role + "_slots"].items():
+            alts = ", ".join("(none)" if a is None else a for a in d["alternatives"])
+            out.append("  %-9s %-8s %-8s %s%s" % (label, role, d["placement"], d["name"] or "-",
+                                                   "  or: " + alts if alts else ""))
     bad, checked, skipped = sim
     out.append("")
     out.append("simulator: %d snapshots checked, %d inside multi-snapshot windows skipped, %d mismatches" % (
@@ -1493,34 +1712,228 @@ def report(setup, sim):
     return out
 
 
+def _slot_order(s):
+    """Slots in the reconstruction's order: by seat, then epoch and index, then the others."""
+    o = s.origin
+    if o[0] == "epoch":
+        return (s.seat, 0, o[1], o[2], s.label)
+    return (s.seat, 1, 0, 0, s.label)
+
+
 def _label(x):
-    return x["name"] + (" (invented)" if x.get("invented") else "")
+    if x["name"] is None:
+        return "(unseen)"
+    return x["name"] + (" (list)" if x.get("placement") == "list" else "")
+
+
+def opponent_list_lines(setup):
+    """The opponent's list, its composition and the fill, as report lines."""
+    sel = setup.get("opponent_list") or {}
+    st = sel.get("status")
+    out = []
+    if st == "needs_deck":
+        out.append("  NEEDS AN OPPONENT DECK: no list holds %.0f%% of the seen copies; pass --opp-deck <stem>. "
+                   "Best: %s" % (100 * sel["threshold"], ", ".join(
+                       "%s %.2f" % (c["stem"], c["score"]) for c in sel["candidates"])))
+        return out
+    if not st:
+        return out
+    out.append("  list: %s, score %.2f (%s)%s" % (sel["stem"], sel["score"], st,
+                                                 "; %s" % sel.get("error") if sel.get("error") else ""))
+    if sel.get("tie"):
+        out.append("  tie on the score, broken by game-1 copies in the main deck, then seen copies beyond it: "
+                   + ", ".join("%s (%d, %d)" % (t["stem"], t["main_game_1"], t["contradicted"]) for t in sel["tie"]))
+    out.append("  runners-up: " + ", ".join("%s %.2f" % (r["stem"], r["score"]) for r in sel.get("runners_up", [])))
+    if sel.get("lacking"):
+        out.append("  seen, not in the list's 75: " + ", ".join(
+            "%s (%d seen, %d in the list)" % (x["name"], x["seen"], x["in_list"]) for x in sel["lacking"]))
+    comp = sel.get("composition")
+    if comp:
+        if comp["trimmed"]:
+            out.append("  cut to the game's size: " + ", ".join("%d %s" % (t["count"], t["name"]) for t in comp["trimmed"]))
+        for c in comp["changes"]:
+            out.append("  in: %s, out: %s (%s)" % (c["in"], c["out"], c["why"]))
+        for n in comp["notes"] + ["extra seen copy: %d %s" % (x["count"], x["name"]) for x in comp["extra_seen"]]:
+            out.append("  " + n)
+    return out
 
 
 def summary(setup, sim):
-    do = setup["decks"]["A" if setup["user_seat"] == "B" else "B"]
     bad, checked, skipped = sim
-    return ("game %s m%s g%s: convertible %s%s; shuffles %s; opponent known %d invented %d; "
+    pc = setup["placement"]["counts"]
+    sel = setup.get("opponent_list") or {}
+    st = sel.get("status")
+    if st == "needs_deck":
+        lst = "needs an opponent deck: pass --opp-deck <stem> (best %s)" % ", ".join(
+            "%s %.2f" % (c["stem"], c["score"]) for c in sel["candidates"][:3])
+    elif st in ("chosen", "named"):
+        comp = sel["composition"]
+        lst = "list %s %.2f%s, %d in / out, %d cut" % (sel["stem"], sel["score"], " (--opp-deck)" if st == "named" else "",
+                                                       len(comp["changes"]), sum(t["count"] for t in comp["trimmed"]))
+    else:
+        lst = "list %s: %s" % (sel.get("stem"), sel.get("error") or st)
+    unseen = pc["hand"].get("list", 0) + pc["hand"].get("unseen", 0)
+    return ("game %s m%s g%s: convertible %s%s; shuffles %s; %s; "
+            "hand slots %d/%d/%d, library slots %d/%d (certain/assigned/%s); "
             "uninterpreted %d; conflicts %d; simulator %d checked, %d skipped, %d mismatches" % (
                 setup["game"]["game_id"], setup["game"]["match_id"], setup["game"]["game_number"],
                 "yes" if setup["convertible"] else "no",
                 " (%s)" % "; ".join(setup["reasons"]) if setup["reasons"] else "",
-                " ".join("%s=%d" % kv for kv in sorted(setup["shuffle_counts"].items())),
-                do["known"], do["invented"], len(setup["uninterpreted"]), len(setup["conflicts"]),
+                " ".join("%s=%d" % kv for kv in sorted(setup["shuffle_counts"].items())), lst,
+                pc["hand"]["certain"], pc["hand"]["assigned"], unseen,
+                pc["library"]["certain"], pc["library"]["assigned"],
+                "list" if setup.get("engine") else "unseen",
+                len(setup["uninterpreted"]), len(setup["conflicts"]),
                 checked, skipped, len(bad)))
 
 
-def reconstruct(path, vocab=None):
-    """(setup, header, records) of a game file, the simulator's result in
-    `setup["checks"]["simulator"]`."""
+def reconstruct(path, vocab=None, threshold=opplist.DEFAULT_THRESHOLD, opp_deck=None, lists=None, fill_seed=None,
+                match_evidence=None):
+    """(setup, header, records) of a game file, its match evidence the game's own (`setup
+    ["match_evidence"]`; `reconstruct_match` pools a match's games) or `match_evidence` (its
+    match's, as an earlier setup recorded it), the opponent's list chosen and the game filled from
+    it (`finish`), the simulator's result in `setup["checks"]["simulator"]`."""
+    vocab = vocab or cardmod.Vocab()
+    setup, header, records, seen = _reconstruct(path, vocab)
+    if match_evidence is not None:
+        if match_evidence.get("match_id") != header["match_id"]:
+            raise ValueError("the match evidence is of match %s, the game of match %s" % (
+                match_evidence.get("match_id"), header["match_id"]))
+        setup["match_evidence"] = match_evidence
+    else:
+        setup["match_evidence"] = evidence.pool([(header, seen, os.path.basename(path))], vocab)
+    finish(setup, header, records, vocab, threshold, opp_deck, lists, fill_seed)
+    return setup, header, records
+
+
+def _reconstruct(path, vocab):
     header, records = gamefile.read_game(path)
     r = Reconstruction(header, records, vocab)
     r.run()
     setup = r.build()
     setup["game"]["source"] = os.path.basename(path)
+    seen = r.opponent_seen_at_once()
+    return setup, header, records, seen
+
+
+def reconstruct_match(paths, vocab=None, threshold=opplist.DEFAULT_THRESHOLD, opp_deck=None, lists=None,
+                      fill_seed=None):
+    """[(evidence, [(path, setup, header, records)])] per match of the named game files (each
+    with the other games of its match in its directory, `evidence.match_games`): every game
+    reconstructed alone, its setup's `match_evidence` the pool over the match's games, then the
+    opponent's list chosen over that pool and each game filled from it (`finish`)."""
+    vocab = vocab or cardmod.Vocab()
+    lists = opplist.read_lists() if lists is None else lists
+    out = []
+    for _mid, group in evidence.match_games(paths).items():
+        games, done = [], []
+        for path in group:
+            setup, header, records, seen = _reconstruct(path, vocab)
+            games.append((header, seen, os.path.basename(path)))
+            done.append((path, setup, header, records))
+        ev = evidence.pool(games, vocab)
+        for _p, setup, header, records in done:
+            setup["match_evidence"] = ev
+            finish(setup, header, records, vocab, threshold, opp_deck, lists, fill_seed)
+        out.append((ev, done))
+    return out
+
+
+def ready(setup):
+    """Whether the setup can be played: convertible and its opponent's slots filled."""
+    return bool(setup["convertible"] and setup.get("engine"))
+
+
+def finish(setup, header, records, vocab, threshold=opplist.DEFAULT_THRESHOLD, opp_deck=None, lists=None,
+           fill_seed=None):
+    """The opponent's list over the setup's match evidence (`opponent_list.select`), the game's
+    sixty (`compose`) and the fill of every unseen opponent slot (`fill`), then the simulator and
+    the engine's inputs (`setup["engine"]`, None when the game is not filled). The outcome is
+    `setup["opponent_list"]["status"]`: `chosen` / `named` (filled), `needs_deck` (no list at or
+    above the threshold), `not_in_vocab` (the list has cards the vocab lacks) or `fill_failed`.
+    The fill's generator is seeded with the game id, or `fill_seed`."""
+    lists = opplist.read_lists() if lists is None else lists
+    sel = opplist.select(setup["match_evidence"], vocab, threshold, opp_deck, lists)
+    setup["opponent_list"] = sel
+    setup["engine"] = None
+    if sel["status"] in ("chosen", "named"):
+        _fill_game(setup, sel, vocab, lists, fill_seed)
+    if sel["status"] in ("chosen", "named"):
+        setup["engine"] = engine_inputs(setup, vocab)
     bad, checked, skipped = simulate(setup, header, records)
     setup["checks"]["simulator"] = {"checked": checked, "skipped": skipped, "mismatches": bad}
-    return setup, header, records
+    return setup
+
+
+def _fill_game(setup, sel, vocab, lists, fill_seed=None):
+    o = setup["placement"]["seat"]
+    lst = opplist.list_by_stem(sel["stem"], lists)
+    main, side, disp = lst.counts(vocab)
+    missing = sorted(disp[k] for k in set(main) | set(side) if not vocab.has_card(disp[k]))
+    if missing:
+        sel["status"] = "not_in_vocab"
+        sel["missing"] = missing
+        setup["convertible"] = False
+        setup["reasons"].append("the opponent's list %s has cards not in the vocab: %s" % (sel["stem"], ", ".join(missing)))
+        return
+    g = setup["game"]
+    size = len(setup["initial_order"][o])
+    guide = opplist.guide_row(setup, lst, vocab) if g["game_number"] >= 2 else None
+    sel["guide"] = guide
+    extra = collections.Counter()
+    filled = None
+    for _ in range(opplist.MAX_EXTRA + 1):
+        try:
+            comp = opplist.compose(lst, setup["match_evidence"], g["game_number"], size, vocab,
+                                   guide_outs=(guide or {}).get("out"), extra=extra)
+        except opplist.ComposeError as e:
+            sel["status"] = "fill_failed"
+            sel["error"] = str(e)
+            return
+        trial = json.loads(json.dumps(setup))
+        try:
+            filled = opplist.fill(trial, comp, g["game_id"] if fill_seed is None else fill_seed, vocab)
+        except opplist.Shortage as e:
+            if e.key is None:
+                sel["status"] = "fill_failed"
+                sel["error"] = e.what
+                return
+            extra[e.key] += 1
+            continue
+        break
+    else:
+        sel["status"] = "fill_failed"
+        sel["error"] = "the seen copies stayed short after %d extra copies" % opplist.MAX_EXTRA
+        return
+    for k in ("initial_order", "opening_hands", "shuffles", "random_outcomes", "timeline", "placement"):
+        setup[k] = trial[k]
+    sel["composition"] = opplist.composition_json(comp)
+    sel["composition"]["extra_seen"] = [{"name": comp["names"][k], "count": c} for k, c in sorted(extra.items())]
+    sel["fill"] = {"seed": g["game_id"] if fill_seed is None else fill_seed, "filled_slots": len(filled),
+                   "rule": "random.Random(game id): the opening order's unseen slots, then the rest of the "
+                           "opening library, then each shuffle's unseen tops, each a draw over the list cards "
+                           "then in the library (README.md, \"The fill\")"}
+    d = setup["decks"][o]
+    d["main"] = sel["composition"]["main"]
+    d["sideboard"] = sel["composition"]["sideboard"]
+    d["list"] = sel["stem"]
+    setup["assumptions"].insert(2, _list_assumption(sel, g["game_number"]))
+
+
+def _list_assumption(sel, n):
+    comp = sel["composition"]
+    parts = ["every opponent card never seen is a card of the list %s (%s, score %.2f): the game's sixty are "
+             "the list's main deck%s adjusted to hold the game's seen cards%s, and the cards it holds beyond "
+             "them fill the unseen hand slots and the library in an order drawn from random.Random(%s)" % (
+                 sel["stem"], "named by --opp-deck" if sel["status"] == "named" else "the best list",
+                 sel["score"], " cut to the game's size (%d copies out)" % sum(t["count"] for t in comp["trimmed"])
+                 if comp["trimmed"] else "",
+                 " (in games 2 and 3 a list sideboard card seen is sided in, the sideboard guide's outs going "
+                 "out where the matchup has a row, else the unseen nonland card with the most unseen copies)"
+                 if n >= 2 else "", sel["fill"]["seed"])]
+    if comp["changes"]:
+        parts.append("; ".join("%s in for %s (%s)" % (c["in"], c["out"], c["why"]) for c in comp["changes"]))
+    return ": ".join(parts)
 
 
 def _quoted(name):
@@ -1584,35 +1997,109 @@ def write_setup(path, setup):
     os.replace(tmp, path)
 
 
+def add_list_args(ap):
+    """The opponent's list flags (`reconstruct.py`, `drive.py`)."""
+    ap.add_argument("--opp-deck", metavar="STEM",
+                    help="the opponent's deck list (a stem under bin/resources/decks/, e.g. league/stoneblade), "
+                         "whatever its score")
+    ap.add_argument("--opp-threshold", type=float, default=opplist.DEFAULT_THRESHOLD, metavar="T",
+                    help="the least score of the best list to fill a game from it (default %(default)s)")
+    ap.add_argument("--fill-seed", type=int, metavar="N",
+                    help="seed the fill's generator with N instead of the game id (another fill of the same game)")
+    ap.add_argument("--match-evidence", metavar="SETUP",
+                    help="take the match evidence from this setup file (one recorded with --match) instead of "
+                         "the game's own: a game whose other games are not at hand")
+
+
+def read_games(paths, match, vocab, threshold=opplist.DEFAULT_THRESHOLD, opp_deck=None, fill_seed=None,
+               match_evidence=None):
+    """[(evidence or None, [(path, setup, header, records)])]: with `match` per match
+    (`reconstruct_match`), else each game alone (with `match_evidence`, its match's evidence)."""
+    if match:
+        return reconstruct_match(paths, vocab, threshold, opp_deck, fill_seed=fill_seed)
+    lists = opplist.read_lists()
+    out = []
+    for path in paths:
+        setup, header, records = reconstruct(path, vocab, threshold, opp_deck, lists, fill_seed, match_evidence)
+        out.append((None, [(path, setup, header, records)]))
+    return out
+
+
+def load_match_evidence(path):
+    """The `match_evidence` of a setup file, or None for no path."""
+    if not path:
+        return None
+    with open(path, encoding="utf-8") as f:
+        return json.load(f)["match_evidence"]
+
+
+def not_ready_reason(setup):
+    """Why a setup cannot be played (one line), or None."""
+    sel = setup.get("opponent_list") or {}
+    if sel.get("status") == "needs_deck":
+        return "needs an opponent deck: pass --opp-deck <stem> (best: %s)" % ", ".join(
+            "%s %.2f" % (c["stem"], c["score"]) for c in sel["candidates"][:3])
+    if not setup["convertible"]:
+        return "not convertible: " + "; ".join(setup["reasons"])
+    if sel.get("status") == "fill_failed":
+        return "the opponent's list %s could not fill the game: %s" % (sel.get("stem"), sel.get("error"))
+    if not setup.get("engine"):
+        return "the setup has no engine inputs (its opponent's slots are not filled)"
+    return None
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("game", nargs="+", help="game file(s)")
     ap.add_argument("--out", help="write the setup file (one game only)")
+    ap.add_argument("--out-dir", help="write each game's setup file as DIR/<game file stem>.setup.json")
+    ap.add_argument("--match", action="store_true",
+                    help="read each named game with the other games of its match (the game files of its "
+                         "directory with its match id) and pool the opponent's evidence over them")
     ap.add_argument("--report", action="store_true", help="print the human-readable account")
     ap.add_argument("--engine", metavar="STEM",
                     help="write the engine's inputs (one game only) under bin/resources/decks/temp/ "
                          "and print the engine's command line")
+    add_list_args(ap)
     args = ap.parse_args(argv)
-    if args.out and len(args.game) != 1:
-        ap.error("--out takes one game file")
-    if args.engine and len(args.game) != 1:
-        ap.error("--engine takes one game file")
     vocab = cardmod.Vocab()
+    try:
+        matches = read_games(args.game, args.match, vocab, args.opp_threshold, args.opp_deck, args.fill_seed,
+                             load_match_evidence(args.match_evidence))
+    except ValueError as e:
+        ap.error(str(e))
+    n_games = sum(len(g) for _, g in matches)
+    if args.out and n_games != 1:
+        ap.error("--out takes one game file")
+    if args.engine and n_games != 1:
+        ap.error("--engine takes one game file")
     status = 0
-    for path in args.game:
-        setup, header, records = reconstruct(path, vocab)
-        sim = setup["checks"]["simulator"]
-        sim = (sim["mismatches"], sim["checked"], sim["skipped"])
-        if args.out:
-            write_setup(args.out, setup)
-        if args.engine:
-            print(write_engine_inputs(setup, args.engine))
-        if args.report:
-            print("\n".join(report(setup, sim)))
-        else:
-            print(summary(setup, sim))
-        if sim[0]:
-            status = 1
+    for ev, games in matches:
+        for path, setup, header, records in games:
+            sim = setup["checks"]["simulator"]
+            sim = (sim["mismatches"], sim["checked"], sim["skipped"])
+            if args.out:
+                write_setup(args.out, setup)
+            if args.out_dir:
+                stem = os.path.basename(path)
+                stem = stem[:-len(".jsonl")] if stem.endswith(".jsonl") else stem
+                write_setup(os.path.join(args.out_dir, stem + ".setup.json"), setup)
+            if args.engine and ready(setup):
+                print(write_engine_inputs(setup, args.engine))
+            if args.report:
+                print("\n".join(report(setup, sim)))
+                print()
+            else:
+                print(summary(setup, sim))
+            if sim[0]:
+                status = 1
+            why = not_ready_reason(setup)
+            if why:
+                print("%s: %s" % (os.path.basename(path), why), file=sys.stderr)
+                status = 1
+        if ev is not None:
+            print("\n".join(evidence.report(ev)))
+            print()
     return status
 
 

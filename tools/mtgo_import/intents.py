@@ -16,6 +16,7 @@ The list and its fields are described in README.md ("The lockstep driver").
 
 import argparse
 import base64
+import collections
 import json
 import os
 import re
@@ -552,25 +553,48 @@ def put_back_cards(setup, seat, from_snapshot, vocab=None):
     return None
 
 
-def library_top_order(setup, seat, from_snapshot, vocab=None):
+def library_top_order(setup, seat, from_snapshot, vocab=None, rows=None, after_put_back=False):
     """The cards the setup's library model takes from the top of `seat`'s library from snapshot
     `from_snapshot` on, top first, up to that library's next shuffle: the order a put-back or
-    rearrangement of the top must leave (the order the game then drew, milled or looked at)."""
-    out, seen = [], set()
+    rearrangement of the top must leave (the order the game then drew, milled or looked at).
+    A window's events are not in the order they happened, so a card put back on top may come
+    after its own earlier draw: with `rows` (the names of the cards now on top), the order starts
+    at the window's start or just after one of its put-backs, whichever's first takes hold the
+    most of `rows` (the earliest on a tie); with `after_put_back` (the put-back being made now)
+    just after the first put-back."""
+    takes, starts = [], [0]
     for ev in setup["timeline"]:
         if ev["seat"] != seat or (ev.get("snapshot") or 0) < from_snapshot:
             continue
         if ev["kind"] == "shuffle":
             break
+        if ev["kind"] == "put_back" and ev.get("position") != "bottom":
+            starts.append(len(takes))
         if ev["kind"] in ("draw", "take_top", "look", "take_from_top"):
             cards = ev.get("cards") or [ev.get("card")]
             slots = ev.get("slots") or [ev.get("slot")]
-            for c, sl in zip(cards, slots):
-                if sl is not None and sl in seen:
-                    continue
-                seen.add(sl)
-                out.append(vocab.engine_name(c) if vocab and c else c)
-    return out
+            takes.extend(zip(cards, slots))
+
+    def order(start):
+        out, seen = [], set()
+        for c, sl in takes[start:]:
+            if sl is not None and sl in seen:
+                continue
+            seen.add(sl)
+            out.append(vocab.engine_name(c) if vocab and c else c)
+        return out
+
+    if after_put_back:
+        return order(starts[1] if len(starts) > 1 else 0)
+    if not rows or len(starts) == 1:
+        return order(0)
+    want = collections.Counter(cardmod.fold(r or "") for r in rows)
+
+    def held(o):
+        return sum((collections.Counter(cardmod.fold(c or "") for c in o[:len(rows)]) & want).values())
+
+    best = max(starts, key=lambda st: (held(order(st)), -st))
+    return order(best)
 
 
 def _hidden_choices(setup, mom, rec_of_line, vocab):

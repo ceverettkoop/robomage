@@ -1,7 +1,7 @@
 {
  "kind": "setup",
  "format": "robomage-mtgo-setup",
- "version": 2,
+ "version": 3,
  "game": {
   "game_id": 968486808,
   "match_id": 291522292,
@@ -202,42 +202,166 @@
      "count": 1
     },
     {
-     "name": "Flooded Strand",
+     "name": "Brainstorm",
+     "count": 2
+    },
+    {
+     "name": "Cryptic Coat",
      "count": 1
     },
     {
+     "name": "Erode",
+     "count": 2
+    },
+    {
+     "name": "Flooded Strand",
+     "count": 2
+    },
+    {
+     "name": "Force of Negation",
+     "count": 2
+    },
+    {
      "name": "Force of Will",
+     "count": 3
+    },
+    {
+     "name": "Island",
+     "count": 1
+    },
+    {
+     "name": "Karakas",
+     "count": 1
+    },
+    {
+     "name": "Marsh Flats",
+     "count": 1
+    },
+    {
+     "name": "Meteor Sword",
      "count": 1
     },
     {
      "name": "Meticulous Archive",
+     "count": 2
+    },
+    {
+     "name": "Otawara, Soaring City",
      "count": 1
     },
     {
      "name": "Phelia, Exuberant Shepherd",
-     "count": 1
+     "count": 3
     },
     {
      "name": "Plains",
+     "count": 2
+    },
+    {
+     "name": "Polluted Delta",
+     "count": 2
+    },
+    {
+     "name": "Ponder",
+     "count": 2
+    },
+    {
+     "name": "Pre-War Formalwear",
+     "count": 1
+    },
+    {
+     "name": "Prismatic Vista",
      "count": 1
     },
     {
      "name": "Quantum Riddler",
-     "count": 1
+     "count": 3
     },
     {
-     "name": "Wasteland",
+     "name": "Solitude",
      "count": 2
     },
     {
-     "name": "Wastes",
-     "count": 51,
-     "invented": true
+     "name": "Stifle",
+     "count": 2
+    },
+    {
+     "name": "Stoneforge Mystic",
+     "count": 3
+    },
+    {
+     "name": "Swords to Plowshares",
+     "count": 3
+    },
+    {
+     "name": "Tamiyo, Inquisitive Student",
+     "count": 3
+    },
+    {
+     "name": "Teferi, Time Raveler",
+     "count": 2
+    },
+    {
+     "name": "Tundra",
+     "count": 2
+    },
+    {
+     "name": "Wasteland",
+     "count": 4
+    },
+    {
+     "name": "White Orchid Phantom",
+     "count": 2
+    },
+    {
+     "name": "Windswept Heath",
+     "count": 1
+    },
+    {
+     "name": "Witch Enchanter",
+     "count": 1
+    },
+    {
+     "name": "Wrath of the Skies",
+     "count": 1
     }
    ],
-   "sideboard": [],
+   "sideboard": [
+    {
+     "name": "Blue Elemental Blast",
+     "count": 1
+    },
+    {
+     "name": "Consign to Memory",
+     "count": 3
+    },
+    {
+     "name": "Containment Priest",
+     "count": 2
+    },
+    {
+     "name": "Lavinia, Azorius Renegade",
+     "count": 2
+    },
+    {
+     "name": "Surgical Extraction",
+     "count": 2
+    },
+    {
+     "name": "White Orchid Phantom",
+     "count": 2
+    },
+    {
+     "name": "Wrath of the Skies",
+     "count": 2
+    },
+    {
+     "name": "Yorion, Sky Nomad",
+     "count": 1
+    }
+   ],
    "known": 9,
-   "invented": 51,
+   "unseen": 51,
    "known_cards": [
     {
      "name": "Arid Mesa",
@@ -272,7 +396,7 @@
      "count": 2
     }
    ],
-   "padding_card": "Wastes"
+   "list": "league/stoneblade"
   }
  },
  "initial_order": {
@@ -521,294 +645,301 @@
   "A": [
    {
     "name": "Arid Mesa",
-    "slot": "A:0.0"
+    "slot": "A:0.0",
+    "placement": "assigned"
    },
    {
     "name": "Wasteland",
-    "slot": "A:0.1"
+    "slot": "A:0.1",
+    "placement": "assigned"
    },
    {
     "name": "Plains",
-    "slot": "A:0.2"
+    "slot": "A:0.2",
+    "placement": "assigned"
    },
    {
     "name": "Phelia, Exuberant Shepherd",
-    "slot": "A:0.3"
+    "slot": "A:0.3",
+    "placement": "assigned"
    },
    {
     "name": "Wasteland",
-    "slot": "A:0.4"
+    "slot": "A:0.4",
+    "placement": "assigned"
    },
    {
     "name": "Flooded Strand",
-    "slot": "A:0.5"
+    "slot": "A:0.5",
+    "placement": "assigned"
    },
    {
     "name": "Quantum Riddler",
-    "slot": "A:0.6"
+    "slot": "A:0.6",
+    "placement": "assigned"
    },
    {
-    "name": "Force of Will",
-    "slot": null
+    "name": "White Orchid Phantom",
+    "slot": null,
+    "placement": "list"
+   },
+   {
+    "name": "Stoneforge Mystic",
+    "slot": null,
+    "placement": "list"
+   },
+   {
+    "name": "White Orchid Phantom",
+    "slot": null,
+    "placement": "list"
+   },
+   {
+    "name": "Brainstorm",
+    "slot": null,
+    "placement": "list"
+   },
+   {
+    "name": "Marsh Flats",
+    "slot": null,
+    "placement": "list"
+   },
+   {
+    "name": "Quantum Riddler",
+    "slot": null,
+    "placement": "list"
    },
    {
     "name": "Meticulous Archive",
     "slot": null
    },
    {
-    "name": "Wastes",
+    "name": "Windswept Heath",
     "slot": null,
-    "invented": true
+    "placement": "list"
    },
    {
-    "name": "Wastes",
+    "name": "Stifle",
     "slot": null,
-    "invented": true
+    "placement": "list"
    },
    {
-    "name": "Wastes",
+    "name": "Wasteland",
     "slot": null,
-    "invented": true
+    "placement": "list"
    },
    {
-    "name": "Wastes",
+    "name": "Tamiyo, Inquisitive Student",
     "slot": null,
-    "invented": true
+    "placement": "list"
    },
    {
-    "name": "Wastes",
+    "name": "Phelia, Exuberant Shepherd",
     "slot": null,
-    "invented": true
+    "placement": "list"
    },
    {
-    "name": "Wastes",
+    "name": "Brainstorm",
     "slot": null,
-    "invented": true
+    "placement": "list"
    },
    {
-    "name": "Wastes",
+    "name": "Wrath of the Skies",
     "slot": null,
-    "invented": true
+    "placement": "list"
    },
    {
-    "name": "Wastes",
+    "name": "Tundra",
     "slot": null,
-    "invented": true
+    "placement": "list"
    },
    {
-    "name": "Wastes",
+    "name": "Erode",
     "slot": null,
-    "invented": true
+    "placement": "list"
    },
    {
-    "name": "Wastes",
+    "name": "Polluted Delta",
     "slot": null,
-    "invented": true
+    "placement": "list"
    },
    {
-    "name": "Wastes",
+    "name": "Ponder",
     "slot": null,
-    "invented": true
+    "placement": "list"
    },
    {
-    "name": "Wastes",
+    "name": "Tamiyo, Inquisitive Student",
     "slot": null,
-    "invented": true
+    "placement": "list"
    },
    {
-    "name": "Wastes",
+    "name": "Flooded Strand",
     "slot": null,
-    "invented": true
+    "placement": "list"
    },
    {
-    "name": "Wastes",
+    "name": "Stoneforge Mystic",
     "slot": null,
-    "invented": true
+    "placement": "list"
    },
    {
-    "name": "Wastes",
+    "name": "Swords to Plowshares",
     "slot": null,
-    "invented": true
+    "placement": "list"
    },
    {
-    "name": "Wastes",
+    "name": "Meticulous Archive",
     "slot": null,
-    "invented": true
+    "placement": "list"
    },
    {
-    "name": "Wastes",
+    "name": "Swords to Plowshares",
     "slot": null,
-    "invented": true
+    "placement": "list"
    },
    {
-    "name": "Wastes",
+    "name": "Otawara, Soaring City",
     "slot": null,
-    "invented": true
+    "placement": "list"
    },
    {
-    "name": "Wastes",
+    "name": "Teferi, Time Raveler",
     "slot": null,
-    "invented": true
+    "placement": "list"
    },
    {
-    "name": "Wastes",
+    "name": "Quantum Riddler",
     "slot": null,
-    "invented": true
+    "placement": "list"
    },
    {
-    "name": "Wastes",
+    "name": "Cryptic Coat",
     "slot": null,
-    "invented": true
+    "placement": "list"
    },
    {
-    "name": "Wastes",
+    "name": "Prismatic Vista",
     "slot": null,
-    "invented": true
+    "placement": "list"
    },
    {
-    "name": "Wastes",
+    "name": "Stifle",
     "slot": null,
-    "invented": true
+    "placement": "list"
    },
    {
-    "name": "Wastes",
+    "name": "Pre-War Formalwear",
     "slot": null,
-    "invented": true
+    "placement": "list"
    },
    {
-    "name": "Wastes",
+    "name": "Meteor Sword",
     "slot": null,
-    "invented": true
+    "placement": "list"
    },
    {
-    "name": "Wastes",
+    "name": "Karakas",
     "slot": null,
-    "invented": true
+    "placement": "list"
    },
    {
-    "name": "Wastes",
+    "name": "Force of Negation",
     "slot": null,
-    "invented": true
+    "placement": "list"
    },
    {
-    "name": "Wastes",
+    "name": "Island",
     "slot": null,
-    "invented": true
+    "placement": "list"
    },
    {
-    "name": "Wastes",
+    "name": "Phelia, Exuberant Shepherd",
     "slot": null,
-    "invented": true
+    "placement": "list"
    },
    {
-    "name": "Wastes",
+    "name": "Plains",
     "slot": null,
-    "invented": true
+    "placement": "list"
    },
    {
-    "name": "Wastes",
+    "name": "Force of Negation",
     "slot": null,
-    "invented": true
+    "placement": "list"
    },
    {
-    "name": "Wastes",
+    "name": "Erode",
     "slot": null,
-    "invented": true
+    "placement": "list"
    },
    {
-    "name": "Wastes",
+    "name": "Force of Will",
     "slot": null,
-    "invented": true
+    "placement": "list"
    },
    {
-    "name": "Wastes",
+    "name": "Tundra",
     "slot": null,
-    "invented": true
+    "placement": "list"
    },
    {
-    "name": "Wastes",
+    "name": "Witch Enchanter",
     "slot": null,
-    "invented": true
+    "placement": "list"
    },
    {
-    "name": "Wastes",
+    "name": "Solitude",
     "slot": null,
-    "invented": true
+    "placement": "list"
    },
    {
-    "name": "Wastes",
+    "name": "Ponder",
     "slot": null,
-    "invented": true
+    "placement": "list"
    },
    {
-    "name": "Wastes",
+    "name": "Tamiyo, Inquisitive Student",
     "slot": null,
-    "invented": true
+    "placement": "list"
    },
    {
-    "name": "Wastes",
+    "name": "Polluted Delta",
     "slot": null,
-    "invented": true
+    "placement": "list"
    },
    {
-    "name": "Wastes",
+    "name": "Teferi, Time Raveler",
     "slot": null,
-    "invented": true
+    "placement": "list"
    },
    {
-    "name": "Wastes",
+    "name": "Stoneforge Mystic",
     "slot": null,
-    "invented": true
+    "placement": "list"
    },
    {
-    "name": "Wastes",
+    "name": "Wasteland",
     "slot": null,
-    "invented": true
+    "placement": "list"
    },
    {
-    "name": "Wastes",
+    "name": "Force of Will",
     "slot": null,
-    "invented": true
+    "placement": "list"
    },
    {
-    "name": "Wastes",
-    "slot": null,
-    "invented": true
+    "name": "Force of Will",
+    "slot": null
    },
    {
-    "name": "Wastes",
+    "name": "Solitude",
     "slot": null,
-    "invented": true
+    "placement": "list"
    },
    {
-    "name": "Wastes",
+    "name": "Swords to Plowshares",
     "slot": null,
-    "invented": true
-   },
-   {
-    "name": "Wastes",
-    "slot": null,
-    "invented": true
-   },
-   {
-    "name": "Wastes",
-    "slot": null,
-    "invented": true
-   },
-   {
-    "name": "Wastes",
-    "slot": null,
-    "invented": true
-   },
-   {
-    "name": "Wastes",
-    "slot": null,
-    "invented": true
-   },
-   {
-    "name": "Wastes",
-    "slot": null,
-    "invented": true
+    "placement": "list"
    }
   ]
  },
@@ -927,37 +1058,38 @@
    "tops": [
     {
      "name": "Force of Will",
-     "slot": "A:1.0"
+     "slot": "A:1.0",
+     "placement": "certain"
     },
     {
-     "name": "Wastes",
+     "name": "Meticulous Archive",
      "slot": "A:1.1",
-     "invented": true
+     "placement": "list"
     },
     {
-     "name": "Wastes",
+     "name": "Phelia, Exuberant Shepherd",
      "slot": "A:1.2",
-     "invented": true
+     "placement": "list"
     },
     {
-     "name": "Wastes",
+     "name": "Erode",
      "slot": "A:1.3",
-     "invented": true
+     "placement": "list"
     },
     {
-     "name": "Wastes",
+     "name": "Cryptic Coat",
      "slot": "A:1.4",
-     "invented": true
+     "placement": "list"
     },
     {
-     "name": "Wastes",
+     "name": "White Orchid Phantom",
      "slot": "A:1.5",
-     "invented": true
+     "placement": "list"
     },
     {
-     "name": "Wastes",
+     "name": "Flooded Strand",
      "slot": "A:1.6",
-     "invented": true
+     "placement": "list"
     }
    ]
   }
@@ -993,12 +1125,12 @@
    "shuffle": 1,
    "top": [
     "Force of Will",
-    "Wastes",
-    "Wastes",
-    "Wastes",
-    "Wastes",
-    "Wastes",
-    "Wastes"
+    "Meticulous Archive",
+    "Phelia, Exuberant Shepherd",
+    "Erode",
+    "Cryptic Coat",
+    "White Orchid Phantom",
+    "Flooded Strand"
    ]
   },
   {
@@ -1014,6 +1146,12 @@
     "Dryad Arbor",
     "Prismatic Ending",
     "Birds of Paradise"
+   ],
+   "slots": [
+    "B:1.8",
+    "B:1.9",
+    "B:1.10",
+    "B:1.11"
    ],
    "order": null
   }
@@ -1460,14 +1598,14 @@
    "kind": "draw",
    "seat": "A",
    "snapshot": 37,
-   "card": "Wastes",
+   "card": "Meticulous Archive",
    "slot": "A:1.1",
-   "invented": true,
    "cause": "draw",
    "lines": [
     48346
    ],
-   "ids": []
+   "ids": [],
+   "filled": true
   },
   {
    "seq": 32,
@@ -1603,14 +1741,14 @@
    "kind": "draw",
    "seat": "A",
    "snapshot": 61,
-   "card": "Wastes",
+   "card": "Phelia, Exuberant Shepherd",
    "slot": "A:1.2",
-   "invented": true,
    "cause": "draw",
    "lines": [
     49021
    ],
-   "ids": []
+   "ids": [],
+   "filled": true
   },
   {
    "seq": 40,
@@ -1676,14 +1814,14 @@
    "kind": "draw",
    "seat": "A",
    "snapshot": 80,
-   "card": "Wastes",
+   "card": "Erode",
    "slot": "A:1.3",
-   "invented": true,
    "cause": "draw",
    "lines": [
     49557
    ],
-   "ids": []
+   "ids": [],
+   "filled": true
   },
   {
    "seq": 45,
@@ -1750,14 +1888,14 @@
    "kind": "draw",
    "seat": "A",
    "snapshot": 100,
-   "card": "Wastes",
+   "card": "Cryptic Coat",
    "slot": "A:1.4",
-   "invented": true,
    "cause": "draw",
    "lines": [
     50111
    ],
-   "ids": []
+   "ids": [],
+   "filled": true
   },
   {
    "seq": 50,
@@ -1794,28 +1932,28 @@
    "kind": "draw",
    "seat": "A",
    "snapshot": 109,
-   "card": "Wastes",
+   "card": "White Orchid Phantom",
    "slot": "A:1.5",
-   "invented": true,
    "cause": "draw with Quantum Riddler",
    "lines": [
     50366
    ],
-   "ids": []
+   "ids": [],
+   "filled": true
   },
   {
    "seq": 53,
    "kind": "draw",
    "seat": "A",
    "snapshot": 121,
-   "card": "Wastes",
+   "card": "Flooded Strand",
    "slot": "A:1.6",
-   "invented": true,
    "cause": "draw with Quantum Riddler",
    "lines": [
     50725
    ],
-   "ids": []
+   "ids": [],
+   "filled": true
   },
   {
    "seq": 54,
@@ -1833,6 +1971,227 @@
    ]
   }
  ],
+ "placement": {
+  "seat": "A",
+  "feasible": true,
+  "hand_slots": {
+   "A:0.0": {
+    "name": "Arid Mesa",
+    "placement": "assigned",
+    "alternatives": [
+     null,
+     "Flooded Strand",
+     "Phelia, Exuberant Shepherd",
+     "Plains",
+     "Quantum Riddler",
+     "Wasteland"
+    ],
+    "drawn": {
+     "cause": "deal"
+    }
+   },
+   "A:0.1": {
+    "name": "Wasteland",
+    "placement": "assigned",
+    "alternatives": [
+     null,
+     "Arid Mesa",
+     "Flooded Strand",
+     "Phelia, Exuberant Shepherd",
+     "Plains",
+     "Quantum Riddler"
+    ],
+    "drawn": {
+     "cause": "deal"
+    }
+   },
+   "A:0.2": {
+    "name": "Plains",
+    "placement": "assigned",
+    "alternatives": [
+     null,
+     "Arid Mesa",
+     "Flooded Strand",
+     "Phelia, Exuberant Shepherd",
+     "Quantum Riddler",
+     "Wasteland"
+    ],
+    "drawn": {
+     "cause": "deal"
+    }
+   },
+   "A:0.3": {
+    "name": "Phelia, Exuberant Shepherd",
+    "placement": "assigned",
+    "alternatives": [
+     null,
+     "Arid Mesa",
+     "Flooded Strand",
+     "Plains",
+     "Quantum Riddler",
+     "Wasteland"
+    ],
+    "drawn": {
+     "cause": "deal"
+    }
+   },
+   "A:0.4": {
+    "name": "Wasteland",
+    "placement": "assigned",
+    "alternatives": [
+     null,
+     "Arid Mesa",
+     "Flooded Strand",
+     "Phelia, Exuberant Shepherd",
+     "Plains",
+     "Quantum Riddler"
+    ],
+    "drawn": {
+     "cause": "deal"
+    }
+   },
+   "A:0.5": {
+    "name": "Flooded Strand",
+    "placement": "assigned",
+    "alternatives": [
+     null,
+     "Arid Mesa",
+     "Phelia, Exuberant Shepherd",
+     "Plains",
+     "Quantum Riddler",
+     "Wasteland"
+    ],
+    "drawn": {
+     "cause": "deal"
+    }
+   },
+   "A:0.6": {
+    "name": "Quantum Riddler",
+    "placement": "assigned",
+    "alternatives": [
+     null,
+     "Arid Mesa",
+     "Flooded Strand",
+     "Phelia, Exuberant Shepherd",
+     "Plains",
+     "Wasteland"
+    ],
+    "drawn": {
+     "cause": "deal"
+    }
+   },
+   "A:1.1": {
+    "name": "Meticulous Archive",
+    "placement": "list",
+    "alternatives": [
+     "Flooded Strand",
+     "Phelia, Exuberant Shepherd",
+     "Plains",
+     "Quantum Riddler",
+     "Wasteland"
+    ],
+    "drawn": {
+     "cause": "draw",
+     "turn": 2
+    }
+   },
+   "A:1.2": {
+    "name": "Phelia, Exuberant Shepherd",
+    "placement": "list",
+    "alternatives": [
+     "Flooded Strand",
+     "Phelia, Exuberant Shepherd",
+     "Plains",
+     "Quantum Riddler",
+     "Wasteland"
+    ],
+    "drawn": {
+     "cause": "draw",
+     "turn": 3
+    }
+   },
+   "A:1.3": {
+    "name": "Erode",
+    "placement": "list",
+    "alternatives": [
+     "Flooded Strand",
+     "Phelia, Exuberant Shepherd",
+     "Quantum Riddler",
+     "Wasteland"
+    ],
+    "drawn": {
+     "cause": "draw",
+     "turn": 4
+    }
+   },
+   "A:1.4": {
+    "name": "Cryptic Coat",
+    "placement": "list",
+    "alternatives": [
+     "Flooded Strand",
+     "Quantum Riddler"
+    ],
+    "drawn": {
+     "cause": "draw",
+     "turn": 5
+    }
+   },
+   "A:1.5": {
+    "name": "White Orchid Phantom",
+    "placement": "list",
+    "alternatives": [],
+    "drawn": {
+     "cause": "draw with Quantum Riddler",
+     "turn": 5
+    }
+   },
+   "A:1.6": {
+    "name": "Flooded Strand",
+    "placement": "list",
+    "alternatives": [],
+    "drawn": {
+     "cause": "draw with Quantum Riddler",
+     "turn": 5
+    }
+   }
+  },
+  "library_slots": {
+   "A:1.0": {
+    "name": "Force of Will",
+    "placement": "certain",
+    "alternatives": [],
+    "how": "take_top"
+   },
+   "A:deep8": {
+    "name": "Meticulous Archive",
+    "placement": "certain",
+    "alternatives": [],
+    "how": "search"
+   }
+  },
+  "counts": {
+   "hand": {
+    "certain": 0,
+    "assigned": 7,
+    "list": 6
+   },
+   "library": {
+    "certain": 2,
+    "assigned": 0,
+    "list": 0
+   }
+  },
+  "rules": {
+   "left_hand": 8,
+   "drawn_again_or_returned": 1,
+   "put_away": 0,
+   "named_in_library": 0,
+   "mulligan": 0,
+   "revealed_hand": 0,
+   "land_tie_break": 0,
+   "forced_off_preference": 0
+  }
+ },
  "checks": {
   "windows": 125,
   "unsettled_snapshots": [
@@ -1845,9 +2204,9 @@
   }
  },
  "assumptions": [
-  "the opponent's seen cards are placed in its hand by the earliest unnamed card there when each first comes out of the hand (an opening-hand card before a drawn one); a card of a name already known to be in its hand (one returned to it) is taken to be that card",
+  "the opponent's seen cards are placed in its hand slots by necessity (placement.py): of the assignments the record allows, the one that takes, for each card in record order, a card of its name already known to be in the hand (one returned to it); else, for a land played in a turn after one in which the opponent played no land, that turn's draw; else the earliest drawn card (an opening-hand card before a drawn one). The setup's `placement` lists each slot's class and the names it could hold instead",
   "cards drawn together (a mulligan's seven, a draw of several) were drawn in the order of their new hand ids",
-  "every opponent card never seen is a Wastes (invented): the 6 it held or drew unseen and the rest of its library",
+  "every opponent card never seen is a card of the list league/stoneblade (the best list, score 1.00): the game's sixty are the list's main deck cut to the game's size (20 copies out) adjusted to hold the game's seen cards, and the cards it holds beyond them fill the unseen hand slots and the library in an order drawn from random.Random(968486808)",
   "the library order below the cards a game reached is the decklist order (the opening order) or left to the generator (after a shuffle)",
   "snapshot 48: the order of 4 cards among the top 5 of User0xxxxxxx's library is not in the record; taken in the snapshot's listing order"
  ],
@@ -1856,16 +2215,605 @@
  ],
  "uninterpreted": [],
  "conflicts": [],
+ "match_evidence": {
+  "match_id": 291522292,
+  "games": [
+   {
+    "game_id": 968486808,
+    "game_number": 1,
+    "source": "mtgo_968486808_m291522292_g1.jsonl"
+   },
+   {
+    "game_id": 968487268,
+    "game_number": 2,
+    "source": "mtgo_968487268_m291522292_g2.jsonl"
+   },
+   {
+    "game_id": 968488266,
+    "game_number": 3,
+    "source": "mtgo_968488266_m291522292_g3.jsonl"
+   }
+  ],
+  "game_1_loaded": true,
+  "cards": [
+   {
+    "name": "Arid Mesa",
+    "copies": 1,
+    "games": [
+     1,
+     2,
+     3
+    ],
+    "in_game_1": true,
+    "per_game": {
+     "1": 1,
+     "2": 1,
+     "3": 1
+    },
+    "vocab": "card"
+   },
+   {
+    "name": "Brainstorm",
+    "copies": 2,
+    "games": [
+     2,
+     3
+    ],
+    "in_game_1": false,
+    "per_game": {
+     "2": 1,
+     "3": 2
+    },
+    "vocab": "card"
+   },
+   {
+    "name": "Erode",
+    "copies": 2,
+    "games": [
+     3
+    ],
+    "in_game_1": false,
+    "per_game": {
+     "3": 2
+    },
+    "vocab": "card"
+   },
+   {
+    "name": "Flooded Strand",
+    "copies": 2,
+    "games": [
+     1,
+     2,
+     3
+    ],
+    "in_game_1": true,
+    "per_game": {
+     "1": 1,
+     "2": 2,
+     "3": 2
+    },
+    "vocab": "card"
+   },
+   {
+    "name": "Force of Negation",
+    "copies": 1,
+    "games": [
+     2
+    ],
+    "in_game_1": false,
+    "per_game": {
+     "2": 1
+    },
+    "vocab": "card"
+   },
+   {
+    "name": "Force of Will",
+    "copies": 2,
+    "games": [
+     1,
+     2,
+     3
+    ],
+    "in_game_1": true,
+    "per_game": {
+     "1": 1,
+     "2": 2,
+     "3": 1
+    },
+    "vocab": "card"
+   },
+   {
+    "name": "Island",
+    "copies": 2,
+    "games": [
+     2,
+     3
+    ],
+    "in_game_1": false,
+    "per_game": {
+     "2": 2,
+     "3": 1
+    },
+    "vocab": "card"
+   },
+   {
+    "name": "Karakas",
+    "copies": 1,
+    "games": [
+     2
+    ],
+    "in_game_1": false,
+    "per_game": {
+     "2": 1
+    },
+    "vocab": "card"
+   },
+   {
+    "name": "Meticulous Archive",
+    "copies": 1,
+    "games": [
+     1,
+     2
+    ],
+    "in_game_1": true,
+    "per_game": {
+     "1": 1,
+     "2": 1
+    },
+    "vocab": "card"
+   },
+   {
+    "name": "Phelia, Exuberant Shepherd",
+    "copies": 1,
+    "games": [
+     1,
+     2,
+     3
+    ],
+    "in_game_1": true,
+    "per_game": {
+     "1": 1,
+     "2": 1,
+     "3": 1
+    },
+    "vocab": "card"
+   },
+   {
+    "name": "Plains",
+    "copies": 1,
+    "games": [
+     1,
+     2,
+     3
+    ],
+    "in_game_1": true,
+    "per_game": {
+     "1": 1,
+     "2": 1,
+     "3": 1
+    },
+    "vocab": "card"
+   },
+   {
+    "name": "Polluted Delta",
+    "copies": 2,
+    "games": [
+     2
+    ],
+    "in_game_1": false,
+    "per_game": {
+     "2": 2
+    },
+    "vocab": "card"
+   },
+   {
+    "name": "Ponder",
+    "copies": 3,
+    "games": [
+     2,
+     3
+    ],
+    "in_game_1": false,
+    "per_game": {
+     "2": 3,
+     "3": 1
+    },
+    "vocab": "card"
+   },
+   {
+    "name": "Quantum Riddler",
+    "copies": 3,
+    "games": [
+     1,
+     2,
+     3
+    ],
+    "in_game_1": true,
+    "per_game": {
+     "1": 1,
+     "2": 3,
+     "3": 3
+    },
+    "vocab": "card"
+   },
+   {
+    "name": "Stifle",
+    "copies": 1,
+    "games": [
+     2,
+     3
+    ],
+    "in_game_1": false,
+    "per_game": {
+     "2": 1,
+     "3": 1
+    },
+    "vocab": "card"
+   },
+   {
+    "name": "Swords to Plowshares",
+    "copies": 2,
+    "games": [
+     3
+    ],
+    "in_game_1": false,
+    "per_game": {
+     "3": 2
+    },
+    "vocab": "card"
+   },
+   {
+    "name": "Tamiyo, Inquisitive Student",
+    "copies": 1,
+    "games": [
+     3
+    ],
+    "in_game_1": false,
+    "per_game": {
+     "3": 1
+    },
+    "vocab": "card"
+   },
+   {
+    "name": "Tundra",
+    "copies": 3,
+    "games": [
+     2,
+     3
+    ],
+    "in_game_1": false,
+    "per_game": {
+     "2": 3,
+     "3": 2
+    },
+    "vocab": "card"
+   },
+   {
+    "name": "Wasteland",
+    "copies": 4,
+    "games": [
+     1,
+     2,
+     3
+    ],
+    "in_game_1": true,
+    "per_game": {
+     "1": 2,
+     "2": 2,
+     "3": 4
+    },
+    "vocab": "card"
+   },
+   {
+    "name": "Wrath of the Skies",
+    "copies": 2,
+    "games": [
+     2,
+     3
+    ],
+    "in_game_1": false,
+    "per_game": {
+     "2": 2,
+     "3": 1
+    },
+    "vocab": "card"
+   }
+  ],
+  "copies": 37,
+  "main_deck_copies": 15
+ },
+ "opponent_list": {
+  "threshold": 0.85,
+  "rule": "share of the match's seen copies (most at once) the list's 75 holds; ties: more game-1 copies in the main deck, fewer seen copies beyond the main deck, the stem",
+  "status": "chosen",
+  "by": "score",
+  "stem": "league/stoneblade",
+  "score": 1.0,
+  "held": 37,
+  "seen": 37,
+  "main_game_1": 9,
+  "contradicted": 1,
+  "lacking": [],
+  "runners_up": [
+   {
+    "stem": "league/uwx_control",
+    "score": 0.973,
+    "main_game_1": 9,
+    "contradicted": 5
+   },
+   {
+    "stem": "candidates/stiflenought",
+    "score": 0.8108,
+    "main_game_1": 6,
+    "contradicted": 10
+   },
+   {
+    "stem": "league/bant_control",
+    "score": 0.7838,
+    "main_game_1": 6,
+    "contradicted": 11
+   },
+   {
+    "stem": "league/uw_control",
+    "score": 0.7568,
+    "main_game_1": 6,
+    "contradicted": 9
+   },
+   {
+    "stem": "candidates/esper_vial",
+    "score": 0.6757,
+    "main_game_1": 8,
+    "contradicted": 12
+   }
+  ],
+  "guide": null,
+  "composition": {
+   "main": [
+    {
+     "name": "Arid Mesa",
+     "count": 1
+    },
+    {
+     "name": "Brainstorm",
+     "count": 2
+    },
+    {
+     "name": "Cryptic Coat",
+     "count": 1
+    },
+    {
+     "name": "Erode",
+     "count": 2
+    },
+    {
+     "name": "Flooded Strand",
+     "count": 2
+    },
+    {
+     "name": "Force of Negation",
+     "count": 2
+    },
+    {
+     "name": "Force of Will",
+     "count": 3
+    },
+    {
+     "name": "Island",
+     "count": 1
+    },
+    {
+     "name": "Karakas",
+     "count": 1
+    },
+    {
+     "name": "Marsh Flats",
+     "count": 1
+    },
+    {
+     "name": "Meteor Sword",
+     "count": 1
+    },
+    {
+     "name": "Meticulous Archive",
+     "count": 2
+    },
+    {
+     "name": "Otawara, Soaring City",
+     "count": 1
+    },
+    {
+     "name": "Phelia, Exuberant Shepherd",
+     "count": 3
+    },
+    {
+     "name": "Plains",
+     "count": 2
+    },
+    {
+     "name": "Polluted Delta",
+     "count": 2
+    },
+    {
+     "name": "Ponder",
+     "count": 2
+    },
+    {
+     "name": "Pre-War Formalwear",
+     "count": 1
+    },
+    {
+     "name": "Prismatic Vista",
+     "count": 1
+    },
+    {
+     "name": "Quantum Riddler",
+     "count": 3
+    },
+    {
+     "name": "Solitude",
+     "count": 2
+    },
+    {
+     "name": "Stifle",
+     "count": 2
+    },
+    {
+     "name": "Stoneforge Mystic",
+     "count": 3
+    },
+    {
+     "name": "Swords to Plowshares",
+     "count": 3
+    },
+    {
+     "name": "Tamiyo, Inquisitive Student",
+     "count": 3
+    },
+    {
+     "name": "Teferi, Time Raveler",
+     "count": 2
+    },
+    {
+     "name": "Tundra",
+     "count": 2
+    },
+    {
+     "name": "Wasteland",
+     "count": 4
+    },
+    {
+     "name": "White Orchid Phantom",
+     "count": 2
+    },
+    {
+     "name": "Windswept Heath",
+     "count": 1
+    },
+    {
+     "name": "Witch Enchanter",
+     "count": 1
+    },
+    {
+     "name": "Wrath of the Skies",
+     "count": 1
+    }
+   ],
+   "sideboard": [
+    {
+     "name": "Blue Elemental Blast",
+     "count": 1
+    },
+    {
+     "name": "Consign to Memory",
+     "count": 3
+    },
+    {
+     "name": "Containment Priest",
+     "count": 2
+    },
+    {
+     "name": "Lavinia, Azorius Renegade",
+     "count": 2
+    },
+    {
+     "name": "Surgical Extraction",
+     "count": 2
+    },
+    {
+     "name": "White Orchid Phantom",
+     "count": 2
+    },
+    {
+     "name": "Wrath of the Skies",
+     "count": 2
+    },
+    {
+     "name": "Yorion, Sky Nomad",
+     "count": 1
+    }
+   ],
+   "changes": [],
+   "trimmed": [
+    {
+     "name": "Brainstorm",
+     "count": 2
+    },
+    {
+     "name": "Flooded Strand",
+     "count": 2
+    },
+    {
+     "name": "Force of Negation",
+     "count": 1
+    },
+    {
+     "name": "Force of Will",
+     "count": 1
+    },
+    {
+     "name": "Island",
+     "count": 2
+    },
+    {
+     "name": "Phelia, Exuberant Shepherd",
+     "count": 1
+    },
+    {
+     "name": "Plains",
+     "count": 1
+    },
+    {
+     "name": "Polluted Delta",
+     "count": 1
+    },
+    {
+     "name": "Ponder",
+     "count": 2
+    },
+    {
+     "name": "Quantum Riddler",
+     "count": 1
+    },
+    {
+     "name": "Solitude",
+     "count": 1
+    },
+    {
+     "name": "Stifle",
+     "count": 2
+    },
+    {
+     "name": "Stoneforge Mystic",
+     "count": 1
+    },
+    {
+     "name": "Swords to Plowshares",
+     "count": 1
+    },
+    {
+     "name": "Tundra",
+     "count": 1
+    }
+   ],
+   "notes": [],
+   "extra_seen": []
+  },
+  "fill": {
+   "seed": 968486808,
+   "filled_slots": 6,
+   "rule": "random.Random(game id): the opening order's unseen slots, then the rest of the opening library, then each shuffle's unseen tops, each a draw over the list cards then in the library (README.md, \"The fill\")"
+  }
+ },
  "engine": {
   "decks": {
-   "A": "1 Arid Mesa\n1 Wasteland\n1 Plains\n1 Phelia, Exuberant Shepherd\n1 Wasteland\n1 Flooded Strand\n1 Quantum Riddler\n1 Force of Will\n1 Meticulous Archive\n1 Wastes\n1 Wastes\n1 Wastes\n1 Wastes\n1 Wastes\n1 Wastes\n1 Wastes\n1 Wastes\n1 Wastes\n1 Wastes\n1 Wastes\n1 Wastes\n1 Wastes\n1 Wastes\n1 Wastes\n1 Wastes\n1 Wastes\n1 Wastes\n1 Wastes\n1 Wastes\n1 Wastes\n1 Wastes\n1 Wastes\n1 Wastes\n1 Wastes\n1 Wastes\n1 Wastes\n1 Wastes\n1 Wastes\n1 Wastes\n1 Wastes\n1 Wastes\n1 Wastes\n1 Wastes\n1 Wastes\n1 Wastes\n1 Wastes\n1 Wastes\n1 Wastes\n1 Wastes\n1 Wastes\n1 Wastes\n1 Wastes\n1 Wastes\n1 Wastes\n1 Wastes\n1 Wastes\n1 Wastes\n1 Wastes\n1 Wastes\n1 Wastes\n\nSIDEBOARD:\n",
+   "A": "1 Arid Mesa\n1 Wasteland\n1 Plains\n1 Phelia, Exuberant Shepherd\n1 Wasteland\n1 Flooded Strand\n1 Quantum Riddler\n1 White Orchid Phantom\n1 Stoneforge Mystic\n1 White Orchid Phantom\n1 Brainstorm\n1 Marsh Flats\n1 Quantum Riddler\n1 Meticulous Archive\n1 Windswept Heath\n1 Stifle\n1 Wasteland\n1 Tamiyo, Inquisitive Student\n1 Phelia, Exuberant Shepherd\n1 Brainstorm\n1 Wrath of the Skies\n1 Tundra\n1 Erode\n1 Polluted Delta\n1 Ponder\n1 Tamiyo, Inquisitive Student\n1 Flooded Strand\n1 Stoneforge Mystic\n1 Swords to Plowshares\n1 Meticulous Archive\n1 Swords to Plowshares\n1 Otawara, Soaring City\n1 Teferi, Time Raveler\n1 Quantum Riddler\n1 Cryptic Coat\n1 Prismatic Vista\n1 Stifle\n1 Pre-War Formalwear\n1 Meteor Sword\n1 Karakas\n1 Force of Negation\n1 Island\n1 Phelia, Exuberant Shepherd\n1 Plains\n1 Force of Negation\n1 Erode\n1 Force of Will\n1 Tundra\n1 Witch Enchanter\n1 Solitude\n1 Ponder\n1 Tamiyo, Inquisitive Student\n1 Polluted Delta\n1 Teferi, Time Raveler\n1 Stoneforge Mystic\n1 Wasteland\n1 Force of Will\n1 Force of Will\n1 Solitude\n1 Swords to Plowshares\n\nSIDEBOARD:\n1 Blue Elemental Blast\n3 Consign to Memory\n2 Containment Priest\n2 Lavinia, Azorius Renegade\n2 Surgical Extraction\n2 White Orchid Phantom\n2 Wrath of the Skies\n1 Yorion, Sky Nomad\n",
    "B": "1 Endurance\n1 Dryad Arbor\n1 Gaea's Cradle\n1 Prismatic Ending\n1 Forest\n1 Windswept Heath\n1 Windswept Heath\n1 Wooded Foothills\n1 Wooded Foothills\n1 Windswept Heath\n1 Windswept Heath\n1 Wasteland\n1 Wasteland\n1 Wasteland\n1 Wasteland\n1 Collector Ouphe\n1 Plains\n1 Swords to Plowshares\n1 Swords to Plowshares\n1 Swords to Plowshares\n1 Swords to Plowshares\n1 Frenzied Baloth\n1 Frenzied Baloth\n1 Scryb Ranger\n1 Savannah\n1 Savannah\n1 Noble Hierarch\n1 Noble Hierarch\n1 Noble Hierarch\n1 Noble Hierarch\n1 Knight of the Reliquary\n1 Knight of the Reliquary\n1 Knight of the Reliquary\n1 Knight of the Reliquary\n1 Icetill Explorer\n1 Karakas\n1 Keen-Eyed Curator\n1 Horizon Canopy\n1 Lush Portico\n1 Misty Rainforest\n1 Mole Man, Moloid Master\n1 Green Sun's Zenith\n1 Green Sun's Zenith\n1 Green Sun's Zenith\n1 Green Sun's Zenith\n1 Once Upon a Time\n1 Once Upon a Time\n1 Once Upon a Time\n1 Prismatic Ending\n1 Questing Beast\n1 Ghost Quarter\n1 Forest\n1 Sylvan Safekeeper\n1 Carnivorous Cultivator\n1 Carnivorous Cultivator\n1 Birds of Paradise\n1 Badgermole Cub\n1 Badgermole Cub\n1 Badgermole Cub\n1 Badgermole Cub\n\nSIDEBOARD:\n2 Endurance\n2 Choke\n3 Doorkeeper Thrull\n1 Gaddock Teeg\n2 Force of Vigor\n1 Light of Day\n1 Outland Liberator\n3 Thalia, Guardian of Thraben\n"
   },
   "random_script": [
    "# the random outcomes of MTGO game 968486808, in the engine's order",
    "strict",
    "shuffle B top \"Noble Hierarch\" \"Green Sun's Zenith\" \"Once Upon a Time\" \"Sylvan Safekeeper\" \"Collector Ouphe\" \"Badgermole Cub\" \"Lush Portico\" \"Swords to Plowshares\" \"Scryb Ranger\" \"Dryad Arbor\" \"Prismatic Ending\" \"Birds of Paradise\" \"Karakas\" \"Knight of the Reliquary\" \"Badgermole Cub\" \"Ghost Quarter\" \"Noble Hierarch\"",
-   "shuffle A top \"Force of Will\" \"Wastes\" \"Wastes\" \"Wastes\" \"Wastes\" \"Wastes\" \"Wastes\"",
+   "shuffle A top \"Force of Will\" \"Meticulous Archive\" \"Phelia, Exuberant Shepherd\" \"Erode\" \"Cryptic Coat\" \"White Orchid Phantom\" \"Flooded Strand\"",
    "order B unrecorded"
   ]
  }

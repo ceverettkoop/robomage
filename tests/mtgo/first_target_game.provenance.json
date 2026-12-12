@@ -1,0 +1,877 @@
+{
+ "format": "robomage-mtgo-provenance",
+ "version": 1,
+ "rmlog": "first_target_game.rmlog",
+ "game_id": 968486808,
+ "match_id": 291522292,
+ "game_number": 1,
+ "user_seat": "B",
+ "opponent_seat": "A",
+ "opponent_list": {
+  "stem": "league/stoneblade",
+  "score": 1.0,
+  "status": "chosen"
+ },
+ "decision_key": "header.decision of the deciding seat's STATE frame: the engine's decision number in the game, from 1, over the decisions the engine asks (one-row decisions are taken unasked and neither numbered nor logged); a trajectory episode's step.decision",
+ "totals": {
+  "decisions": 145,
+  "user_decisions": 65,
+  "opponent_decisions": 80,
+  "opponent_exact": 0,
+  "opponent_ambiguous": 0,
+  "hand_cards": {
+   "certain": 0,
+   "assigned": 263,
+   "list": 204
+  },
+  "slots": {
+   "hand": {
+    "certain": 0,
+    "assigned": 7,
+    "list": 6
+   },
+   "library": {
+    "certain": 2,
+    "assigned": 0,
+    "list": 0
+   }
+  }
+ },
+ "decisions": {
+  "1": {
+   "seat": "A",
+   "hand": {
+    "certain": 0,
+    "assigned": 7,
+    "list": 0
+   }
+  },
+  "2": {
+   "seat": "B"
+  },
+  "3": {
+   "seat": "B"
+  },
+  "4": {
+   "seat": "B"
+  },
+  "5": {
+   "seat": "B"
+  },
+  "6": {
+   "seat": "B"
+  },
+  "7": {
+   "seat": "A",
+   "hand": {
+    "certain": 0,
+    "assigned": 7,
+    "list": 0
+   }
+  },
+  "8": {
+   "seat": "A",
+   "hand": {
+    "certain": 0,
+    "assigned": 6,
+    "list": 0
+   }
+  },
+  "9": {
+   "seat": "B"
+  },
+  "10": {
+   "seat": "A",
+   "hand": {
+    "certain": 0,
+    "assigned": 6,
+    "list": 0
+   }
+  },
+  "11": {
+   "seat": "B"
+  },
+  "12": {
+   "seat": "A",
+   "hand": {
+    "certain": 0,
+    "assigned": 6,
+    "list": 0
+   }
+  },
+  "13": {
+   "seat": "B"
+  },
+  "14": {
+   "seat": "A",
+   "hand": {
+    "certain": 0,
+    "assigned": 6,
+    "list": 0
+   }
+  },
+  "15": {
+   "seat": "B"
+  },
+  "16": {
+   "seat": "A",
+   "hand": {
+    "certain": 0,
+    "assigned": 6,
+    "list": 0
+   }
+  },
+  "17": {
+   "seat": "B"
+  },
+  "18": {
+   "seat": "A",
+   "hand": {
+    "certain": 0,
+    "assigned": 6,
+    "list": 0
+   }
+  },
+  "19": {
+   "seat": "B"
+  },
+  "20": {
+   "seat": "B"
+  },
+  "21": {
+   "seat": "A",
+   "hand": {
+    "certain": 0,
+    "assigned": 6,
+    "list": 0
+   }
+  },
+  "22": {
+   "seat": "B"
+  },
+  "23": {
+   "seat": "A",
+   "hand": {
+    "certain": 0,
+    "assigned": 6,
+    "list": 0
+   }
+  },
+  "24": {
+   "seat": "B"
+  },
+  "25": {
+   "seat": "B"
+  },
+  "26": {
+   "seat": "A",
+   "hand": {
+    "certain": 0,
+    "assigned": 6,
+    "list": 0
+   }
+  },
+  "27": {
+   "seat": "B"
+  },
+  "28": {
+   "seat": "B"
+  },
+  "29": {
+   "seat": "A",
+   "hand": {
+    "certain": 0,
+    "assigned": 6,
+    "list": 0
+   }
+  },
+  "30": {
+   "seat": "B"
+  },
+  "31": {
+   "seat": "A",
+   "hand": {
+    "certain": 0,
+    "assigned": 6,
+    "list": 0
+   }
+  },
+  "32": {
+   "seat": "B"
+  },
+  "33": {
+   "seat": "A",
+   "hand": {
+    "certain": 0,
+    "assigned": 6,
+    "list": 0
+   }
+  },
+  "34": {
+   "seat": "B"
+  },
+  "35": {
+   "seat": "A",
+   "hand": {
+    "certain": 0,
+    "assigned": 6,
+    "list": 0
+   }
+  },
+  "36": {
+   "seat": "B"
+  },
+  "37": {
+   "seat": "A",
+   "hand": {
+    "certain": 0,
+    "assigned": 6,
+    "list": 0
+   }
+  },
+  "38": {
+   "seat": "B"
+  },
+  "39": {
+   "seat": "A",
+   "hand": {
+    "certain": 0,
+    "assigned": 6,
+    "list": 0
+   }
+  },
+  "40": {
+   "seat": "B"
+  },
+  "41": {
+   "seat": "A",
+   "hand": {
+    "certain": 0,
+    "assigned": 6,
+    "list": 0
+   }
+  },
+  "42": {
+   "seat": "B"
+  },
+  "43": {
+   "seat": "A",
+   "hand": {
+    "certain": 0,
+    "assigned": 6,
+    "list": 0
+   }
+  },
+  "44": {
+   "seat": "B"
+  },
+  "45": {
+   "seat": "B"
+  },
+  "46": {
+   "seat": "B"
+  },
+  "47": {
+   "seat": "A",
+   "hand": {
+    "certain": 0,
+    "assigned": 6,
+    "list": 1
+   }
+  },
+  "48": {
+   "seat": "A",
+   "hand": {
+    "certain": 0,
+    "assigned": 5,
+    "list": 1
+   }
+  },
+  "49": {
+   "seat": "A",
+   "hand": {
+    "certain": 0,
+    "assigned": 5,
+    "list": 1
+   }
+  },
+  "50": {
+   "seat": "B"
+  },
+  "51": {
+   "seat": "B"
+  },
+  "52": {
+   "seat": "B"
+  },
+  "53": {
+   "seat": "B"
+  },
+  "54": {
+   "seat": "B"
+  },
+  "55": {
+   "seat": "B"
+  },
+  "56": {
+   "seat": "B"
+  },
+  "57": {
+   "seat": "B"
+  },
+  "58": {
+   "seat": "B"
+  },
+  "59": {
+   "seat": "A",
+   "hand": {
+    "certain": 0,
+    "assigned": 5,
+    "list": 2
+   }
+  },
+  "60": {
+   "seat": "A",
+   "hand": {
+    "certain": 0,
+    "assigned": 4,
+    "list": 2
+   }
+  },
+  "61": {
+   "seat": "A",
+   "hand": {
+    "certain": 0,
+    "assigned": 4,
+    "list": 2
+   }
+  },
+  "62": {
+   "seat": "A",
+   "hand": {
+    "certain": 0,
+    "assigned": 4,
+    "list": 2
+   }
+  },
+  "63": {
+   "seat": "A",
+   "hand": {
+    "certain": 0,
+    "assigned": 4,
+    "list": 2
+   }
+  },
+  "64": {
+   "seat": "A",
+   "hand": {
+    "certain": 0,
+    "assigned": 4,
+    "list": 2
+   }
+  },
+  "65": {
+   "seat": "A",
+   "hand": {
+    "certain": 0,
+    "assigned": 4,
+    "list": 2
+   }
+  },
+  "66": {
+   "seat": "A",
+   "hand": {
+    "certain": 0,
+    "assigned": 4,
+    "list": 2
+   }
+  },
+  "67": {
+   "seat": "A",
+   "hand": {
+    "certain": 0,
+    "assigned": 4,
+    "list": 2
+   }
+  },
+  "68": {
+   "seat": "A",
+   "hand": {
+    "certain": 0,
+    "assigned": 4,
+    "list": 2
+   }
+  },
+  "69": {
+   "seat": "A",
+   "hand": {
+    "certain": 0,
+    "assigned": 4,
+    "list": 2
+   }
+  },
+  "70": {
+   "seat": "A",
+   "hand": {
+    "certain": 0,
+    "assigned": 4,
+    "list": 2
+   }
+  },
+  "71": {
+   "seat": "A",
+   "hand": {
+    "certain": 0,
+    "assigned": 4,
+    "list": 2
+   }
+  },
+  "72": {
+   "seat": "A",
+   "hand": {
+    "certain": 0,
+    "assigned": 4,
+    "list": 2
+   }
+  },
+  "73": {
+   "seat": "A",
+   "hand": {
+    "certain": 0,
+    "assigned": 4,
+    "list": 2
+   }
+  },
+  "74": {
+   "seat": "B"
+  },
+  "75": {
+   "seat": "A",
+   "hand": {
+    "certain": 0,
+    "assigned": 4,
+    "list": 2
+   }
+  },
+  "76": {
+   "seat": "A",
+   "hand": {
+    "certain": 0,
+    "assigned": 4,
+    "list": 3
+   }
+  },
+  "77": {
+   "seat": "A",
+   "hand": {
+    "certain": 0,
+    "assigned": 4,
+    "list": 3
+   }
+  },
+  "78": {
+   "seat": "A",
+   "hand": {
+    "certain": 0,
+    "assigned": 3,
+    "list": 3
+   }
+  },
+  "79": {
+   "seat": "A",
+   "hand": {
+    "certain": 0,
+    "assigned": 3,
+    "list": 3
+   }
+  },
+  "80": {
+   "seat": "A",
+   "hand": {
+    "certain": 0,
+    "assigned": 3,
+    "list": 3
+   }
+  },
+  "81": {
+   "seat": "A",
+   "hand": {
+    "certain": 0,
+    "assigned": 3,
+    "list": 3
+   }
+  },
+  "82": {
+   "seat": "A",
+   "hand": {
+    "certain": 0,
+    "assigned": 3,
+    "list": 3
+   }
+  },
+  "83": {
+   "seat": "A",
+   "hand": {
+    "certain": 0,
+    "assigned": 3,
+    "list": 3
+   }
+  },
+  "84": {
+   "seat": "A",
+   "hand": {
+    "certain": 0,
+    "assigned": 3,
+    "list": 3
+   }
+  },
+  "85": {
+   "seat": "A",
+   "hand": {
+    "certain": 0,
+    "assigned": 3,
+    "list": 3
+   }
+  },
+  "86": {
+   "seat": "A",
+   "hand": {
+    "certain": 0,
+    "assigned": 3,
+    "list": 3
+   }
+  },
+  "87": {
+   "seat": "A",
+   "hand": {
+    "certain": 0,
+    "assigned": 3,
+    "list": 3
+   }
+  },
+  "88": {
+   "seat": "A",
+   "hand": {
+    "certain": 0,
+    "assigned": 3,
+    "list": 3
+   }
+  },
+  "89": {
+   "seat": "B"
+  },
+  "90": {
+   "seat": "B"
+  },
+  "91": {
+   "seat": "A",
+   "hand": {
+    "certain": 0,
+    "assigned": 3,
+    "list": 3
+   }
+  },
+  "92": {
+   "seat": "B"
+  },
+  "93": {
+   "seat": "A",
+   "hand": {
+    "certain": 0,
+    "assigned": 3,
+    "list": 3
+   }
+  },
+  "94": {
+   "seat": "B"
+  },
+  "95": {
+   "seat": "A",
+   "hand": {
+    "certain": 0,
+    "assigned": 3,
+    "list": 3
+   }
+  },
+  "96": {
+   "seat": "B"
+  },
+  "97": {
+   "seat": "A",
+   "hand": {
+    "certain": 0,
+    "assigned": 3,
+    "list": 3
+   }
+  },
+  "98": {
+   "seat": "B"
+  },
+  "99": {
+   "seat": "A",
+   "hand": {
+    "certain": 0,
+    "assigned": 3,
+    "list": 3
+   }
+  },
+  "100": {
+   "seat": "B"
+  },
+  "101": {
+   "seat": "A",
+   "hand": {
+    "certain": 0,
+    "assigned": 3,
+    "list": 3
+   }
+  },
+  "102": {
+   "seat": "B"
+  },
+  "103": {
+   "seat": "B"
+  },
+  "104": {
+   "seat": "A",
+   "hand": {
+    "certain": 0,
+    "assigned": 2,
+    "list": 3
+   }
+  },
+  "105": {
+   "seat": "B"
+  },
+  "106": {
+   "seat": "A",
+   "hand": {
+    "certain": 0,
+    "assigned": 2,
+    "list": 4
+   }
+  },
+  "107": {
+   "seat": "B"
+  },
+  "108": {
+   "seat": "A",
+   "hand": {
+    "certain": 0,
+    "assigned": 2,
+    "list": 4
+   }
+  },
+  "109": {
+   "seat": "A",
+   "hand": {
+    "certain": 0,
+    "assigned": 1,
+    "list": 4
+   }
+  },
+  "110": {
+   "seat": "A",
+   "hand": {
+    "certain": 0,
+    "assigned": 0,
+    "list": 4
+   }
+  },
+  "111": {
+   "seat": "B"
+  },
+  "112": {
+   "seat": "A",
+   "hand": {
+    "certain": 0,
+    "assigned": 0,
+    "list": 4
+   }
+  },
+  "113": {
+   "seat": "B"
+  },
+  "114": {
+   "seat": "A",
+   "hand": {
+    "certain": 0,
+    "assigned": 0,
+    "list": 5
+   }
+  },
+  "115": {
+   "seat": "B"
+  },
+  "116": {
+   "seat": "A",
+   "hand": {
+    "certain": 0,
+    "assigned": 0,
+    "list": 5
+   }
+  },
+  "117": {
+   "seat": "B"
+  },
+  "118": {
+   "seat": "A",
+   "hand": {
+    "certain": 0,
+    "assigned": 0,
+    "list": 5
+   }
+  },
+  "119": {
+   "seat": "A",
+   "hand": {
+    "certain": 0,
+    "assigned": 0,
+    "list": 5
+   }
+  },
+  "120": {
+   "seat": "A",
+   "hand": {
+    "certain": 0,
+    "assigned": 0,
+    "list": 5
+   }
+  },
+  "121": {
+   "seat": "B"
+  },
+  "122": {
+   "seat": "A",
+   "hand": {
+    "certain": 0,
+    "assigned": 0,
+    "list": 5
+   }
+  },
+  "123": {
+   "seat": "B"
+  },
+  "124": {
+   "seat": "A",
+   "hand": {
+    "certain": 0,
+    "assigned": 0,
+    "list": 5
+   }
+  },
+  "125": {
+   "seat": "B"
+  },
+  "126": {
+   "seat": "A",
+   "hand": {
+    "certain": 0,
+    "assigned": 0,
+    "list": 5
+   }
+  },
+  "127": {
+   "seat": "B"
+  },
+  "128": {
+   "seat": "A",
+   "hand": {
+    "certain": 0,
+    "assigned": 0,
+    "list": 5
+   }
+  },
+  "129": {
+   "seat": "B"
+  },
+  "130": {
+   "seat": "A",
+   "hand": {
+    "certain": 0,
+    "assigned": 0,
+    "list": 5
+   }
+  },
+  "131": {
+   "seat": "B"
+  },
+  "132": {
+   "seat": "A",
+   "hand": {
+    "certain": 0,
+    "assigned": 0,
+    "list": 5
+   }
+  },
+  "133": {
+   "seat": "A",
+   "hand": {
+    "certain": 0,
+    "assigned": 0,
+    "list": 5
+   }
+  },
+  "134": {
+   "seat": "B"
+  },
+  "135": {
+   "seat": "A",
+   "hand": {
+    "certain": 0,
+    "assigned": 0,
+    "list": 5
+   }
+  },
+  "136": {
+   "seat": "B"
+  },
+  "137": {
+   "seat": "A",
+   "hand": {
+    "certain": 0,
+    "assigned": 0,
+    "list": 6
+   }
+  },
+  "138": {
+   "seat": "B"
+  },
+  "139": {
+   "seat": "A",
+   "hand": {
+    "certain": 0,
+    "assigned": 0,
+    "list": 6
+   }
+  },
+  "140": {
+   "seat": "B"
+  },
+  "141": {
+   "seat": "B"
+  },
+  "142": {
+   "seat": "A",
+   "hand": {
+    "certain": 0,
+    "assigned": 0,
+    "list": 6
+   }
+  },
+  "143": {
+   "seat": "B"
+  },
+  "144": {
+   "seat": "A",
+   "hand": {
+    "certain": 0,
+    "assigned": 0,
+    "list": 6
+   }
+  },
+  "145": {
+   "seat": "B"
+  }
+ }
+}

@@ -9,61 +9,69 @@ DECK_A temp/mtgo_968486808_a
 1 Wasteland
 1 Flooded Strand
 1 Quantum Riddler
-1 Force of Will
+1 White Orchid Phantom
+1 Stoneforge Mystic
+1 White Orchid Phantom
+1 Brainstorm
+1 Marsh Flats
+1 Quantum Riddler
 1 Meticulous Archive
-1 Wastes
-1 Wastes
-1 Wastes
-1 Wastes
-1 Wastes
-1 Wastes
-1 Wastes
-1 Wastes
-1 Wastes
-1 Wastes
-1 Wastes
-1 Wastes
-1 Wastes
-1 Wastes
-1 Wastes
-1 Wastes
-1 Wastes
-1 Wastes
-1 Wastes
-1 Wastes
-1 Wastes
-1 Wastes
-1 Wastes
-1 Wastes
-1 Wastes
-1 Wastes
-1 Wastes
-1 Wastes
-1 Wastes
-1 Wastes
-1 Wastes
-1 Wastes
-1 Wastes
-1 Wastes
-1 Wastes
-1 Wastes
-1 Wastes
-1 Wastes
-1 Wastes
-1 Wastes
-1 Wastes
-1 Wastes
-1 Wastes
-1 Wastes
-1 Wastes
-1 Wastes
-1 Wastes
-1 Wastes
-1 Wastes
-1 Wastes
-1 Wastes
+1 Windswept Heath
+1 Stifle
+1 Wasteland
+1 Tamiyo, Inquisitive Student
+1 Phelia, Exuberant Shepherd
+1 Brainstorm
+1 Wrath of the Skies
+1 Tundra
+1 Erode
+1 Polluted Delta
+1 Ponder
+1 Tamiyo, Inquisitive Student
+1 Flooded Strand
+1 Stoneforge Mystic
+1 Swords to Plowshares
+1 Meticulous Archive
+1 Swords to Plowshares
+1 Otawara, Soaring City
+1 Teferi, Time Raveler
+1 Quantum Riddler
+1 Cryptic Coat
+1 Prismatic Vista
+1 Stifle
+1 Pre-War Formalwear
+1 Meteor Sword
+1 Karakas
+1 Force of Negation
+1 Island
+1 Phelia, Exuberant Shepherd
+1 Plains
+1 Force of Negation
+1 Erode
+1 Force of Will
+1 Tundra
+1 Witch Enchanter
+1 Solitude
+1 Ponder
+1 Tamiyo, Inquisitive Student
+1 Polluted Delta
+1 Teferi, Time Raveler
+1 Stoneforge Mystic
+1 Wasteland
+1 Force of Will
+1 Force of Will
+1 Solitude
+1 Swords to Plowshares
 
 SIDEBOARD:
+1 Blue Elemental Blast
+3 Consign to Memory
+2 Containment Priest
+2 Lavinia, Azorius Renegade
+2 Surgical Extraction
+2 White Orchid Phantom
+2 Wrath of the Skies
+1 Yorion, Sky Nomad
 END_DECK
 DECK_B temp/mtgo_968486808_b
 1 Endurance
@@ -140,7 +148,7 @@ END_DECK
 RANDOM_SCRIPT
 strict
 shuffle B top "Noble Hierarch" "Green Sun's Zenith" "Once Upon a Time" "Sylvan Safekeeper" "Collector Ouphe" "Badgermole Cub" "Lush Portico" "Swords to Plowshares" "Scryb Ranger" "Dryad Arbor" "Prismatic Ending" "Birds of Paradise" "Karakas" "Knight of the Reliquary" "Badgermole Cub" "Ghost Quarter" "Noble Hierarch"
-shuffle A top "Force of Will" "Wastes" "Wastes" "Wastes" "Wastes" "Wastes" "Wastes"
+shuffle A top "Force of Will" "Meticulous Archive" "Phelia, Exuberant Shepherd" "Erode" "Cryptic Coat" "White Orchid Phantom" "Flooded Strand"
 order B unrecorded
 END_RANDOM_SCRIPT
 DECISIONS
@@ -221,7 +229,7 @@ DECISIONS
 0
 0
 1
-3
+4
 0
 0
 0
@@ -245,6 +253,8 @@ DECISIONS
 0
 0
 1
+0
+0
 0
 0
 0
