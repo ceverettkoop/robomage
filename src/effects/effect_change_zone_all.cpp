@@ -23,7 +23,7 @@
 #include "../queries/filters.h"
 #include "../queries/players.h"
 #include "../resolution_memory.h"
-#include "../stable_rng.h"
+#include "../random_script.h"
 #include "../state_format/events.h"
 #include "../systems/orderer.h"
 
@@ -170,11 +170,10 @@ HandlerResult change_zone_all(Ability &ab, std::shared_ptr<Orderer> orderer, Fra
         if (ab.def->change_type.empty() || object_matches_filter(entity, ab.def->change_type, mctx))
             to_move.push_back(entity);
 
-    // RandomOrder$ — randomize the moved cards with the seeded RNG (deterministic
-    // per game seed, platform-stable — see stable_rng.h). Used for "in a random
-    // order" library placement (Endurance).
+    // RandomOrder$ — the moved cards in a random order: the game generator's, or the random
+    // script's (random_script.h). Used for "in a random order" library placement (Endurance).
     if (ab.def->rest_random_order) {
-        stable_shuffle(to_move, cur_game.rng.engine);
+        random_order(to_move);
     }
 
     // A permanent goes to its owner's zone (CR 400.3), so the cards moved from the battlefield are

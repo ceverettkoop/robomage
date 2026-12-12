@@ -1,0 +1,29 @@
+{
+  "name": "random_script_strict_past_the_last_outcome_is_fatal",
+  "why": "--random-script (docs/game_running.md): under strict a random event of a scripted kind past the script's last outcome is fatal (without strict the generator's result stands)",
+  "hand_a": [
+    "Mountain",
+    "Mountain",
+    "Mountain",
+    "Mountain",
+    "Mountain",
+    "Mountain",
+    "Mountain"
+  ],
+  "library_a": [
+    "Island",
+    "Mountain"
+  ],
+  "deck_b": "delver",
+  "engine_flags": [
+    "--random-script-text",
+    "strict"
+  ],
+  "play": [
+    "A:mulligan"
+  ],
+  "max_decisions": 5,
+  "expect_fatal": [
+    "random script \\(strict\\): the game asks for a shuffle of Player A's library after all 0 outcomes of game 1 were taken"
+  ]
+}

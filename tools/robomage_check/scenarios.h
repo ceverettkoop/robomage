@@ -52,6 +52,10 @@
 //   expect_dump_not  regexes that must match no knowledge line
 //   expect_dump_final  regexes that must each match a knowledge line of a seat's last frame
 //   expect_dump_final_not  regexes that must match no knowledge line of either seat's last frame
+//   expect_fatal   regexes that must each match a FATAL: line of the run: the run is expected to
+//                  stop on it (its FATAL: line and nonzero exit fail nothing; any other error does)
+//   replay_same    true: the run also writes its decision log, which replayed (--replay, the run's
+//                  extra flags, no setup flag) must give the same narrative and offered actions
 //
 // A seat's last frame is its last STATE frame in the dump (the decision at max_decisions, or the
 // terminal frame of a finished game). Variants do not check the expect_dump* keys. Keep

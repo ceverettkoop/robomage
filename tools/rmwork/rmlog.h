@@ -34,12 +34,14 @@ struct RmlogInfo {
         std::vector<int> replies;  // one per decision, in order
         bool quit = false;         // the log ends with QUIT
         std::vector<RmlogPlan> plans;  // the PLAN lines, in order
+        std::string random_script;     // the RANDOM_SCRIPT block's lines ("" when the log has none)
         // FLAGS names `token` ("bo3", "no-auto-mana").
         bool has_flag(const std::string &token) const;
 };
 
 // False with `err` when `text` is not an RMLOG v3 log: another first line, a missing header field,
-// a decklist without END_DECK, a reply that is not an integer, a PLAN line that is not one.
+// a decklist without END_DECK, a RANDOM_SCRIPT block without END_RANDOM_SCRIPT, a reply that is
+// not an integer, a PLAN line that is not one.
 bool parse_rmlog(const std::string &text, RmlogInfo *out, std::string *err);
 
 }  // namespace rmwork

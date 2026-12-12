@@ -39,6 +39,7 @@ typedef enum Step {
 #include "../components/ability.h"
 #include "../components/chosen_cost.h"
 #include "../components/effect_object.h"
+#include "../components/random_outcome.h"
 #include "../cost_payment.h"
 #include "../ecs/entity.h"
 #include "../ecs/entity_set.h"
@@ -193,6 +194,8 @@ struct Game {
             std::mt19937 engine;
         };
         Rng rng;
+        // The random script's outcomes for this game and the next to take (random_script.h).
+        RandomScriptCursor random_script;
         // Object identity (CR 400.7, object_ref.h).
         struct ObjectIdentity {
             // Monotonic source for Zone::obj_gen (CR 400.7 object identity). Handed out and

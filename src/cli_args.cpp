@@ -2,6 +2,8 @@
 
 #include <cstdlib>
 #include <cstring>
+#include <fstream>
+#include <sstream>
 
 #include "agents/actor.h"
 #include "agents/game_seed.h"
@@ -13,6 +15,7 @@
 #include "error.h"
 #include "game_driver.h"
 #include "parse_report.h"
+#include "random_script.h"
 #include "state_format/cards_file.h"
 #include "state_format/selfcheck_featurize.h"
 #include "text_table.h"
@@ -47,6 +50,7 @@ struct RemovedOption {
 };
 
 static std::vector<std::string> split_card_list(const std::string &csv);
+static void read_random_script_file(const char *path);
 static const RemovedOption *find_removed_option(const std::string &name);
 static bool is_seat_a(const char *value);
 static int knowledge_level_value(const char *value);
@@ -174,6 +178,11 @@ static const CliOption OPTIONS[] = {
         nullptr},
     {"--library-a", nullptr, true, true, [](const char *v) { library_a_cards = split_card_list(v); }, nullptr},
     {"--library-b", nullptr, true, true, [](const char *v) { library_b_cards = split_card_list(v); }, nullptr},
+    // The random script (random_script.h), from a file or given inline (`;` between its lines);
+    // recorded in the log header's RANDOM_SCRIPT block.
+    {"--random-script", nullptr, true, true, [](const char *v) { read_random_script_file(v); }, nullptr},
+    {"--random-script-text", nullptr, true, true,
+        [](const char *v) { random_script_set(v, "--random-script-text"); }, nullptr},
 
     // Input / output options; honored in replay mode
     {"--replay", nullptr, true, false,
@@ -375,6 +384,15 @@ static std::vector<std::string> split_card_list(const std::string &csv) {
     return result;
 }
 
+// --random-script FILE: the file's text is the random script; an unreadable file is fatal.
+static void read_random_script_file(const char *path) {
+    std::ifstream file(path);
+    if (!file.is_open()) fatal_error(std::string("--random-script: cannot read '") + path + "'");
+    std::stringstream text;
+    text << file.rdbuf();
+    random_script_set(text.str(), path);
+}
+
 // Seat argument of --player / --log-viewer: "A" or "a" is Player A, anything else Player B.
 static bool is_seat_a(const char *value) {
     return std::strcmp(value, "A") == 0 || std::strcmp(value, "a") == 0;
@@ -534,6 +552,7 @@ DecisionLogHeader match_log_header(const Deck &deck_a, const Deck &deck_b) {
     hdr.deck_a_text = deck_a.raw_text;
     hdr.deck_b_name = deck_b_name;
     hdr.deck_b_text = deck_b.raw_text;
+    hdr.random_script = random_script_header_text();
     return hdr;
 }
 

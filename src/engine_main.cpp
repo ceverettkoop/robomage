@@ -20,6 +20,7 @@
 #include "game_driver.h"
 #include "input_logger.h"
 #include "parse_report.h"
+#include "random_script.h"
 #include "state_format/cards_file.h"
 #include "state_format/recode.h"
 #include "state_format/stream.h"
@@ -49,6 +50,7 @@ static void game_loop() {
         deck_a_name = hdr.deck_a_name;
         deck_b_name = hdr.deck_b_name;
         apply_replay_header_flags(InputLogger::instance().get_replay_flags());
+        if (!hdr.random_script.empty()) random_script_set(hdr.random_script, "the replay log's RANDOM_SCRIPT");
     } else {
         DEFAULT_DECK_ONE = load_launch_deck(Zone::PLAYER_A);
         DEFAULT_DECK_TWO = load_launch_deck(Zone::PLAYER_B);

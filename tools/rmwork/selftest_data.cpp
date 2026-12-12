@@ -700,6 +700,17 @@ static void check_errors(Tally *t, rmwork::App &app, const Env &env) {
     read_file(env.corpus + "/" + BO1_LOG, &bytes);
     RmlogInfo info;
     parse_rmlog(bytes, &info, &err);
+    // A RANDOM_SCRIPT block (the random script, docs/game_running.md) before DECISIONS parses.
+    {
+        const size_t dec = bytes.find("DECISIONS\n");
+        const std::string scripted =
+            bytes.substr(0, dec) + "RANDOM_SCRIPT\nshuffle A top \"Island\"\nEND_RANDOM_SCRIPT\n" + bytes.substr(dec);
+        RmlogInfo with;
+        check(t,
+            parse_rmlog(scripted, &with, &err) && with.replies == info.replies &&
+                with.random_script == "shuffle A top \"Island\"\n",
+            "a log with a RANDOM_SCRIPT block does not parse as the same log (" + err + ")");
+    }
     // The 20th reply made one no menu has: the replay diverges and the engine exits 1.
     size_t at = bytes.find("DECISIONS\n") + 10;
     for (int i = 0; i < 20; ++i) at = bytes.find('\n', at) + 1;

@@ -39,6 +39,7 @@
 #include "queries/visibility.h"
 #include "queries/zones.h"
 #include "input_logger.h"
+#include "random_script.h"
 #include "snapshot.h"
 #include "state_format/events.h"
 #include "state_format/stream.h"
@@ -453,6 +454,7 @@ int play_single_game(EcsSystems &sys, const Deck &deck_a, const Deck &deck_b,
     ObsEventState obs_events = obs_events_for_next_game();
     cur_game = Game(seed);
     cur_game.obs_events = std::move(obs_events);
+    random_script_begin_game(match_game_number < 0 ? 1 : match_game_number + 1);
     cur_game.generate_players(deck_a, deck_b);
     // Apply starting-life overrides (test harness --life-a/--life-b) before any play.
     if (life_a_override >= 0 && presets_apply_to_this_game())
@@ -806,6 +808,7 @@ int play_single_game(EcsSystems &sys, const Deck &deck_a, const Deck &deck_b,
         fatal_error("game ended with a suspended resolution/pending query still parked:" + which);
     }
     g_in_main_loop = false;
+    random_script_end_game();
     // Leave auto-choice mode behind with the game: the between-games sideboard
     // phase and the next game must emit their own queries again.
     concede_reset_unwind();

@@ -1,0 +1,44 @@
+{
+  "name": "random_script_dig_rest_random_order",
+  "why": "--random-script (docs/game_running.md): Once Upon a Time's rest goes to the bottom in a random order (RestRandomOrder$), taken from the script's order line: first put, first drawn",
+  "hand_a": [
+    "Once Upon a Time",
+    "Island",
+    "Island",
+    "Island",
+    "Island",
+    "Island",
+    "Island"
+  ],
+  "library_a": [
+    "Daze",
+    "Ponder",
+    "Force of Will",
+    "Brainstorm",
+    "Lightning Bolt",
+    "Mountain",
+    "Mountain",
+    "Mountain"
+  ],
+  "deck_b": "delver",
+  "engine_flags": [
+    "--random-script-text",
+    "order A \"Brainstorm\" \"Lightning Bolt\" \"Daze\" \"Force of Will\" \"Ponder\""
+  ],
+  "play": [
+    "A:keep",
+    "B:keep",
+    "A:cast:Once Upon a Time"
+  ],
+  "max_decisions": 60,
+  "expect_order": [
+    "Player A casts Once Upon a Time",
+    "Player A puts 5 card\\(s\\) on the bottom",
+    "Player A draws Mountain",
+    "Player A draws Mountain",
+    "Player A draws Mountain",
+    "Player A draws Brainstorm",
+    "Player A draws Lightning Bolt"
+  ],
+  "replay_same": true
+}

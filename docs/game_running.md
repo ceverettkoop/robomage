@@ -247,13 +247,16 @@ eng.wait()
 ## Decision logs and replay
 
 `--decision-log FILE` writes the RMLOG v3 log: `SEED`, `FLAGS` (the setup flags that change the
-game), both decklists, then every asked decision, concession sentinels included. A one-row menu is
+game), both decklists (`DECK_A <stem>` … `END_DECK`, the deck files' text verbatim), the random
+script when there is one (`RANDOM_SCRIPT`, one outcome per line, `END_RANDOM_SCRIPT`; below), then
+`DECISIONS` and every asked decision, concession sentinels included. A log without the block (every
+log of a run without a script, and every log from before it) reads as before. A one-row menu is
 taken by the engine unasked and not logged (`docs/state_format.md` §9); `--replay` refuses an RMLOG
 v2 log (re-record it). `--log-decisions` writes to `resources/logs/game_<seed>.log` (where
 interactive games always log).
 
 `--replay FILE` replays deterministically: the header alone fixes the setup (decks, seed, `--bo3`,
-`--no-shuffle`, `--no-auto-mana`, the test-setup presets, `--max-decisions`); setup flags given
+`--no-shuffle`, `--no-auto-mana`, the random script, the test-setup presets, `--max-decisions`); setup flags given
 alongside are ignored with a warning; output flags (`--machine`, `--narrative`, `--trace-decisions`,
 `--rmstate-dump`, `--knowledge-a/-b`, the self-checks, …) apply. A plain `--replay` prints the
 narrative and each replayed input (no board); under `--machine` only what the output flags ask for.
@@ -297,6 +300,72 @@ cd bin
 
 The replay corpus (`tests/corpus/`) is such logs from scripted-agent games (and two explore games
 under `--no-auto-mana`), with their replay output as byte-for-byte baselines (`docs/ci.md`).
+
+### A game from two given decks, and scripted random outcomes
+
+**Fixed decks and library order.** A deck file lists its cards in order, so a deck written one card
+per line (`1 <name>`; commas and apostrophes are fine, a name resolves as `load_card` resolves it)
+with its `SIDEBOARD:` section, played under `--no-shuffle`, starts with its library in the file's
+order: the first seven are the opening hand, A's seven dealt before B's. `--no-shuffle` skips only
+the opening shuffle; a mulligan's, a search's and every other shuffle still happens. A deck under
+the git-ignored `bin/resources/decks/temp/` loads by its stem (`--deck-a temp/<stem>`), and the log
+header embeds both files, so the replay needs neither. (`--hand-a/-b` + `--library-a/-b` build a
+stacked 15-card deck with no sideboard instead.)
+
+**Scripted random outcomes.** `--random-script FILE` (or `--random-script-text TEXT`, the same
+lines with `;` between them) gives the results of the game's random events, each line the next of
+them in the order the game asks for them (`src/random_script.h`):
+
+```
+# a comment; blank lines are ignored
+strict                                   # optional: an event past the last line is fatal
+shuffle B top "Noble Hierarch" "Green Sun's Zenith"
+shuffle A top                            # a shuffle with no card named
+order B "Scryb Ranger" "Dryad Arbor"     # a random order of those cards
+order B unrecorded                       # a random order whose result is not known
+game 2                                   # (bo3) the lines below are game 2's
+```
+
+Card names are double-quoted (`\"` and `\\` escape) and resolve as a deck line's do; seats are
+`A` / `B`.
+
+- **`shuffle <seat> top <cards>`** is a shuffle of that seat's library: every library shuffle — a
+  mulligan's, a search's, a spell shuffled into its owner's library, `Shuffle`, the opening one when
+  `--no-shuffle` is not given. The engine permutes the library with the game generator as without a
+  script, then moves a card of each named name to positions 0, 1, 2, … (top first; the first
+  card of that name in the generator's order); the others keep the generator's order. The events
+  of the shuffle are the same (`obs_shuffle`). A search shuffles while the card it found is still
+  in the library: that card keeps its place and is never one of the named cards, so the named
+  cards are the top once it has left.
+- **`order <seat> <cards>`** is a random order of that seat's cards put somewhere together
+  (`RestRandomOrder$` / `RandomOrder$`: a dig's rest put on the bottom — Once Upon a Time — a
+  dig-until's revealed cards, a `ChangeZoneAll` in a random order — Endurance): the cards in the
+  order they are put, first first (so top first for a bottom placement). The line must name exactly
+  the cards being ordered. `order <seat> unrecorded` takes the event and leaves the generator's
+  order. An order of fewer than two cards is no random event and takes no line.
+- The generator is drawn from exactly as without a script, so every unscripted random event (the
+  random picks: a random discard, a random card of a hand, `ChooseCard` at random) is the same.
+- **Mismatches are fatal**, naming the line (`random script outcome i of n (game g, line l: …)`) and
+  what the game asked for instead: the next line is of another kind or seat than the event, a named
+  card is not in the library (or the cards ordered) often enough. Past the last line the
+  generator's result stands, unless the script says `strict` (then it is fatal): hand-written tests
+  list only what they care about; the MTGO importer, which lists every shuffle of a game, writes
+  `strict`, so a game that diverged stops at once. A game that ends with lines left prints
+  `RANDOM-SCRIPT: N of M outcomes unused (…)` on stderr (a recorded game that stopped early is
+  legitimate); a run stopped by `--max-decisions` prints nothing.
+- **Scope:** per match. Lines belong to game 1 until a `game <n>` line; each game takes its own in
+  order. The script and the index of its next line are game state (`Game::random_script`), so a
+  snapshot restores them; nothing in a seat's frames or the knowledge sidecar changes.
+- The header's `RANDOM_SCRIPT` block holds the script as the engine read it, one line per outcome
+  (comments dropped), so `--replay` plays the same outcomes with no script file. Under `--replay`
+  `--random-script` is a setup flag and is ignored.
+
+```bash
+python3 tools/mtgo_import/reconstruct.py tests/mtgo/first_target_game.jsonl --engine mtgo_first
+cd bin && ./debug/robomage --deck-a temp/mtgo_first_a --deck-b temp/mtgo_first_b --no-shuffle \
+  --random-script resources/decks/temp/mtgo_first.random --narrative --trace-decisions \
+  --play "A:keep,B:mulligan,B:keep,B:bottom:Collector Ouphe" --decision-log /tmp/mtgo_first.rmlog
+```
 
 ## Trajectories
 

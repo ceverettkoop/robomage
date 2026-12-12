@@ -118,6 +118,14 @@ bool parse_rmlog(const std::string &text, RmlogInfo *out, std::string *err) {
         }
         ++at;
     }
+    if (at < lines.size() && lines[at] == "RANDOM_SCRIPT") {
+        for (++at; at < lines.size() && lines[at] != "END_RANDOM_SCRIPT"; ++at) out->random_script += lines[at] + "\n";
+        if (at >= lines.size()) {
+            *err = "the RANDOM_SCRIPT block has no END_RANDOM_SCRIPT";
+            return false;
+        }
+        ++at;
+    }
     std::string none;
     if (!header_field(lines, &at, "DECISIONS", &none, err)) return false;
     for (; at < lines.size(); ++at) {

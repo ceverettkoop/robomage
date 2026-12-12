@@ -19,7 +19,7 @@
 #include "../queries/players.h"
 #include "../queries/visibility.h"
 #include "../resolution_memory.h"
-#include "../stable_rng.h"
+#include "../random_script.h"
 #include "../state_format/events.h"
 #include "../str_util.h"
 #include "../svar_eval.h"
@@ -281,8 +281,8 @@ HandlerResult dig(Ability &ab, std::shared_ptr<Orderer> orderer, FrameCtx &ctx) 
         if (std::find(rt.chosen.begin(), rt.chosen.end(), e) == rt.chosen.end()) remaining.push_back(e);
     }
     if (ab.def->rest_random_order) {
-        // Shuffle remaining with game RNG (platform-stable — see stable_rng.h)
-        stable_shuffle(remaining, cur_game.rng.engine);
+        // A random order: the game generator's, or the random script's (random_script.h).
+        random_order(remaining);
     }
     // DestinationZone2$ routes the unchosen remainder somewhere other than the library
     // (Malevolent Rumble: "Put the rest into your graveyard"). Default (-1) stays the library.

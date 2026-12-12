@@ -40,6 +40,7 @@ static std::vector<size_t> distinct_choice_indices(const std::vector<LegalAction
 static std::vector<std::string> parse_flag_tokens(const std::string &flags_line);
 static std::string read_header_field(std::ifstream &file, const std::string &key);
 static std::string read_embedded_deck(std::ifstream &file, const std::string &deck_key);
+static std::string read_random_script_block(std::ifstream &file);
 static bool parse_logged_choice(const std::string &token, int *choice);
 static bool parse_plan_annotation(const std::string &rest, PlanAnnotation *out);
 
@@ -137,6 +138,24 @@ static std::string read_embedded_deck(std::ifstream &file, const std::string &de
     }
 }
 
+// The header's end: the optional RANDOM_SCRIPT ... END_RANDOM_SCRIPT block (its lines, "" when
+// absent), then the DECISIONS line.
+static std::string read_random_script_block(std::ifstream &file) {
+    std::string line;
+    if (!std::getline(file, line)) fatal_error("Replay log ended early: missing DECISIONS header line");
+    if (line == "DECISIONS") return "";
+    if (line != "RANDOM_SCRIPT")
+        fatal_error("Replay log header: expected 'RANDOM_SCRIPT' or 'DECISIONS', got '" + line + "'");
+    std::string text;
+    while (true) {
+        if (!std::getline(file, line)) fatal_error("Replay log ended early: no END_RANDOM_SCRIPT");
+        if (line == "END_RANDOM_SCRIPT") break;
+        text += line + "\n";
+    }
+    read_header_field(file, "DECISIONS");
+    return text;
+}
+
 InputLogger &InputLogger::instance() {
     static InputLogger logger;
     return logger;
@@ -166,6 +185,12 @@ void InputLogger::write_header(unsigned int seed, const DecisionLogHeader &heade
     log_file << header.deck_b_text;
     if (header.deck_b_text.empty() || header.deck_b_text.back() != '\n') log_file << "\n";
     log_file << "END_DECK\n";
+    if (!header.random_script.empty()) {
+        log_file << "RANDOM_SCRIPT\n";
+        log_file << header.random_script;
+        if (header.random_script.back() != '\n') log_file << "\n";
+        log_file << "END_RANDOM_SCRIPT\n";
+    }
     log_file << "DECISIONS" << std::endl;
     log_file.flush();
 }
@@ -223,7 +248,7 @@ void InputLogger::init_replay(const std::string &replay_path) {
     replay_header.deck_a_text = read_embedded_deck(replay_file, "DECK_A");
     replay_header.deck_b_name = read_header_field(replay_file, "DECK_B");
     replay_header.deck_b_text = read_embedded_deck(replay_file, "DECK_B");
-    read_header_field(replay_file, "DECISIONS");
+    replay_header.random_script = read_random_script_block(replay_file);
     replay_deck_a = Deck::from_string(replay_header.deck_a_text);
     replay_deck_b = Deck::from_string(replay_header.deck_b_text);
     replay_mode = true;

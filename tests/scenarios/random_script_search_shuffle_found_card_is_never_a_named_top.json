@@ -1,0 +1,36 @@
+{
+  "name": "random_script_search_shuffle_found_card_is_never_a_named_top",
+  "why": "--random-script (docs/game_running.md): the card a search finds is about to leave the library as it is shuffled, so it cannot be a named top; one Island found leaves none to name, which is fatal",
+  "hand_a": [
+    "Mountain",
+    "Mountain",
+    "Mountain",
+    "Mountain",
+    "Mountain",
+    "Mountain",
+    "Mountain"
+  ],
+  "library_a": [
+    "Island",
+    "Lightning Bolt",
+    "Mountain"
+  ],
+  "battlefield_a": [
+    "Scalding Tarn"
+  ],
+  "deck_b": "delver",
+  "engine_flags": [
+    "--random-script-text",
+    "shuffle A top \"Island\""
+  ],
+  "play": [
+    "A:keep",
+    "B:keep",
+    "A:activate:Scalding Tarn",
+    "A:search:Island"
+  ],
+  "max_decisions": 20,
+  "expect_fatal": [
+    "random script outcome 1 of 1 \\(game 1, line 1: shuffle A top \"Island\"\\): \"Island\" \\(1 named\\) is not in Player A's library \\(\\d+ cards, the card being found excluded\\) often enough"
+  ]
+}

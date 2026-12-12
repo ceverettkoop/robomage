@@ -1,0 +1,41 @@
+{
+  "name": "random_script_search_shuffle_found_card_shares_a_named_top",
+  "why": "--random-script (docs/game_running.md): a search shuffles while its find is still in the library (CR 701.23, 701.24); the script's named tops are the cards on top once the find has left, so the found Island is never the named Island",
+  "hand_a": [
+    "Mountain",
+    "Mountain",
+    "Mountain",
+    "Mountain",
+    "Mountain",
+    "Mountain",
+    "Mountain"
+  ],
+  "library_a": [
+    "Island",
+    "Island",
+    "Lightning Bolt",
+    "Mountain"
+  ],
+  "battlefield_a": [
+    "Scalding Tarn"
+  ],
+  "deck_b": "delver",
+  "engine_flags": [
+    "--random-script-text",
+    "shuffle A top \"Island\" \"Lightning Bolt\""
+  ],
+  "play": [
+    "A:keep",
+    "B:keep",
+    "A:activate:Scalding Tarn",
+    "A:search:Island"
+  ],
+  "max_decisions": 30,
+  "expect_order": [
+    "Player A shuffles their library",
+    "Player A puts Island to the battlefield",
+    "Player A draws Island",
+    "Player A draws Lightning Bolt"
+  ],
+  "replay_same": true
+}

@@ -2,6 +2,7 @@
 
 #include <fnmatch.h>
 
+#include <algorithm>
 #include <cctype>
 #include <map>
 #include <set>
@@ -41,6 +42,9 @@ static std::string play_engine(const rmcheck::Options &opt, const std::vector<st
 static Json without(const Json &scn, const std::vector<std::string> &keys);
 static std::vector<std::string> check_variants(const rmcheck::Options &opt, const Json &scn, const std::string &text);
 static std::string command_text(const rmcheck::Options &opt, const std::vector<std::string> &args);
+static bool is_expected_fatal_line(const std::string &line);
+static std::vector<std::string> check_replay(const rmcheck::Options &opt, const std::string &log_path,
+                                             const std::vector<std::string> &extra, const std::string &text);
 
 static const std::set<std::string> &harness_keys() {
     static const std::set<std::string> keys = {"name", "hand_a", "hand_b", "library_a", "library_b", "battlefield_a",
@@ -59,7 +63,7 @@ static const std::set<std::string> &dump_keys() {
 static const std::set<std::string> &assert_keys() {
     static const std::set<std::string> keys = [] {
         std::set<std::string> k = {"expect", "expect_not", "expect_order", "expect_count", "expect_menu",
-            "expect_menu_not", "expect_result", "expect_unique", "expect_same"};
+            "expect_menu_not", "expect_result", "expect_unique", "expect_same", "expect_fatal", "replay_same"};
         k.insert(dump_keys().begin(), dump_keys().end());
         return k;
     }();
@@ -207,6 +211,12 @@ static bool is_scenario_error_line(const std::string &line) {
            rmcheck::contains(line, "SCRIPT INCOMPLETE");
 }
 
+// Under expect_fatal: the engine's FATAL: line, and the nonzero exit it ends with.
+static bool is_expected_fatal_line(const std::string &line) {
+    const std::string t = rmcheck::trim(line);
+    return rmcheck::starts_with(t, "FATAL:") || rmcheck::starts_with(t, "ERROR: engine exited with code 1");
+}
+
 // ^-+ TURN \d+ (searched)
 static bool turn_banner(const std::string &line) {
     if (line.empty() || line[0] != '-') return false;
@@ -247,11 +257,23 @@ static bool game_result(const std::string &text, std::string *got) {
 // the narrative, menu and result keys.
 static std::vector<std::string> check_output(const Json &scn, const std::string &text) {
     std::vector<std::string> fails;
+    const std::vector<std::string> fatal_rx = regex_list(scn, "expect_fatal");
+    std::vector<std::string> fatal_lines;
     for (const std::string &line : rmcheck::split_lines(text))
-        if (is_scenario_error_line(line)) {
+        if (!fatal_rx.empty() && is_expected_fatal_line(line)) {
+            if (rmcheck::starts_with(rmcheck::trim(line), "FATAL:")) fatal_lines.push_back(rmcheck::trim(line));
+        } else if (is_scenario_error_line(line)) {
             fails.push_back("error line: " + rmcheck::trim(line));
             break;
         }
+    for (const std::string &rx : fatal_rx) {
+        const std::regex re(rx);
+        bool hit = false;
+        for (const std::string &ln : fatal_lines) hit = hit || std::regex_search(ln, re);
+        if (!hit)
+            fails.push_back("no FATAL line matches /" + rx + "/" +
+                            (fatal_lines.empty() ? std::string(" (the run had none)") : ": " + fatal_lines[0]));
+    }
     std::vector<std::string> narrative, actions;
     rmcheck::split_engine_output(text, &narrative, &actions);
     for (const std::string &rx : regex_list(scn, "expect")) {
@@ -600,6 +622,45 @@ void split_engine_output(
     narrative->assign(all.begin() + static_cast<long>(first), all.end());
 }
 
+}  // namespace rmcheck
+
+// replay_same: the run's decision log replayed (--replay, with the output flags the run had) must
+// give the same narrative and offered actions, but for the replay's own input lines and the --play
+// resolver's summary.
+static std::vector<std::string> check_replay(const rmcheck::Options &opt, const std::string &log_path,
+                                             const std::vector<std::string> &extra, const std::string &text) {
+    std::vector<std::string> fails;
+    std::vector<std::string> args = {"--replay", log_path, "--machine", "--narrative", "--trace-decisions"};
+    args.insert(args.end(), extra.begin(), extra.end());
+    bool timed_out = false;
+    const std::string replayed = play_engine(opt, args, &timed_out);
+    if (timed_out) return {"the replay timed out"};
+    for (const std::string &line : rmcheck::split_lines(replayed))
+        if (is_scenario_error_line(line)) return {"the replay: error line: " + rmcheck::trim(line)};
+    std::vector<std::string> narrative[2], actions[2];
+    const std::string *texts[2] = {&text, &replayed};
+    for (int k = 0; k < 2; ++k) {
+        std::vector<std::string> all;
+        rmcheck::split_engine_output(*texts[k], &all, &actions[k]);
+        for (const std::string &ln : all)
+            if (!rmcheck::starts_with(ln, "(REPLAY) ") && !rmcheck::starts_with(ln, "resolved --actions:"))
+                narrative[k].push_back(ln);
+    }
+    for (size_t i = 0; i < std::max(narrative[0].size(), narrative[1].size()); ++i) {
+        const std::string a = i < narrative[0].size() ? narrative[0][i] : "(none)";
+        const std::string b = i < narrative[1].size() ? narrative[1][i] : "(none)";
+        if (a != b) {
+            fails.push_back("the replay's narrative differs at line " + std::to_string(i + 1) + ": " +
+                            rmcheck::quoted(a) + " vs " + rmcheck::quoted(b));
+            break;
+        }
+    }
+    if (actions[0] != actions[1]) fails.push_back("the replay offered other actions");
+    return fails;
+}
+
+namespace rmcheck {
+
 ScenarioRun run_scenario(const Options &opt, const std::string &path, const std::vector<std::string> &extra_flags) {
     ScenarioRun run;
     Scenario scn;
@@ -614,7 +675,15 @@ ScenarioRun run_scenario(const Options &opt, const std::string &path, const std:
         dump_dir = make_temp_dir(opt.out("scenarios"), "dump_" + run.name + "_");
         dump_path = path_join(dump_dir, "frames.rms");
     }
-    const std::vector<std::string> args = engine_args(scn.doc, dump_path, extra_flags);
+    std::vector<std::string> args = engine_args(scn.doc, dump_path, extra_flags);
+    const Json *replay = scn.doc.get("replay_same");
+    std::string log_dir, log_path;
+    if (replay && replay->truthy()) {
+        log_dir = make_temp_dir(opt.out("scenarios"), "log_" + run.name + "_");
+        log_path = path_join(log_dir, "game.rmlog");
+        args.push_back("--decision-log");
+        args.push_back(log_path);
+    }
     run.reproduce = command_text(opt, args);
     bool timed_out = false;
     run.output = play_engine(opt, args, &timed_out);
@@ -624,6 +693,10 @@ ScenarioRun run_scenario(const Options &opt, const std::string &path, const std:
         return run;
     }
     run.fails = check_output(scn.doc, run.output);
+    if (!log_path.empty()) {
+        for (const std::string &f : check_replay(opt, log_path, extra_flags, run.output)) run.fails.push_back(f);
+        remove_tree(log_dir);
+    }
     if (!dump_path.empty()) {
         std::vector<std::string> payloads;
         if (file_exists(dump_path)) {

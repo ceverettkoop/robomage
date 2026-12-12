@@ -897,7 +897,10 @@ HandlerResult change_zone(Ability &ab, std::shared_ptr<Orderer> orderer, FrameCt
         // instruction of the same effect (Gamble's DB$ Shuffle).
         if (ab.def->origin == Zone::LIBRARY && !ab.def->no_shuffle &&
             !(chosen == 0 && ab.def->shuffle_non_mandatory && !rt.searching)) {
-            orderer->shuffle_library(owner);
+            // The found card is still in the library as it is shuffled; it is about to leave it.
+            std::vector<Entity> leaving;
+            if (chosen != 0) leaving.push_back(chosen);
+            orderer->shuffle_library(owner, leaving);
             game_log("%s shuffles their library\n", player_name(owner).c_str());
         }
 

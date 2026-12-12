@@ -43,14 +43,17 @@ struct PlanAnnotation {
 };
 
 // Everything the RMLOG v3 decision-log header records beyond the seed: the
-// state-affecting launch flags and both decklists (verbatim file text), so a
-// log is a self-contained replay — `--replay <file>` needs no other arguments.
+// state-affecting launch flags, both decklists (verbatim file text) and the random
+// script, so a log is a self-contained replay — `--replay <file>` needs no other arguments.
 struct DecisionLogHeader {
     std::string flags;  // space-separated tokens; empty = none (written as "-")
     std::string deck_a_name;
     std::string deck_a_text;
     std::string deck_b_name;
     std::string deck_b_text;
+    // The random script (random_script.h) as its RANDOM_SCRIPT block holds it, one line per
+    // outcome; empty = none (no block is written, as in a log from before the block existed).
+    std::string random_script;
     void add_flag(const std::string& token);
     void add_flag(const std::string& key, const std::string& value);
     // key=comma,joined,list — no-op when the list is empty

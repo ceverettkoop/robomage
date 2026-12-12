@@ -1,0 +1,39 @@
+{
+  "name": "random_script_mulligan_shuffle_tops",
+  "why": "--random-script (docs/game_running.md): a mulligan's shuffle (CR 103.5) is a scripted shuffle: the named cards are the new hand's first draws; the log's RANDOM_SCRIPT block replays it",
+  "hand_a": [
+    "Mountain",
+    "Mountain",
+    "Mountain",
+    "Mountain",
+    "Mountain",
+    "Mountain",
+    "Mountain"
+  ],
+  "library_a": [
+    "Swamp",
+    "Island",
+    "Lightning Bolt",
+    "Mountain"
+  ],
+  "deck_b": "delver",
+  "engine_flags": [
+    "--random-script-text",
+    "shuffle A top \"Island\" \"Lightning Bolt\""
+  ],
+  "play": [
+    "A:mulligan",
+    "B:keep",
+    "A:keep",
+    "A:bottom:Mountain",
+    "A:land:Island"
+  ],
+  "max_decisions": 12,
+  "expect": [
+    "Player A played Island"
+  ],
+  "expect_menu": [
+    "Lightning Bolt"
+  ],
+  "replay_same": true
+}

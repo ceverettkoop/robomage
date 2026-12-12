@@ -82,7 +82,10 @@ public:
     // that then sinks below the `depth` cards above it. A depth past the library's end leaves it
     // on the bottom.
     void put_in_library_at_depth(Entity card, size_t depth);
-    void shuffle_library(Zone::Ownership owner);
+    // Shuffles `owner`'s library with the game generator, then as the random script's next outcome
+    // says (random_script.h). `leaving` are cards about to leave it (a search's find), never one of
+    // the script's named top cards.
+    void shuffle_library(Zone::Ownership owner, const std::vector<Entity> &leaving = {});
     void generate_libraries(const Deck &deck_a, const Deck &deck_b);
     void draw_hands();
     // fire_draw_event=false suppresses the PLAYER_DREW_CARD trigger event (used for

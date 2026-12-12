@@ -119,7 +119,14 @@ void cli_print_help(const char* program, const char* version) {
     printf("                      MAX_DECISIONS: line, exit status 0, no result for that game.\n");
     printf("                      Recorded in the decision log, so its replay stops there too\n");
     printf("  --no-shuffle        Skip the initial library shuffle; cards are drawn in\n");
-    printf("                      deck-file order\n");
+    printf("                      deck-file order (every later shuffle still happens)\n");
+    printf("  --random-script <file>  Scripted random outcomes: each library shuffle puts\n");
+    printf("                      the named cards on top (shuffle <A|B> top \"<card>\" ...),\n");
+    printf("                      each random order takes the named order (order <A|B>\n");
+    printf("                      \"<card>\" ... | unrecorded), in the order the game asks;\n");
+    printf("                      a mismatch is fatal. Recorded in the decision log's\n");
+    printf("                      RANDOM_SCRIPT block (docs/game_running.md)\n");
+    printf("  --random-script-text <text>  The same, given inline (';' between lines)\n");
     printf("  --offer-cancel      Offer \"Cancel\" at every cast and activation prompt; it\n");
     printf("                      reverses the spell or ability being proposed (CR 733.1).\n");
     printf("                      A testing aid (default: off)\n");
@@ -281,8 +288,9 @@ void cli_print_help(const char* program, const char* version) {
     printf("                      no \"Logging inputs to\" line is printed)\n");
     printf("  --replay <logfile>  Replay a previously logged game. The log's RMLOG v3\n");
     printf("                      header alone determines the setup (decks, seed, --bo3,\n");
-    printf("                      --no-shuffle, test setup); those flags given alongside\n");
-    printf("                      --replay are ignored with a warning. It prints the\n");
+    printf("                      --no-shuffle, the random script, test setup); those\n");
+    printf("                      flags given alongside --replay are ignored with a\n");
+    printf("                      warning. It prints the\n");
     printf("                      narrative (under --machine, only with --narrative).\n");
     printf("                      Output flags (--machine, --narrative, --player,\n");
     printf("                      --log-viewer, --trace-visibility, --trace-handles,\n");

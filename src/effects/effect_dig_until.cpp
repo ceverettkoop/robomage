@@ -16,7 +16,7 @@
 #include "../queries/filters.h"
 #include "../queries/visibility.h"
 #include "../resolution_memory.h"
-#include "../stable_rng.h"
+#include "../random_script.h"
 #include "../state_format/events.h"
 #include "../systems/orderer.h"
 
@@ -66,11 +66,11 @@ HandlerResult dig_until(Ability &ab, std::shared_ptr<Orderer> orderer, FrameCtx 
         game_log("%s's library is empty; the dig finds no match.\n", player_name(owner).c_str());
 
     // Place the passed-over cards first, then the found card (this preserves the exile ordering of
-    // the one-at-a-time impulse dig for Amped Raptor). RevealRandomOrder$ shuffles them with the
-    // seeded RNG (deterministic, platform-stable — see stable_rng.h); a Library destination honors
+    // the one-at-a-time impulse dig for Amped Raptor). RevealRandomOrder$ puts them in a random
+    // order (random_order: the game generator's, or the random script's); a Library destination honors
     // RevealedLibraryPosition$ (-1 / unset = bottom, 0 = top).
     if (!revealed.empty()) {
-        if (ab.def->rest_random_order) stable_shuffle(revealed, cur_game.rng.engine);
+        if (ab.def->rest_random_order) random_order(revealed);
         bool on_bottom = (revealed_dest == Zone::LIBRARY && ab.def->dig_library_position != 0);
         // Put into the library in an order only their owner sees (or, in a random order, nobody).
         ObsLibraryBatch batch(owner, ab.def->rest_random_order ? Zone::UNKNOWN : owner);

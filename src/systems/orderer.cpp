@@ -5,6 +5,7 @@
 #include <numeric>
 
 #include "../error.h"
+#include "../random_script.h"
 #include "../stable_rng.h"
 
 #include "../card_db.h"
@@ -570,7 +571,7 @@ void Orderer::put_in_library_at_depth(Entity card, size_t depth) {
     move_object(false, card, Zone::LIBRARY, false, opts);
 }
 
-void Orderer::shuffle_library(Zone::Ownership owner) {
+void Orderer::shuffle_library(Zone::Ownership owner, const std::vector<Entity> &leaving) {
     close_windows_on_shuffle(owner);
     auto contents = get_library_contents(owner);
     size_t n = contents.size();
@@ -580,12 +581,10 @@ void Orderer::shuffle_library(Zone::Ownership owner) {
     // libstdc++ and libc++ for the same seed (see stable_rng.h).
     stable_shuffle(placements, cur_game.rng.engine);
 
-    size_t i = 0;
-    for (auto &&card : contents) {
-        auto &card_zone = global_coordinator.GetComponent<Zone>(card);
-        card_zone.distance_from_top = placements[i];
-        i++;
-    }
+    std::vector<Entity> shuffled(n);
+    for (size_t i = 0; i < n; i++) shuffled[placements[i]] = contents[i];
+    const std::vector<Entity> order = random_script_shuffle(owner, shuffled, leaving);
+    for (size_t pos = 0; pos < n; pos++) global_coordinator.GetComponent<Zone>(order[pos]).distance_from_top = pos;
 
     obs_shuffle(owner);
 }

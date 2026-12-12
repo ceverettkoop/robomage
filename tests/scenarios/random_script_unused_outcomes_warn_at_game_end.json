@@ -1,0 +1,31 @@
+{
+  "name": "random_script_unused_outcomes_warn_at_game_end",
+  "why": "--random-script (docs/game_running.md): a game that ends with outcomes left (a recorded game that stopped early) says so on stderr; without strict a shuffle past the last outcome keeps the generator's order",
+  "hand_a": [
+    "Mountain",
+    "Mountain",
+    "Mountain",
+    "Mountain",
+    "Mountain",
+    "Mountain",
+    "Mountain"
+  ],
+  "library_a": [
+    "Island",
+    "Mountain"
+  ],
+  "deck_b": "delver",
+  "life_b": 0,
+  "engine_flags": [
+    "--random-script-text",
+    "shuffle B top \"Wasteland\""
+  ],
+  "play": [
+    "A:keep",
+    "B:keep"
+  ],
+  "max_decisions": 5,
+  "expect": [
+    "RANDOM-SCRIPT: 1 of 1 outcomes unused \\(game 1; the next: line 1, shuffle B top \"Wasteland\"\\)"
+  ]
+}
