@@ -5,8 +5,8 @@
     learn/rmtrain tail <run> [orchestrator|gpu|export|metrics|evals|a<k>|actors|all] [-n N] [--no-follow]
     learn/rmtrain pause|resume|stop <run>
     learn/rmtrain set <run> <section.key> <value>
-    learn/rmtrain eval <run>
-    learn/rmtrain bench <run> [--wait] [--policies ...]   # the end-of-run benchmark (rmlearn/benchmark.py)
+    learn/rmtrain eval <run> [--evaluators ...] [--closed | --open]
+    learn/rmtrain bench <run> [--wait] [--policies ...] [--closed | --open]   # the end-of-run benchmark (rmlearn/benchmark.py)
     learn/rmtrain phase <run> hold|release|next|status
     learn/rmtrain retable <run>         # a stopped run onto the engine's tables after a vocab expansion
     learn/rmtrain add-decks <run> STEM ... [--weight W]   # decks into the run's league (live or stopped)
@@ -262,6 +262,8 @@ def cmd_eval(args):
     req = {"cmd": "eval"}
     if args.evaluators:
         req["evaluators"] = args.evaluators.split(",")
+    if args.closed is not None:
+        req["closed"] = args.closed
     r = call(run, req)
     print("rmtrain: evaluation %s queued%s" % (r["queued"], " (running: %s)" % r["running"] if r.get("running")
                                                 else ""))
@@ -407,6 +409,10 @@ def _n(x, fmt="%.4g"):
     return str(x)
 
 
+def _share(part, whole):
+    return "%.1f%%" % (100.0 * part / whole) if whole else "-"
+
+
 def format_status(d):
     now = time.time()
     L = []
@@ -441,6 +447,12 @@ def format_status(d):
         L.append("games %d (%.2f/s), decisions %d (%.0f/s), caps %d, draws %d" % (
             t.get("games", 0), t.get("games_per_s", 0), t.get("decisions", 0), t.get("decisions_per_s", 0),
             t.get("caps", 0), t.get("draws", 0)))
+    cd = d.get("closed_decklist")
+    if cd and (cd.get("closed_frac") or cd.get("closed_games")):
+        L.append("  closed decklist (schedule %s): %s of %d games, %s of %d decisions (league.closed_frac %s)" % (
+            cd.get("version"), _share(cd.get("closed_games", 0), cd.get("games", 0)), cd.get("games", 0),
+            _share(cd.get("closed_decisions", 0), cd.get("decisions", 0)), cd.get("decisions", 0),
+            _n(cd.get("closed_frac"))))
     a = d.get("actors")
     if a:
         bad = [h for h in a.get("health", []) if not h.get("alive")]
@@ -507,9 +519,10 @@ def format_status(d):
     if ev.get("last"):
         last = ev["last"]
         from .orchestrator.evaluation import options_label
-        L.append("last eval %s (%s, %s, version %s, options %s)%s" % (
+        L.append("last eval %s (%s, %s, version %s, options %s%s)%s" % (
             last.get("label"), last.get("phase"), last.get("subject") or "-", last.get("version"),
-            options_label(last.get("options")), ": ERROR %s" % last["error"] if last.get("error") else ":"))
+            options_label(last.get("options")), ", closed decklist" if last.get("closed") else "",
+            ": ERROR %s" % last["error"] if last.get("error") else ":"))
         for k, v in (last.get("brief") or {}).items():
             if k != "error":
                 L.append("  %-16s %s" % (k, v))
@@ -569,6 +582,9 @@ def main(argv=None):
     p = sub.add_parser("eval", help="queue an evaluation now")
     p.add_argument("run")
     p.add_argument("--evaluators", help="comma-separated (default eval.evaluators)")
+    p.add_argument("--closed", dest="closed", action="store_true", default=None,
+                   help="play it closed-decklist (default eval.closed)")
+    p.add_argument("--open", dest="closed", action="store_false", help="play it open-decklist, whatever eval.closed")
     p = sub.add_parser("bench", help="the end-of-run benchmark: the run's policies vs scripted:hard (or --opponent), per deck")
     p.add_argument("run")
     from .benchmark import add_args as bench_args

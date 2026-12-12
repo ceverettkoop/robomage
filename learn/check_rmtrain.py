@@ -4,6 +4,7 @@
     learn/.venv/bin/python learn/check_rmtrain.py                 # CPU only, no engine: RMTRAIN-CHECK: ok
     learn/.venv/bin/python learn/check_rmtrain.py --smoke [--run DIR] [--keep]   # the end-to-end tiny run (GPU)
     learn/.venv/bin/python learn/check_rmtrain.py --smoke --feature-history 32 [--start-from CKPT]  # with history
+    learn/.venv/bin/python learn/check_rmtrain.py --smoke --set league.closed_frac=0.5   # a config override
 
 **CPU checks** (the GPU hidden; no engine): the config (defaults valid, the defaults' TOML parsing back
 to the defaults, files and ``--set`` overrides, refusals naming the key, live parameters); the
@@ -34,8 +35,11 @@ check against the tables' history, the actors' argv, the benchmark's default), `
 (not live, fixed at creation, the GPU process seeding R-NaD widened from a checkpoint without the
 links, a resumed learner or BC model of the other setting refused), ``model.plan_input`` (not live,
 fixed at creation, its flags, the start check against the tables' spec, the benchmark's default, the
-plan window and the benchmark's plan tally), and ``runs/latest``
-(the writer, the export jobs under ``run.latest``, the rebuild after a retable, the reserved name).
+plan window and the benchmark's plan tally), ``runs/latest``
+(the writer, the export jobs under ``run.latest``, the rebuild after a retable, the reserved name), and
+closed-decklist training and evaluation (``league.closed_frac``'s split of every train schedule at 0, 0.5
+and 1, ``eval.closed`` and ``rmtrain eval --closed``, ``bench --closed``, the counters' closed share and
+its status line, and, with a built ``bin/debug/robomage``, the split schedule played).
 
 **The smoke** (``--smoke``; needs ``bin/release/robomage_nn`` and ``rmfeat``, the learner's venv and
 the GPU): a tiny run (3 actors, a d 64 / 2-layer model, B0 a few thousand decisions, B1 a few
@@ -50,7 +54,10 @@ then a short run with it from a checkpoint without history (``--start-from``, el
 built here). ``--smoke --plan-input`` runs only a short run with ``model.plan_input`` from a checkpoint
 without it (``--start-from``, else a d 64 network built here; the GPU process widens it): B4's learner
 steps, the actors' plan steps, the metrics' plan block, status.json's plans, the pointer head's keep
-weight (0 in the seed, in the final state), an export of the plan spec and ``rmtrain bench``'s plans. Prints per-phase timings and ``RMTRAIN-SMOKE: ok``.
+weight (0 in the seed, in the final state), an export of the plan spec and ``rmtrain bench``'s plans.
+``--set SECTION.KEY=VALUE`` overrides the smoke run's config; with ``league.closed_frac`` in (0, 1) the
+training actors' results lines must hold open and closed-decklist matches, each as its entry (at 0, none
+closed). Prints per-phase timings and ``RMTRAIN-SMOKE: ok``.
 """
 
 import os
@@ -1480,6 +1487,8 @@ def smoke(args):
     history = args.feature_history
     if history:
         sets += ["--set", "run.feature_history=%d" % history]
+    for kv in args.set:
+        sets += ["--set", kv]
     r = sh([rmtrain, "start", run.path, "--config", cfgp] + sets)
     check(r.returncode == 0 and "started as" in r.stdout, "start detaches (%s%s%s)" % (
         env_note, ", local actors and evaluations" if local else "",
@@ -1645,6 +1654,7 @@ def smoke(args):
     smoke_sideboarding_checks(run, mets)
     smoke_expansion_checks(run)
     smoke_history_checks(run, history, mets)
+    smoke_closed_checks(run)
     exports = os.listdir(run.exports)
     check(any(f.endswith(".pt2") for f in exports), "exports written (%s)" % sorted(exports)[:6])
     if local:
@@ -1656,6 +1666,22 @@ def smoke(args):
     if not args.keep and not FAILURES:
         stop_unit(run)
         shutil.rmtree(run.path)
+
+
+def smoke_closed_checks(run):
+    """With league.closed_frac in (0, 1): the training actors played both open and closed-decklist
+    matches, each results line's closed_decklist that of its entry; at 0, none closed."""
+    frac = (RD.read_json(run.config) or {}).get("league", {}).get("closed_frac", 0)
+    lines = [json.loads(x) for f in glob.glob(os.path.join(run.actors, "a*.results.jsonl")) for x in open(f)
+             if x.strip()]
+    closed = [ln for ln in lines if ln.get("closed_decklist")]
+    agree = all(bool(ln.get("closed_decklist")) == str(ln.get("entry", "")).endswith(":closed") for ln in lines)
+    if frac <= 0:
+        check(not closed and agree, "closed_frac 0: no closed-decklist training match")
+        return
+    print("smoke: closed-decklist %d of %d training games (league.closed_frac %s)" % (len(closed), len(lines), frac))
+    check(agree and closed and (frac >= 1 or len(closed) < len(lines)),
+          "closed_frac %s: open and closed training matches, each as its entry" % frac)
 
 
 def history_tokens(run, dirs):
@@ -3215,6 +3241,186 @@ def check_sb_explore(tmp):
           "the engine accepts the written self-play schedule (%s: %s)" % (eng, (r.stdout + r.stderr)[-300:]))
 
 
+def check_closed_decklist(tmp):
+    """Closed-decklist training and evaluation (docs/rmtrain.md §3): league.closed_frac's split of
+    every train schedule's entries (0: the schedules unchanged; 0.5: an open and a closed copy, the
+    weight halved; 1: only closed copies), its range and liveness; eval.closed (an evaluation's
+    defaults, the exploiter's config, the queued request and its override, the result); bench
+    --closed / --open (the schedule, the directory, a report of the other mode refused, the summary);
+    the counters' closed share and the status line; and, with a built engine, the split schedule
+    played: each results line's closed_decklist that of its entry."""
+    from rmlearn import benchmark as BM
+    from rmlearn import matches as MT
+    from rmlearn.orchestrator import sb_explore as SBX
+    from rmlearn.orchestrator.rundir import RunDir
+    run = RD.RunDir(os.path.join(tmp, "closed"))
+    run.make()
+    base = ["league.decks=[\"a\", \"b\", \"c\"]", "actors.policy_eval=remote", "eval.policy_eval=remote",
+            "sb_explore.p_start=0.25"]
+
+    def builders(frac):
+        cfg = C.resolve(None, base + ["league.closed_frac=%s" % frac])
+        snap = SBX.snapshot(cfg, SBX.Coverage(), SBX.p_explore(cfg, "B4", 0))
+        return [SCH.b0(run, cfg), SCH.dagger(run, cfg, 2, 0.25), SCH.selfplay(run, cfg, "b4", snap)]
+    zero, half, one = builders(0), builders(0.5), builders(1)
+    check(C.defaults()["league"]["closed_frac"] == 0.0 and C.defaults()["eval"]["closed"] is False,
+          "closed: the defaults (league.closed_frac 0, eval.closed false)")
+    for z, h, o in zip(zero, half, one):
+        v = z["version"]
+        check(all("closed_decklist" not in e and not e["id"].endswith(":closed") for e in z["entries"])
+              and "closed_decklist" not in z["defaults"], "closed_frac 0, %s: no closed entry, no key" % v)
+        want = []
+        for e in z["entries"]:
+            want += [dict(e, weight=e["weight"] * 0.5), dict(e, id=e["id"] + ":closed", weight=e["weight"] * 0.5,
+                                                             closed_decklist=True)]
+        check(json.dumps(h["entries"], sort_keys=True) == json.dumps(want, sort_keys=True)
+              and {k: x for k, x in h.items() if k != "entries"} == {k: x for k, x in z.items() if k != "entries"},
+              "closed_frac 0.5, %s: each entry an open and a closed copy at half its weight" % v)
+        ids = [e["id"] for e in h["entries"]]
+        check(len(ids) == len(set(ids)), "closed_frac 0.5, %s: the ids unique" % v)
+        check([e["id"] for e in o["entries"]] == [e["id"] + ":closed" for e in z["entries"]]
+              and all(e["closed_decklist"] is True for e in o["entries"])
+              and [e["weight"] for e in o["entries"]] == [e["weight"] for e in z["entries"]],
+              "closed_frac 1, %s: only the closed copies, at the whole weight" % v)
+    check(all("sb_explore" in e for e in half[2]["entries"]), "closed_frac 0.5: both self-play copies explore")
+    check(raises(lambda: C.validate(C.resolve(None, ["league.closed_frac=1.5"])), "league.closed_frac")
+          and raises(lambda: C.validate(C.resolve(None, ["league.closed_frac=-0.1"])), "league.closed_frac"),
+          "league.closed_frac outside [0, 1] refused")
+    check(C.parse_live("league.closed_frac", "0.25") == ("league.closed_frac", 0.25)
+          and C.parse_live("eval.closed", "true") == ("eval.closed", True), "league.closed_frac, eval.closed live")
+
+    # eval.closed: the evaluation's schedule defaults, the exploiter's config, the result.
+    cfg = C.resolve(None, base)
+    ctx = EVAL.Context(run, cfg, "argmax", [], closed=True)
+    spec = EVAL.build(ctx, ["exploiter"])
+    check(spec and spec[0].config["closed"] is True and EVAL.build(EVAL.Context(run, cfg, "argmax", []),
+                                                                    ["exploiter"])[0].config["closed"] is False,
+          "eval.closed: the exploiter's config")
+    from rmlearn import exploiter as X
+    check(X.ExploiterConfig(closed=True).closed and not X.ExploiterConfig().closed, "ExploiterConfig.closed")
+
+    class Pool:
+        def __init__(self, *a, **k):
+            pass
+
+        def set_count(self, n):
+            pass
+    scheds = {}
+    real = EVAL.ActorPool
+    EVAL.ActorPool = Pool
+    try:
+        for closed in (False, True):
+            groups = EVAL.build(EVAL.Context(run, cfg, "argmax", [], closed=closed), ["fixed"])
+            job = EVAL.EvalJob(run, cfg, 7 + closed, "c%d" % closed, groups, {"closed": closed}, "/x", "/x",
+                               lambda m: None)
+            job.start()
+            scheds[closed] = RD.read_json(os.path.join(job.dir, "schedule.json"))
+    finally:
+        EVAL.ActorPool = real
+    check(scheds[True]["defaults"].get("closed_decklist") is True and "closed_decklist" not in scheds[False]["defaults"]
+          and all("closed_decklist" not in e for s in scheds.values() for e in s["entries"])
+          and [e["id"] for e in scheds[True]["entries"]] == [e["id"] for e in scheds[False]["entries"]],
+          "eval.closed: the evaluation schedule's defaults (the entries unchanged)")
+    from rmlearn.orchestrator.orchestrator import Orchestrator
+    o = Orchestrator.__new__(Orchestrator)
+    o.cfg = C.set_key(cfg, "eval.closed", True)
+    o.state = {"eval": {"queue": []}, "phase": "B4"}
+    o.eval_job = None
+    o.log = lambda m: None
+    o.queue_eval("e1", "argmax", ["fixed"])
+    o.queue_eval("e2", "argmax", ["fixed"], closed=False)
+    o.cfg = cfg
+    o.queue_eval("e3", "argmax", ["fixed"])
+    check([x["closed"] for x in o.state["eval"]["queue"]] == [True, False, False],
+          "queue_eval: eval.closed when queued, the request's override")
+    reqs = []
+    call, existing = RT.call, RT.existing
+    RT.call = lambda run_, req: reqs.append(req) or {"queued": "manual1"}
+    RT.existing = lambda name: None
+    try:
+        for argv in (["eval", "x"], ["eval", "x", "--closed"], ["eval", "x", "--open"]):
+            RT.main(argv)
+    finally:
+        RT.call, RT.existing = call, existing
+    check([r.get("closed") for r in reqs] == [None, True, False] and "closed" not in reqs[0],
+          "rmtrain eval --closed / --open: the request (%s)" % reqs)
+
+    # bench --closed / --open.
+    bp = argparse.ArgumentParser()
+    BM.add_args(bp)
+    check(bp.parse_args([]).closed is None and bp.parse_args(["--closed"]).closed is True
+          and bp.parse_args(["--open"]).closed is False, "bench --closed / --open")
+    check(BM.bench_dir("end", closed=True) == "end-closed"
+          and BM.bench_dir("end", "scripted:hard+sb", True) == "end-closed-vs-hard_sb"
+          and BM.bench_dir("end", closed=False) == "end", "bench_dir closed")
+    sc = MT.eval_schedule("/x/p.ts.pt", "scripted", tmp, closed=True)
+    so = MT.eval_schedule("/x/p.ts.pt", "scripted", tmp)
+    check(sc["defaults"].get("closed_decklist") is True and "closed_decklist" not in so["defaults"]
+          and sc["entries"] == so["entries"], "eval_schedule closed: the defaults")
+    brun = RunDir(os.path.join(tmp, "closed-bench-run"))
+    os.makedirs(brun.path, exist_ok=True)
+    check(BM.run_eval_closed(brun) is False, "bench: open without a config")
+    RD.write_json(brun.config, {"eval": {"closed": True}})
+    check(BM.run_eval_closed(brun) is True, "bench: the run's eval.closed")
+    pd = os.path.join(tmp, "closed-reuse")
+    os.makedirs(pd)
+    MT.write_json(os.path.join(pd, "report.json"), {"policy": {"label": "p"}, "all": {}})
+    check(BM.play_policy("p", "/x", "argmax", pd, 1, 1, 11, log=lambda m: None) is not None, "reuse: open (no key)")
+    refused = False
+    try:
+        BM.play_policy("p", "/x", "argmax", pd, 1, 1, 11, log=lambda m: None, closed=True)
+    except SystemExit:
+        refused = True
+    check(refused, "reuse: an open report refused for a closed benchmark")
+    md = BM.format_summary(dict(BM.summarize({"p": MT.report([])}), closed=True), "t")
+    check("closed-decklist" in md, "the summary names the closed mode")
+
+    # The counters' closed share and the status line.
+    cnt = A.Counters()
+    for closed, d in ((True, 10), (False, 30), (True, 20)):
+        line = {"schedule": "b4", "decisions": d, "end_reason": "win"}
+        if closed:
+            line["closed_decklist"] = True
+        cnt.add(line)
+    cnt.add({"schedule": "b4", "decisions": 40, "end_reason": "win", "closed_decklist": False})
+    c = cnt.of("b4")
+    check(c["games"] == 4 and c["closed_games"] == 2 and c["decisions"] == 100 and c["closed_decisions"] == 30,
+          "counters: the closed games and decisions (%s)" % c)
+    o.counters = cnt
+    o.state = {"phase": "B4", "selfplay_version": "b4", "b2": {"round": 1}}
+    o.cfg = C.set_key(cfg, "league.closed_frac", 0.5)
+    cs = o.closed_status()
+    text = RT.format_status({"run": "x", "closed_decklist": cs, "totals": {"games": 4}})
+    check(cs["version"] == "b4" and "closed decklist (schedule b4): 50.0% of 4 games, 30.0% of 100 decisions" in text,
+          "status: the closed share (%s)" % [x for x in text.splitlines() if "closed" in x])
+    o.cfg = cfg
+    o.counters = A.Counters()
+    text = RT.format_status({"run": "x", "closed_decklist": o.closed_status(), "totals": {"games": 4}})
+    check("closed decklist" not in text, "status: no closed line at closed_frac 0 without closed games")
+
+    # The engine plays the split schedule: each results line's closed_decklist that of its entry.
+    eng = os.path.join(REPO_ROOT, "bin", "debug", "robomage")
+    if not os.path.exists(eng):
+        print("check_closed_decklist: no bin/debug/robomage; the engine's part skipped", flush=True)
+        return
+    trio = [d for d in C.LEAGUE if d not in C.held_decks(C.resolve())][:2]
+    ent = [{"id": "x", "weight": 1.0, "deck_a": "league/" + trio[0], "deck_b": "league/" + trio[1], "swap": "decks",
+            "agent_a": "first", "agent_b": "first"}]
+    path = os.path.join(tmp, "closed-schedule.json")
+    RD.write_json(path, {"version": "c", "defaults": {"format": "bo1", "max_game_decisions": 300},
+                         "entries": SCH.closed_split(ent, 0.5)})
+    out = os.path.join(tmp, "closed-actor")
+    r = subprocess.run([eng, "--actor", "--actor-schedule", path, "--actor-out", out, "--actor-matches", "8",
+                        "--actor-seed", "3"], cwd=os.path.join(REPO_ROOT, "bin"), capture_output=True, text=True,
+                       timeout=600)
+    lines = [json.loads(x) for f in glob.glob(os.path.join(out, "*.results.jsonl")) for x in open(f) if x.strip()]
+    check(r.returncode == 0 and len(lines) == 8
+          and all(ln.get("closed_decklist") is ln["entry"].endswith(":closed") for ln in lines)
+          and {ln["closed_decklist"] for ln in lines} == {True, False},
+          "the engine plays the split schedule: closed_decklist per entry (%s: %s)"
+          % ([(ln.get("entry"), ln.get("closed_decklist")) for ln in lines], (r.stdout + r.stderr)[-300:]))
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--smoke", action="store_true", help="the end-to-end tiny run (GPU, engine)")
@@ -3229,6 +3435,8 @@ def main():
     ap.add_argument("--plan-input", action="store_true",
                     help="--smoke: only the plan-input run (model.plan_input on, started from a checkpoint without "
                     "it: --start-from, else a d 64 network built here), its plan steps, metrics and bench")
+    ap.add_argument("--set", action="append", default=[], metavar="SECTION.KEY=VALUE",
+                    help="--smoke: a config override of the run (rmtrain start --set), e.g. league.closed_frac=0.5")
     ap.add_argument("--policy-eval", choices=("remote", "local"),
                     help="--smoke: the actors' and evaluations' policy_eval (actors.policy_eval, eval.policy_eval; "
                     "default: the config's default)")
@@ -3266,6 +3474,7 @@ def main():
             check_local(tmp)
             check_sb_explore(tmp)
             check_attention_budget(tmp)
+            check_closed_decklist(tmp)
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
         tag = "RMTRAIN-CHECK"

@@ -847,14 +847,16 @@ class Orchestrator:
 
     # ── evaluation ──────────────────────────────────────────────────────────────────────────
 
-    def queue_eval(self, label, options, evaluators, policy=None):
+    def queue_eval(self, label, options, evaluators, policy=None, closed=None):
         """Queues an evaluation; the SEPARATE evaluators (sprt, exploiter) of `evaluators` become their
         own evaluations, labelled ``<label>-<name>`` (``<label>`` alone when only one is named).
         `policy` ({label, path, version, iteration}): the evaluated policy is that saved network (an
         iteration's fixed point), loaded when the evaluation starts; without it, the current network
         when the evaluation starts. `options` are the primary result's; with eval.also_sampled the
-        ``fixed`` evaluator also plays the policy with the actors' sampling options."""
+        ``fixed`` evaluator also plays the policy with the actors' sampling options. `closed`: the
+        evaluation plays closed-decklist (None: eval.closed when it is queued)."""
         q = self.state["eval"]["queue"]
+        closed = self.cfg["eval"]["closed"] if closed is None else bool(closed)
         parts = EVAL.split_request(list(evaluators))
         sampled = self.sampled_options() if self.cfg["eval"]["also_sampled"] else None
         for names in parts:
@@ -862,10 +864,11 @@ class Orchestrator:
             if any(x["label"] == lab for x in q) or (self.eval_job and self.eval_job.label == lab):
                 continue
             q.append({"label": lab, "options": options, "sampled_options": sampled, "evaluators": names,
-                      "phase": self.state["phase"], "policy": policy})
-            self.log("evaluation %s queued (%s; %s%s)" % (lab, ", ".join(names), policy["label"] if policy else
-                                                          "the current policy", ", options " +
-                                                          EVAL.options_label(options)))
+                      "phase": self.state["phase"], "policy": policy, "closed": closed})
+            self.log("evaluation %s queued (%s; %s%s%s)" % (lab, ", ".join(names), policy["label"] if policy else
+                                                            "the current policy", ", options " +
+                                                            EVAL.options_label(options),
+                                                            ", closed decklist" if closed else ""))
 
     def eval_queued_kind(self, name):
         """An evaluation naming evaluator `name` is running or queued."""
@@ -924,9 +927,10 @@ class Orchestrator:
                 r = self.gpu.call("save_model", path=os.path.join(self.run.exports, "eval", "snap-%d.pt" % seq))
                 subject = (r["path"], r["version"], "v%d" % r["version"])
             local = EVAL.LocalExports(self.run, self.cfg["actors"]["export_format"], subject)
+        closed = bool(req.get("closed", False))
         ctx = EVAL.Context(self.run, self.cfg, req["options"], st["ladder"],
                            subject_label=pol["label"] if pol else None, sampled_options=req.get("sampled_options"),
-                           local=local)
+                           local=local, closed=closed)
         try:
             groups = EVAL.build(ctx, req["evaluators"])
             EVAL.check_groups(groups)
@@ -940,7 +944,7 @@ class Orchestrator:
         spec = next((g for g in groups if isinstance(g, EVAL.ExploitSpec)), None)
         if spec is not None:
             meta = {"phase": st["phase"], "version": None, "options": None, "evaluators": req["evaluators"],
-                    "started_at": time.time()}
+                    "closed": closed, "started_at": time.time()}
             job = EVAL.ExploitJob(self.run, self.cfg, seq, req["label"], spec, self.gpu, meta, self.engine,
                                   self.bin_dir, self.log)
             job.request = req
@@ -953,7 +957,7 @@ class Orchestrator:
             meta = {"phase": st["phase"], "version": version, "subject": subject,
                     "policy": pol["path"] if pol else None, "options": req["options"],
                     "sampled_options": req.get("sampled_options"), "evaluators": req["evaluators"],
-                    "policy_eval": "local", "started_at": time.time()}
+                    "policy_eval": "local", "closed": closed, "started_at": time.time()}
             wait = EVAL.ExportWait(seq, req["label"], groups, meta, local.needs)
             wait.request = req
             for src, out, v in local.needs:
@@ -985,7 +989,7 @@ class Orchestrator:
             self.gpu.call("load_policy", pid=ld["pid"], path=ld["path"], version=ld["version"])
         meta = {"phase": st["phase"], "version": version, "subject": subject, "policy": pol["path"] if pol else None,
                 "options": req["options"], "sampled_options": req.get("sampled_options"),
-                "evaluators": req["evaluators"], "started_at": time.time()}
+                "evaluators": req["evaluators"], "closed": closed, "started_at": time.time()}
         self.launch_eval(req, seq, groups, meta)
 
     def launch_eval(self, req, seq, groups, meta):
@@ -1006,7 +1010,7 @@ class Orchestrator:
         self.log("ERROR: evaluation %s %s" % (req["label"], reason))
         self.emit("eval_failed", label=req["label"], error=reason)
         last = {"label": req["label"], "seq": seq, "phase": st["phase"], "version": None, "error": reason,
-                "options": req.get("options"), "brief": {}, "seconds": 0}
+                "options": req.get("options"), "closed": bool(req.get("closed", False)), "brief": {}, "seconds": 0}
         st["eval"]["last"] = last
         st["eval"]["last_at"] = time.time()
         st["eval"]["history"] = (st["eval"]["history"] + [last])[-50:]
@@ -1041,14 +1045,15 @@ class Orchestrator:
                 self.log("evaluation %s: ladder: %s" % (res["label"], err))
         st["eval"]["last"] = {"label": res["label"], "seq": res["seq"], "phase": res["phase"],
                               "version": res["version"], "subject": res.get("subject"),
-                              "options": res.get("options"), "brief": EVAL.brief(res), "seconds": res["seconds"]}
+                              "options": res.get("options"), "closed": bool(res.get("closed", False)),
+                              "brief": EVAL.brief(res), "seconds": res["seconds"]}
         if res.get("error"):
             st["eval"]["last"]["error"] = res["error"]
         st["eval"]["last_at"] = time.time()
         st["eval"]["history"] = (st["eval"]["history"] + [st["eval"]["last"]])[-50:]
         self.evals_file.write(dict(res, time=time.time()))
         self.emit("eval_failed" if res.get("error") else "eval", label=res["label"], version=res["version"],
-                  subject=res.get("subject"), options=res["options"],
+                  subject=res.get("subject"), options=res["options"], closed=bool(res.get("closed", False)),
                   results={k: {"win_rate": g.get("win_rate"), "games": g.get("games"), "options": g.get("options"),
                                "game1": g["game1"].get("win_rate"), "games23": g["games23"].get("win_rate")}
                            for k, g in res["groups"].items()}, seconds=res["seconds"],
@@ -1312,7 +1317,7 @@ class Orchestrator:
                 raise ValueError("no policy to evaluate yet (phase %s)" % st["phase"])
             label = "manual%d" % (st["eval"]["seq"] + 1 + len(st["eval"]["queue"]))
             evaluators = req.get("evaluators") or self.cfg["eval"]["evaluators"]
-            self.queue_eval(label, self.eval_options(), evaluators)
+            self.queue_eval(label, self.eval_options(), evaluators, closed=req.get("closed"))
             return {"queued": label, "running": self.eval_job.label if self.eval_job else None}
         if cmd == "phase":
             what = req.get("what", "status")
@@ -1366,6 +1371,30 @@ class Orchestrator:
                     "selfplay_games": self.counters.of(st["selfplay_version"])["games"]}
         return {}
 
+    def train_version(self):
+        """The schedule version the phase's training actors play (None: none)."""
+        st = self.state
+        p = st["phase"]
+        if p == "B0":
+            return "b0"
+        if p == "B2":
+            return "b2-r%d" % st["b2"]["round"]
+        if p in ("B4", "B5"):
+            return st["selfplay_version"]
+        return None
+
+    def closed_status(self):
+        """status.json's ``closed_decklist``: the games and decisions of the phase's training schedule
+        and those of them played closed-decklist, with league.closed_frac (None outside a phase with
+        training actors)."""
+        v = self.train_version()
+        if v is None:
+            return None
+        c = self.counters.of(v)
+        return {"version": v, "closed_frac": self.cfg["league"]["closed_frac"], "games": c["games"],
+                "decisions": c["decisions"], "closed_games": c.get("closed_games", 0),
+                "closed_decisions": c.get("closed_decisions", 0)}
+
     def write_status(self, running=True):
         if self.state is None:
             return
@@ -1388,6 +1417,7 @@ class Orchestrator:
                "phase": st["phase"], "stage": st["stage"], "hold": st["hold"], "held_reason": st.get("held_reason"),
                "paused": st["paused"], "stopping": self.stopping, "phase_started": st["phase_started"],
                "progress": self.progress(), "totals": dict(self.counters.total, **self.counters.rates()),
+               "closed_decklist": self.closed_status(),
                "actors": {"wanted": self.actor_count() if self.actors_waiting else
                           self.pool.count if self.pool else 0, "running": self.pool.running() if self.pool else 0,
                           "waiting_for": self.actors_waiting, "restarts": sum(a["restarts"] for a in health),
